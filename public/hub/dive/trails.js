@@ -6,6 +6,11 @@
 //
 // Writing rules for a mission: one idea, plain words a 7th grader would use, and every answer can be
 // found by playing with that chapter. The bench job is one job and one thing to write down, with its safety line.
+//
+// Made for any FTC team, not only ours. The screen beats (guess, reveal, checks) talk about the robot in the
+// model, the goBILDA StarterBot, and say so by name. The bench job and the team test are about the team's own
+// robot. Where the StarterBot job would not fit another design, the job carries an `any` block with the words
+// to use instead: a team picks "Our own design" on the trail map and benchOf() / testOf() swap them in.
 
 export const BEATS = [['guess', 'Guess'], ['play', 'Play'], ['check', 'Check'], ['bench', 'Bench']];
 
@@ -23,17 +28,17 @@ export const TRAILS = [
           { q: 'What is compression?', a: ['How fast the intake wheel spins', 'How much the ball is squashed to fit through the gap', 'How heavy the ball is'], right: 1, why: 'The ball has to squash to get through a gap smaller than itself. That squash is compression, and it is what gives the wheel its grip.' },
           { q: 'The intake wheel spins, but the ball slips and stays on the floor. What do you try first?', a: ['Make the gap a little smaller', 'Make the gap a little bigger', 'Charge the battery'], right: 0, why: 'Slipping means too little squeeze. Close the gap a little, then test again.' },
         ],
-        bench: { title: 'Measure our squeeze', need: 'A ball, and a ruler or calipers.', steps: ['Power off. Measure the gap the ball has to fit through under the intake wheel.', 'Work out our squeeze: 76 minus your gap.', 'Push a ball through by hand. Does it feel loose, snug or stuck?'], record: { label: 'Our squeeze', unit: 'mm' }, safe: 'Power off before hands go near the intake.' },
+        bench: { title: 'Measure our squeeze', need: 'A ball, and a ruler or calipers.', steps: ['Power off. Measure the gap the ball has to fit through under the intake wheel.', 'Work out our squeeze: 76 minus your gap.', 'Push a ball through by hand. Does it feel loose, snug or stuck?'], record: { label: 'Our squeeze', unit: 'mm' }, safe: 'Power off before hands go near the intake.', any: { need: 'A game piece, and a ruler or calipers.', steps: ['Power off. Find the place where your robot first grips the game piece: a wheel, a roller or a claw. Measure the gap the piece has to fit through.', 'Measure the game piece too. Our squeeze is the piece minus the gap.', 'Push a piece through by hand. Does it feel loose, snug or stuck?'] } },
       },
       {
         id: 'intake:path', name: 'One at a time', ask: 'Why feed the launcher one ball at a time?',
         guess: { q: 'The gate stays open too long and two balls slip through together. What happens to the second ball?', a: ['It lands short', 'It flies further than the first', 'Nothing changes: both score'], right: 0 },
         reveal: 'The first ball takes speed out of the flywheel. The second one arrives before the wheel is back up to speed, so it lands short.',
         checks: [
-          { q: 'What does the gate (our hopper servo) do?', a: ['Spins the flywheel faster', 'Squeezes the ball so the wheel can grip it', 'Holds the line of balls and lets exactly one through'], right: 2, why: 'It is a small arm that opens for a moment. One ball rolls into the flywheel and the rest wait their turn.' },
+          { q: 'What does the gate (the hopper servo) do?', a: ['Spins the flywheel faster', 'Squeezes the ball so the wheel can grip it', 'Holds the line of balls and lets exactly one through'], right: 2, why: 'It is a small arm that opens for a moment. One ball rolls into the flywheel and the rest wait their turn.' },
           { q: 'Two balls keep sneaking through together. What do you change?', a: ['Keep the gate open for longer', 'Keep the gate open for a shorter time', 'Spin the flywheel slower'], right: 1, why: 'How long the gate stays open is one number in the code. Make it shorter and only one ball has time to get past.' },
         ],
-        bench: { title: 'Fire three, one at a time', need: 'Three balls, safety glasses and a mentor.', steps: ['Glasses on. Load three balls. Nobody stands in front of the launcher.', 'With a mentor running the robot, fire them one at a time.', 'Count the times exactly one ball left. Did two ever go together?'], record: { label: 'Clean single shots', unit: 'of 3' }, safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.' },
+        bench: { title: 'Fire three, one at a time', need: 'Three balls, safety glasses and a mentor.', steps: ['Glasses on. Load three balls. Nobody stands in front of the launcher.', 'With a mentor running the robot, fire them one at a time.', 'Count the times exactly one ball left. Did two ever go together?'], record: { label: 'Clean single shots', unit: 'of 3' }, safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.', any: { title: 'Three pieces, one at a time', need: 'Three game pieces, safety glasses and a mentor.', steps: ['Glasses on. Load three game pieces the way you would in a match. Nobody stands in front of the robot.', 'With a mentor running the robot, score or let go of them one at a time.', 'Count the times exactly one piece left. Did two ever go together, or did one get stuck?'], record: { label: 'Clean single pieces', unit: 'of 3' }, safe: 'Glasses on, nobody in front of the robot, and a mentor runs it.' } },
       },
       {
         id: 'launcher:speed', name: 'Wheel to ball', ask: 'How fast does the ball leave the wheel?',
@@ -43,7 +48,7 @@ export const TRAILS = [
           { q: 'What is the hood?', a: ['The curved wall the ball is squeezed against', 'The cover over the battery', 'The motor that spins the flywheel'], right: 0, why: 'The flywheel pinches the ball against the hood. The hood does not move, which is why the ball only gets half the rim speed.' },
           { q: 'You want the ball to leave faster. What works?', a: ['Open the gate for longer', 'Spin the flywheel faster', 'Lower the intake'], right: 1, why: 'The ball leaves at about half the rim speed, and the rim gets faster with every extra turn per second.' },
         ],
-        bench: { title: 'Measure the flywheel', need: 'A tape measure, or a strip of paper and a ruler.', steps: ['Power off, and wait until the flywheel has stopped completely.', 'Wrap the tape or the paper once round the rim of the flywheel.', 'Read off the distance. The maths says π × 96 mm, about 302 mm. How close are you?'], record: { label: 'Once round our flywheel', unit: 'mm' }, safe: 'Power off, and never touch a flywheel that is still turning.' },
+        bench: { title: 'Measure the flywheel', need: 'A tape measure, or a strip of paper and a ruler.', steps: ['Power off, and wait until the flywheel has stopped completely.', 'Wrap the tape or the paper once round the rim of the flywheel.', 'Read off the distance. The maths says π × 96 mm, about 302 mm. How close are you?'], record: { label: 'Once round our flywheel', unit: 'mm' }, safe: 'Power off, and never touch a flywheel that is still turning.', any: { title: 'Measure the wheel that moves the piece', steps: ['Power off, and wait until everything has stopped completely.', 'Find a wheel or roller that moves the game piece: a flywheel or an intake roller. Wrap the tape or the paper once round its rim.', 'Read off the distance. Divide it by 3.14 and you should get how wide the wheel is. How close are you?'], record: { label: 'Once round our wheel', unit: 'mm' }, safe: 'Power off, and never touch a wheel that is still turning.' } },
       },
       {
         id: 'launcher:arc', name: 'Angle and arc', ask: 'What decides where the ball lands?',
@@ -51,12 +56,12 @@ export const TRAILS = [
         reveal: 'At this speed a flat shot is too low when it gets there, and a very steep one comes down before the goal. At about 48° the ball drops in from above.',
         checks: [
           { q: 'Once the ball has left the wheel, what steers it?', a: ['The hood', 'The flywheel', 'Only gravity'], right: 2, why: 'In the air nothing on the robot can touch it. Its speed and angle at the start decide the whole flight.' },
-          { q: 'On our robot, what sets the launch angle?', a: ['The hood', 'The battery', 'The intake wheels'], right: 0, why: 'The hood sets the angle and the code sets the flywheel speed. Those are the two things we can tune.' },
+          { q: 'On the StarterBot, what sets the launch angle?', a: ['The hood', 'The battery', 'The intake wheels'], right: 0, why: 'The hood sets the angle and the code sets the flywheel speed. Those are the two things a team can tune.' },
         ],
-        bench: { title: 'Five shots from one spot', need: 'Five balls, a tape measure, safety glasses and a mentor.', steps: ['Glasses on. Mark a spot on the floor and measure how far it is from the goal.', 'With a mentor running the robot, fire five balls from that spot. Change nothing between shots.', 'Count how many went in.'], record: { label: 'Shots that went in', unit: 'of 5' }, safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.' },
+        bench: { title: 'Five shots from one spot', need: 'Five balls, a tape measure, safety glasses and a mentor.', steps: ['Glasses on. Mark a spot on the floor and measure how far it is from the goal.', 'With a mentor running the robot, fire five balls from that spot. Change nothing between shots.', 'Count how many went in.'], record: { label: 'Shots that went in', unit: 'of 5' }, safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.', any: { title: 'Five tries from one spot', need: 'Five game pieces, a tape measure, safety glasses and a mentor.', steps: ['Glasses on. Mark a spot on the floor and measure how far it is from the goal.', 'With a mentor running the robot, try to score five times from that spot. Change nothing between tries.', 'Count how many scored.'], record: { label: 'Tries that scored', unit: 'of 5' }, safe: 'Glasses on, nobody between the robot and the goal, and a mentor runs the robot.' } },
       },
     ],
-    test: { name: 'Launch log', ask: 'From how far away do we score best?', steps: ['Mark three spots: close, middle and far. Measure how far each one is from the goal.', 'Fire five balls from each spot. Change nothing else.', 'Write down the hits for each spot. Which distance is our best?'], fields: [{ label: 'Close spot', unit: 'cm' }, { label: 'Hits from close', unit: 'of 5' }, { label: 'Middle spot', unit: 'cm' }, { label: 'Hits from the middle', unit: 'of 5' }, { label: 'Far spot', unit: 'cm' }, { label: 'Hits from far', unit: 'of 5' }], safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.' },
+    test: { name: 'Launch log', ask: 'From how far away do we score best?', steps: ['Mark three spots: close, middle and far. Measure how far each one is from the goal.', 'Fire five balls from each spot. Change nothing else.', 'Write down the hits for each spot. Which distance is our best?'], fields: [{ label: 'Close spot', unit: 'cm' }, { label: 'Hits from close', unit: 'of 5' }, { label: 'Middle spot', unit: 'cm' }, { label: 'Hits from the middle', unit: 'of 5' }, { label: 'Far spot', unit: 'cm' }, { label: 'Hits from far', unit: 'of 5' }], safe: 'Glasses on, nobody in front of the launcher, and a mentor runs the robot.', any: { name: 'Scoring log', steps: ['Mark three spots: close, middle and far. Measure how far each one is from the goal.', 'Try to score five times from each spot. Change nothing else.', 'Write down the hits for each spot. Which distance is our best?'], safe: 'Glasses on, nobody between the robot and the goal, and a mentor runs the robot.' } },
     side: ['intake:speed', 'intake:jam', 'launcher:recover'],
   },
   {
@@ -70,9 +75,9 @@ export const TRAILS = [
         reveal: 'Flip the volts and every coil’s magnet flips too, so the motor is pushed round the other way. More volts, in either direction, means more speed.',
         checks: [
           { q: 'What turns a coil of wire into a magnet?', a: ['Running electricity through it', 'Spinning it very fast', 'Putting it next to a gear'], right: 0, why: 'A coil is only a magnet while current flows. That is how a motor can switch its magnets on and off.' },
-          { q: 'Our code changes a motor’s power from 0.5 to 1. What changes at the motor?', a: ['Nothing, until the robot restarts', 'It gets fewer volts and slows down', 'It gets more volts and spins faster'], right: 2, why: 'Motor power in the code is how many volts the Control Hub lets through. More volts, faster wheel.' },
+          { q: 'The code changes a motor’s power from 0.5 to 1. What changes at the motor?', a: ['Nothing, until the robot restarts', 'It gets fewer volts and slows down', 'It gets more volts and spins faster'], right: 2, why: 'Motor power in the code is how many volts the Control Hub lets through. More volts, faster wheel.' },
         ],
-        bench: { title: 'Read the motor labels', need: 'The robot, switched off.', steps: ['Find the label on a drive motor, and the label on the launcher motor.', 'Read the rpm printed on each one.', 'Are they the same kind of motor?'], record: { label: 'Drive motor rpm / launcher motor rpm', hint: '312 / 6000' }, safe: 'Power off before you reach into the robot.' },
+        bench: { title: 'Read the motor labels', need: 'The robot, switched off.', steps: ['Find the label on a drive motor, and the label on the launcher motor.', 'Read the rpm printed on each one.', 'Are they the same kind of motor?'], record: { label: 'Drive motor rpm / launcher motor rpm', hint: '312 / 6000' }, safe: 'Power off before you reach into the robot.', any: { steps: ['Find the label on a drive motor, and the label on one other motor on your robot.', 'Read the rpm printed on each one.', 'Are they the same kind of motor?'], record: { label: 'Drive motor rpm / other motor rpm', hint: '312 / 435' } } },
       },
       {
         id: 'gears:ratio', name: 'Speed or muscle', ask: 'What do you give up to get more push?',
@@ -80,17 +85,17 @@ export const TRAILS = [
         reveal: 'The big gear turns 3 times slower and pushes 3 times harder. You never get both: gears trade speed for turning force.',
         checks: [
           { q: 'How do you work out a gear ratio?', a: ['Add up the teeth on both gears', 'Divide the teeth on the driven gear by the teeth on the driving gear', 'Weigh the two gears'], right: 1, why: 'Count the teeth and divide. 60 teeth driven by 20 teeth is a ratio of 3 to 1.' },
-          { q: 'On our intake a 100-tooth gear drives a 20-tooth gear. What does that do?', a: ['Spins the intake 5 times faster, with less push', 'Spins the intake 5 times slower, with more push', 'Nothing: the two gears cancel out'], right: 0, why: 'A big gear driving a small one is the same trade, the other way round: more speed and less turning force.' },
+          { q: 'On the StarterBot’s intake a 100-tooth gear drives a 20-tooth gear. What does that do?', a: ['Spins the intake 5 times faster, with less push', 'Spins the intake 5 times slower, with more push', 'Nothing: the two gears cancel out'], right: 0, why: 'A big gear driving a small one is the same trade, the other way round: more speed and less turning force.' },
         ],
-        bench: { title: 'Count the intake gears', need: 'The robot, switched off, and a marker pen.', steps: ['Find the two gears that drive the intake.', 'Count the teeth on each. Mark your first tooth with the pen so you do not lose your place.', 'Divide the big number by the small one. That is our intake’s ratio.'], record: { label: 'Teeth on the big gear / the small gear', hint: '100 / 20' }, safe: 'Power off. Fingers never go near gears on a robot that is switched on.' },
+        bench: { title: 'Count the intake gears', need: 'The robot, switched off, and a marker pen.', steps: ['Find the two gears that drive the intake.', 'Count the teeth on each. Mark your first tooth with the pen so you do not lose your place.', 'Divide the big number by the small one. That is our intake’s ratio.'], record: { label: 'Teeth on the big gear / the small gear', hint: '100 / 20' }, safe: 'Power off. Fingers never go near gears on a robot that is switched on.', any: { title: 'Count a pair of gears', steps: ['Find two gears that drive each other, anywhere on your robot. Two sprockets on one chain, or two pulleys on one belt, count too.', 'Count the teeth on each. Mark your first tooth with the pen so you do not lose your place.', 'Divide the big number by the small one. That is the ratio of that pair.'], record: { label: 'Teeth on the big one / the small one', hint: '60 / 20' } } },
       },
       {
         id: 'wheels:size', name: 'Wheel size', ask: 'How far does one turn of a wheel take us?',
-        guess: { q: 'Our wheels are 104 mm across. Roll one exactly one full turn. How far does the robot move?', a: ['About 327 mm', 'About 104 mm', 'About 208 mm'], right: 0 },
+        guess: { q: 'The StarterBot’s wheels are 104 mm across. Roll one exactly one full turn. How far does the robot move?', a: ['About 327 mm', 'About 104 mm', 'About 208 mm'], right: 0 },
         reveal: 'One turn moves the wheel by the distance round its edge: π × 104 mm, which is about 327 mm.',
         checks: [
           { q: 'You fit bigger wheels and keep the same motors. What happens to the top speed?', a: ['It goes down', 'It goes up', 'It stays the same'], right: 1, why: 'A bigger wheel goes further on every turn, so the same turns per second cover more floor.' },
-          { q: 'How do you work out how fast the robot drives?', a: ['Wheel diameter times the battery volts', 'Count the wheels and multiply by the motors', 'Turns each second times the distance of one turn'], right: 2, why: 'Our wheels make about 5.2 turns a second, and each turn is 0.327 m. That gives about 1.7 metres a second.' },
+          { q: 'How do you work out how fast the robot drives?', a: ['Wheel diameter times the battery volts', 'Count the wheels and multiply by the motors', 'Turns each second times the distance of one turn'], right: 2, why: 'The StarterBot’s wheels make about 5.2 turns a second, and each turn is 0.327 m. That gives about 1.7 metres a second.' },
         ],
         bench: { title: 'Roll one turn', need: 'A bit of tape, a pen and a tape measure.', steps: ['Power off. Stick tape on a wheel where it touches the floor, and mark the floor at the same place.', 'Push the robot straight ahead until the tape comes back down to the floor. That is one full turn.', 'Measure from your floor mark to the tape.'], record: { label: 'One turn moved us', unit: 'mm' }, safe: 'Power off. Push it by hand.' },
       },
@@ -100,9 +105,9 @@ export const TRAILS = [
         reveal: 'The floor can only push along a roller’s axle, and the rollers sit at 45°. So a plain forward spin gives a push that is half forward and half sideways.',
         checks: [
           { q: 'Slide the roller angle to 90°. What kind of wheel do you have now?', a: ['A wheel that only pushes sideways', 'A wheel that cannot push at all', 'A normal tyre: all forward, nothing sideways'], right: 2, why: 'At 90° the rollers cannot roll in the drive direction, so the wheel grips like a normal tyre.' },
-          { q: 'Look at our robot from above. What shape do the rollers on the four wheels make?', a: ['An X', 'A square', 'Four lines side by side'], right: 0, why: 'From above, the rollers point toward the middle of the robot and make an X. With one wheel on the wrong corner, strafing stops working.' },
+          { q: 'Look at a mecanum robot from above. What shape do the rollers on the four wheels make?', a: ['An X', 'A square', 'Four lines side by side'], right: 0, why: 'From above, the rollers point toward the middle of the robot and make an X. With one wheel on the wrong corner, strafing stops working.' },
         ],
-        bench: { title: 'Find the X', need: 'The robot, switched off.', steps: ['Look straight down on the robot from above.', 'Trace the top roller of each wheel with a finger. Which way does each one point?', 'Do the four make an X? If one wheel breaks the pattern, tell a mentor.'], record: { label: 'From above, our rollers make', pick: ['An X', 'Not an X'] }, safe: 'Power off.' },
+        bench: { title: 'Find the X', need: 'The robot, switched off.', steps: ['Look straight down on the robot from above.', 'Trace the top roller of each wheel with a finger. Which way does each one point?', 'Do the four make an X? If one wheel breaks the pattern, tell a mentor.'], record: { label: 'From above, our rollers make', pick: ['An X', 'Not an X'] }, safe: 'Power off.', any: { steps: ['Look straight down on the robot from above.', 'Mecanum wheels? Trace the top roller of each wheel with a finger. Which way does each one point?', 'Do the four make an X? If one wheel breaks the pattern, tell a mentor. If your robot has other wheels, pick the last answer.'], record: { label: 'From above, our rollers make', pick: ['An X', 'Not an X', 'No mecanum wheels'] } } },
       },
       {
         id: 'wheels:four', name: 'Four wheels', ask: 'How do four wheels slide one robot sideways?',
@@ -112,10 +117,10 @@ export const TRAILS = [
           { q: 'What three things does the driver ask for with the sticks?', a: ['Speed, power and volts', 'Forward, strafe and turn', 'Left, right and stop'], right: 1, why: 'Forward, sideways (strafe) and turn. One line of adding and subtracting per wheel mixes them into four motor powers.' },
           { q: 'Pick Spin in the model. What do the wheels do?', a: ['The left wheels go one way and the right wheels go the other', 'All four spin forward', 'Only the front wheels move'], right: 0, why: 'Turning on the spot is the old tank move: one side forward, the other side back.' },
         ],
-        bench: { title: 'Watch a strafe', need: 'Blocks to lift the robot, and a mentor.', steps: ['With a mentor, lift the robot onto blocks so all four wheels are off the floor.', 'Run TeleOp and hold the stick to strafe right.', 'Write F (forward) or B (back) for each wheel, in this order: front left, front right, back left, back right.'], record: { label: 'Front left, front right, back left, back right', hint: 'F B B F' }, safe: 'Wheels off the floor. Hands, hair and sleeves stay clear of the wheels.' },
+        bench: { title: 'Watch a strafe', need: 'Blocks to lift the robot, and a mentor.', steps: ['With a mentor, lift the robot onto blocks so all four wheels are off the floor.', 'Run TeleOp and hold the stick to strafe right.', 'Write F (forward) or B (back) for each wheel, in this order: front left, front right, back left, back right.'], record: { label: 'Front left, front right, back left, back right', hint: 'F B B F' }, safe: 'Wheels off the floor. Hands, hair and sleeves stay clear of the wheels.', any: { title: 'Watch the wheels', steps: ['With a mentor, lift the robot onto blocks so every wheel is off the floor.', 'Run TeleOp. With mecanum wheels, hold the stick to strafe right. With any other wheels, hold the stick to turn right.', 'Write F (forward) or B (back) for each driven wheel, in this order: front left, front right, back left, back right.'] } },
       },
     ],
-    test: { name: 'How fast are we really?', ask: 'The model says 1.7 metres a second. What does a stopwatch say?', steps: ['Tape a start line and a finish line 3 metres apart, with room to get up to speed before the start.', 'Drive flat out through both lines. A teammate times it between the lines with a phone.', 'Do it three times. Speed is 3 divided by your time in seconds.', 'Faster or slower than 1.7? Talk about why that might be.'], fields: [{ label: 'Run 1', unit: 's' }, { label: 'Run 2', unit: 's' }, { label: 'Run 3', unit: 's' }, { label: 'Our real speed', unit: 'm/s' }], safe: 'Clear the floor first, and keep a mentor at the Driver Hub’s Stop.' },
+    test: { name: 'How fast are we really?', ask: 'The model says the StarterBot does 1.7 metres a second. What does a stopwatch say?', steps: ['Tape a start line and a finish line 3 metres apart, with room to get up to speed before the start.', 'Drive flat out through both lines. A teammate times it between the lines with a phone.', 'Do it three times. Speed is 3 divided by your time in seconds.', 'Faster or slower than 1.7? Talk about why that might be.'], fields: [{ label: 'Run 1', unit: 's' }, { label: 'Run 2', unit: 's' }, { label: 'Run 3', unit: 's' }, { label: 'Our real speed', unit: 'm/s' }], safe: 'Clear the floor first, and keep a mentor at the Driver Hub’s Stop.', any: { ask: 'How fast does our robot really drive?', steps: ['Tape a start line and a finish line 3 metres apart, with room to get up to speed before the start.', 'Drive flat out through both lines. A teammate times it between the lines with a phone.', 'Do it three times. Speed is 3 divided by your time in seconds.', 'Now work out what the maths says: wheel turns each second times the distance of one turn. Faster or slower? Talk about why.'] } },
     side: ['motor:open', 'motor:gears', 'gears:planet', 'gears:drive', 'wheels:tank'],
   },
   {
@@ -124,12 +129,12 @@ export const TRAILS = [
     goal: 'You know what the battery can give, and you have watched our own voltage sag.',
     stops: [
       {
-        id: 'battery:open', name: 'Inside the battery', ask: 'What is inside our 12 volt battery?',
-        guess: { q: 'Peel the wrap off our 12 V battery. What is inside?', a: ['One big 12 volt cell', 'Ten small cells joined in a chain', 'A tank of liquid, like a car battery'], right: 1 },
+        id: 'battery:open', name: 'Inside the battery', ask: 'What is inside a 12 volt robot battery?',
+        guess: { q: 'Peel the wrap off a 12 V robot battery. What is inside?', a: ['One big 12 volt cell', 'Ten small cells joined in a chain', 'A tank of liquid, like a car battery'], right: 1 },
         reveal: 'Ten small cells, welded end to end. Each one gives 1.2 volts, and ten in a chain add up to 12.',
         checks: [
           { q: 'How many volts does one cell give?', a: ['12 volts', '120 volts', '1.2 volts'], right: 2, why: 'Each cell gives 1.2 V. Ten of them in a chain make the pack’s 12 V.' },
-          { q: 'Everything on our robot is fed through one safety part. Which one?', a: ['A 20 amp fuse', 'The Driver Hub', 'The intake'], right: 0, why: 'All the current passes through one 20 amp fuse. Pull more than that for too long and it blows, to protect the wires.' },
+          { q: 'Everything on an FTC robot is fed through one safety part. Which one?', a: ['A 20 amp fuse', 'The Driver Hub', 'The intake'], right: 0, why: 'All the current passes through one 20 amp fuse. Pull more than that for too long and it blows, to protect the wires.' },
         ],
         bench: { title: 'Read the battery label', need: 'A battery that is not plugged in.', steps: ['Pick the battery up with two hands. Never carry it by its wires.', 'Read the label: volts (V) and capacity (mAh).', 'Look it over. Any dents, swelling or bare wire? If so, give it to a mentor and do not use it.'], record: { label: 'The label says: volts / mAh', hint: '12 / 3000' }, safe: 'Never carry a battery by its wires. A damaged battery goes straight to a mentor.' },
       },
@@ -139,7 +144,7 @@ export const TRAILS = [
         reveal: 'Chains side by side share the work, so the pack runs longer but stays at 12 volts. Only adding cells to the chain raises the volts.',
         checks: [
           { q: 'You want more volts. What do you do?', a: ['Add a second chain beside the first', 'Add cells to the chain', 'Use thicker wire'], right: 1, why: 'Cells in a chain add up their volts. The word for that is series.' },
-          { q: 'A robot needs 12 volts from 1.2 volt cells. How many go in the chain?', a: ['2', '12', '10'], right: 2, why: '10 × 1.2 V = 12 V. That is exactly what is inside our pack.' },
+          { q: 'A robot needs 12 volts from 1.2 volt cells. How many go in the chain?', a: ['2', '12', '10'], right: 2, why: '10 × 1.2 V = 12 V. That is exactly what is inside an FTC battery pack.' },
         ],
         bench: { title: 'Read our resting voltage', need: 'A charged battery, the Driver Hub and a mentor.', steps: ['With a mentor, plug in the battery and switch the robot on. Wheels off the floor.', 'Find the battery voltage on the Driver Hub screen.', 'Write it down before any motor runs. That is our resting voltage.'], record: { label: 'Resting voltage', unit: 'V' }, safe: 'A mentor plugs in the battery. Wheels off the floor before the robot is switched on.' },
       },
@@ -149,9 +154,9 @@ export const TRAILS = [
         reveal: 'A motor spinning freely sips about a quarter of an amp. Hold it still (a stall) and it gulps about 9 amps, and all of that turns into heat.',
         checks: [
           { q: 'What is a stall?', a: ['A motor that is powered but cannot turn', 'A motor spinning as fast as it can', 'A flat battery'], right: 0, why: 'Stalled means powered but stuck. It is when a motor pulls the most current and heats up fastest.' },
-          { q: 'Our intake jams in the middle of a match. What should the driver do?', a: ['Hold the button until it clears', 'Let go of the button, so the motor is not left stalled', 'Speed up the flywheel'], right: 1, why: 'A jammed intake motor is stalled for as long as the button is held. Letting go saves the motor, the battery and the fuse.' },
+          { q: 'The intake jams in the middle of a match. What should the driver do?', a: ['Hold the button until it clears', 'Let go of the button, so the motor is not left stalled', 'Speed up the flywheel'], right: 1, why: 'A jammed intake motor is stalled for as long as the button is held. Letting go saves the motor, the battery and the fuse.' },
         ],
-        bench: { title: 'Find the hardest-working motor', need: 'The robot straight after a few minutes of driving, and a mentor.', steps: ['Right after practice, switch the robot off.', 'With a mentor, hold the back of your hand near each drive motor and the intake motor. Do not grab them.', 'Which one is warmest? That motor has been working hardest.'], record: { label: 'Our warmest motor', hint: 'Front left drive' }, safe: 'Power off first. A motor can be hot: feel near it with the back of your hand, and never grab it.' },
+        bench: { title: 'Find the hardest-working motor', need: 'The robot straight after a few minutes of driving, and a mentor.', steps: ['Right after practice, switch the robot off.', 'With a mentor, hold the back of your hand near each motor that has been running. Do not grab them.', 'Which one is warmest? That motor has been working hardest.'], record: { label: 'Our warmest motor', hint: 'Front left drive' }, safe: 'Power off first. A motor can be hot: feel near it with the back of your hand, and never grab it.' },
       },
       {
         id: 'power:budget', name: 'Power budget', ask: 'What happens when everything runs at once?',
@@ -164,7 +169,7 @@ export const TRAILS = [
         bench: { title: 'Find the fuse', need: 'The robot with the battery unplugged, and a mentor.', steps: ['With a mentor, find the main fuse on the battery’s lead.', 'Read the number printed on it.', 'Check the pit box. How many spare fuses do we have?'], record: { label: 'Fuse rating / spares in the box', hint: '20 A / 2' }, safe: 'Battery unplugged before anyone touches the fuse.' },
       },
     ],
-    test: { name: 'Watch it sag', ask: 'How far does our voltage drop when the robot works hard?', steps: ['Wheels off the floor, a mentor at the robot. Write down the resting voltage from the Driver Hub.', 'Run the drive wheels at full power for 5 seconds. A teammate reads the lowest voltage on the screen.', 'Add the launcher, then the intake as well. Read the lowest voltage each time.', 'Stop and wait a minute. Does the voltage come back up?'], fields: [{ label: 'Resting', unit: 'V' }, { label: 'Driving', unit: 'V' }, { label: 'Driving + launcher', unit: 'V' }, { label: 'Driving + launcher + intake', unit: 'V' }], safe: 'Wheels off the floor, glasses on, nobody in front of the launcher, and a mentor runs the robot.' },
+    test: { name: 'Watch it sag', ask: 'How far does our voltage drop when the robot works hard?', steps: ['Wheels off the floor, a mentor at the robot. Write down the resting voltage from the Driver Hub.', 'Run the drive wheels at full power for 5 seconds. A teammate reads the lowest voltage on the screen.', 'Add the launcher, then the intake as well. Read the lowest voltage each time.', 'Stop and wait a minute. Does the voltage come back up?'], fields: [{ label: 'Resting', unit: 'V' }, { label: 'Driving', unit: 'V' }, { label: 'Driving + launcher', unit: 'V' }, { label: 'Driving + launcher + intake', unit: 'V' }], safe: 'Wheels off the floor, glasses on, nobody in front of the launcher, and a mentor runs the robot.', any: { steps: ['Wheels off the floor, a mentor at the robot. Write down the resting voltage from the Driver Hub.', 'Run the drive wheels at full power for 5 seconds. A teammate reads the lowest voltage on the screen.', 'Add your next biggest motor, then one more as well. Read the lowest voltage each time.', 'Stop and wait a minute. Does the voltage come back up?'], fields: [{ label: 'Resting', unit: 'V' }, { label: 'Driving', unit: 'V' }, { label: 'Driving + one more motor', unit: 'V' }, { label: 'Driving + two more motors', unit: 'V' }], safe: 'Wheels off the floor, glasses on, hands clear of every moving part, and a mentor runs the robot.' } },
     side: ['battery:cell', 'battery:robot', 'power:match', 'hubs:power'],
   },
   {
@@ -174,7 +179,7 @@ export const TRAILS = [
     stops: [
       {
         id: 'hubs:two', name: 'Two boxes', ask: 'Which box does what?',
-        guess: { q: 'Where does our robot’s code run?', a: ['On the Driver Hub, in the drivers’ hands', 'On the gamepad', 'On the Control Hub, on the robot'], right: 2 },
+        guess: { q: 'Where does an FTC robot’s code run?', a: ['On the Driver Hub, in the drivers’ hands', 'On the gamepad', 'On the Control Hub, on the robot'], right: 2 },
         reveal: 'The Control Hub on the robot runs the code and feeds every motor. The Driver Hub sends it the stick numbers over Wi-Fi.',
         checks: [
           { q: 'How do the two hubs talk to each other?', a: ['By Wi-Fi', 'Through a long cable', 'They do not: each runs its own code'], right: 0, why: 'No wire joins the drivers and the robot. The two hubs have their own Wi-Fi link.' },
@@ -200,7 +205,7 @@ export const TRAILS = [
           { q: 'What are the three steps in every lap of the loop?', a: ['Read the sensors, decide, set the motors', 'Charge, drive, park', 'Init, Start, Stop'], right: 0, why: 'Read, decide, act, then straight back to the top, many times a second.' },
           { q: 'One lap takes 20 ms. How many laps is that every second?', a: ['5', '500', '50'], right: 2, why: 'There are 1000 ms in a second, and 1000 ÷ 20 = 50 laps.' },
         ],
-        bench: { title: 'Find the loop in our code', need: 'Our TeleOp code on a screen (Code, Our code), and a coder or a mentor.', steps: ['Open our TeleOp and find the loop. It is usually <code>while (opModeIsActive())</code> or a method called <code>loop()</code>.', 'Inside it, find one line that reads a gamepad stick and one line that sets a motor power.', 'Count how many motors get a power on every lap.'], record: { label: 'Motors set on every lap', unit: 'motors' }, safe: 'This one is reading only. Nothing to switch on.' },
+        bench: { title: 'Find the loop in our code', need: 'Our TeleOp code on a screen, and a coder or a mentor.', steps: ['Open our TeleOp and find the loop. It is usually <code>while (opModeIsActive())</code> or a method called <code>loop()</code>.', 'Inside it, find one line that reads a gamepad stick and one line that sets a motor power.', 'Count how many motors get a power on every lap.'], record: { label: 'Motors set on every lap', unit: 'motors' }, safe: 'This one is reading only. Nothing to switch on.' },
       },
       {
         id: 'hubs:motor', name: 'Motor port', ask: 'What does power 0.5 really mean?',
@@ -223,7 +228,7 @@ export const TRAILS = [
     stops: [
       {
         id: 'sensors:enc', name: 'Encoder', ask: 'How does a robot measure distance with no ruler?',
-        guess: { q: 'The wheel makes one full turn. About how many ticks does the encoder count?', a: ['About 5', 'About 54', 'About 538'], right: 2 },
+        guess: { q: 'One of the StarterBot’s wheels makes one full turn. About how many ticks does its encoder count?', a: ['About 5', 'About 54', 'About 538'], right: 2 },
         reveal: '537.7 ticks for one turn of the wheel. One turn is 327 mm, so each tick is about 0.6 mm. That is finer than the marks on a ruler.',
         checks: [
           { q: 'What is a tick?', a: ['One click from the encoder as the motor turns', 'One second on the match clock', 'One lap of the loop'], right: 0, why: 'A ring of tiny magnets passes a sensor as the motor turns. Each click is one tick.' },
@@ -247,7 +252,7 @@ export const TRAILS = [
         reveal: 'The IMU adds up tiny turn readings, thousands of them a second. Tiny mistakes get added up too, so the heading slowly drifts.',
         checks: [
           { q: 'What does the IMU measure?', a: ['How fast the robot is turning, added up into a heading', 'How far the robot has driven', 'How full the battery is'], right: 0, why: 'It feels how fast the robot turns and keeps a running total: the heading, in degrees.' },
-          { q: 'Where is the IMU on our robot?', a: ['Inside each wheel', 'On the gamepad', 'Inside the Control Hub'], right: 2, why: 'The chip is inside the Control Hub. That is why the hub must be bolted down tight: if the hub wobbles, so does the heading.' },
+          { q: 'Where is the IMU on the StarterBot?', a: ['Inside each wheel', 'On the gamepad', 'Inside the Control Hub'], right: 2, why: 'The chip is inside the Control Hub. That is why the hub must be bolted down tight: if the hub wobbles, so does the heading.' },
         ],
         bench: { title: 'Check how the hub sits', need: 'The robot, switched off.', steps: ['Find the Control Hub and try to wiggle it gently. Is it bolted down tight?', 'Which way does its logo face: up, forward, back, left or right?', 'Which way do its USB ports point? The code needs both answers to read the IMU properly.'], record: { label: 'Logo faces / USB ports point', hint: 'Up / forward' }, safe: 'Power off.' },
       },
@@ -283,6 +288,16 @@ export const BONUS = { id: 'made', name: 'How it’s made', ask: 'Where do the f
 // Side quests and bonus stops are named by their chapter tab. These tabs say too little away from their explainer.
 export const STOP_LABEL = { 'motor:open': 'Open up a motor', 'hubs:inside': 'Open up the Control Hub', 'battery:robot': 'The battery on the robot', 'motor:robot': 'The motor on the robot', 'hubs:power': 'Power through the hub', 'battery:made': 'How a battery is made', 'motor:made': 'How a motor is made', 'motor:gears': 'Gears inside the motor' };
 
+// Which robot is on the bench. 'starter' is the goBILDA StarterBot in the model; 'own' is any other design.
+export const KITS = [['starter', 'A StarterBot'], ['own', 'Our own design']];
+const isKit = (k) => KITS.some(([id]) => id === k);
+export const kit = () => (isKit(progress().kit) ? progress().kit : 'starter');
+export function setKit(k) { if (!isKit(k) || k === kit()) return; progress().kit = k; commit('kit'); }
+/** The bench job as worded for a robot: the StarterBot one, or with its `any` words swapped in. */
+export function benchOf(stop, k = kit()) { const b = stop.bench; return k === 'own' && b.any ? { ...b, ...b.any } : b; }
+/** The team test as worded for a robot. Both versions have the same number of boxes. */
+export function testOf(trail, k = kit()) { const t = trail.test; return k === 'own' && t.any ? { ...t, ...t.any } : t; }
+
 const INDEX = new Map();
 TRAILS.forEach((trail, ti) => trail.stops.forEach((stop, i) => INDEX.set(stop.id, { trail, ti, i, stop, next: trail.stops[i + 1] || null })));
 /** The mission for a chapter ('intake:grab'), with its trail and the stop after it. Null for chapters that are not missions. */
@@ -294,7 +309,8 @@ export const MISSION_COUNT = INDEX.size;
 // Learn, Trails copies it to the student's own progress record when the hub has real accounts.
 //   m: { 'intake:grab': { g: guess index, c: 1 when both checks are right, ok: checks right first time,
 //                         b: { v: what they wrote down, by: who watched, at: time }, seen: 1 for a side quest } }
-//   t: { ball: { v: [answers], by, at } }   one team test per trail
+//   t: { ball: { v: [answers], at, k } }   one team test per trail
+//   kit: 'starter' | 'own'   which robot the jobs are worded for. b.k and t.k keep the one a result was written for.
 const KEY = 'kwc-trails-v1';
 let mem = null;
 export function progress() {
@@ -315,7 +331,7 @@ export function saveStop(id, patch) {
   commit('stop');
 }
 export function saveTest(id, data) { progress().t[id] = data; commit('test'); }
-export function clearProgress() { mem = { m: {}, t: {} }; commit('clear'); }
+export function clearProgress() { const k = progress().kit; mem = { m: {}, t: {} }; if (k) mem.kit = k; commit('clear'); }
 /** Fold in a copy saved to the student's account. Whatever is further along, or newer, wins. */
 export function adopt(remote) {
   if (!remote || typeof remote !== 'object') return;
@@ -332,6 +348,7 @@ export function adopt(remote) {
     const l = p.t[id];
     if (r && (!l || (r.at || 0) > (l.at || 0))) { p.t[id] = r; changed = true; }
   }
+  if (isKit(remote.kit) && !p.kit) { p.kit = remote.kit; changed = true; }
   if (changed) commit('adopt');
 }
 
@@ -359,6 +376,22 @@ export function benchWaiting() {
 /** What a student wrote down, as short text: '12 mm', 'F B B F'. */
 export function benchText(stop, rec) {
   if (!rec || !rec.b) return '';
-  const unit = stop.bench.record.unit, v = String(rec.b.v ?? '');
+  const unit = benchOf(stop, rec.b.k).record.unit, v = String(rec.b.v ?? '');
   return unit ? `${v} ${unit}` : v;
+}
+/** Everything measured so far as plain text, to paste into an engineering notebook or portfolio. */
+export function logText() {
+  const p = progress(), out = [];
+  TRAILS.forEach((trail, ti) => {
+    const rows = [];
+    for (const stop of trail.stops) {
+      const r = p.m[stop.id];
+      if (r && r.b) rows.push(`- ${stop.name}. ${benchOf(stop, r.b.k).record.label}: ${benchText(stop, r)}`);
+    }
+    const t = p.t[trail.id];
+    if (t) { const tt = testOf(trail, t.k); rows.push(`- Team test, ${tt.name}. ${tt.fields.map((f, k) => `${f.label}: ${t.v[k] || '-'}${f.unit && t.v[k] ? ` ${f.unit}` : ''}`).join('; ')}`); }
+    if (rows.length) out.push(`Trail ${ti + 1}: ${trail.name}`, ...rows, '');
+  });
+  if (!out.length) return '';
+  return [`Robot trails: what we measured (${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })})`, '', ...out].join('\n').trim();
 }

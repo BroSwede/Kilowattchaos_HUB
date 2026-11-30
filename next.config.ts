@@ -10,6 +10,10 @@ const config: NextConfig = {
       { source: '/biobuzz-xr/', destination: '/biobuzz-xr/index.html' },
     ];
   },
+  // The short link to hand to another team: straight to the trails on the public Robot Lab page.
+  async redirects() {
+    return [{ source: '/trails', destination: '/robot-lab#trails', permanent: false }];
+  },
   async headers() {
     return [
       { source: '/biobuzz-xr/assets/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },

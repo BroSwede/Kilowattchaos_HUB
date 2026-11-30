@@ -1,8 +1,10 @@
 // The trail map: what to do next, the robot jobs that are waiting, the five trails with their missions,
 // each trail's team test, its side quests, and the bonus trail. Drawn on Learn, Trails in the hub and on
 // the public Robot Lab page, so it only uses the shared sprite icons and the classes in dive.css.
+// Any FTC team can use it: "Which robot is on your bench?" picks the wording of the robot jobs, and
+// "Copy what we measured" hands the numbers over as text for a team's own notebook.
 import { DIVES } from './index.js';
-import { TRAILS, BONUS, BEATS, MISSION_COUNT, STOP_LABEL, progress, stopState, trailState, nextStop, benchWaiting, benchText, saveStop, saveTest, clearProgress } from './trails.js';
+import { TRAILS, BONUS, BEATS, KITS, MISSION_COUNT, STOP_LABEL, progress, stopState, trailState, nextStop, benchWaiting, benchText, saveStop, saveTest, clearProgress, kit, setKit, benchOf, testOf, logText } from './trails.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ICON = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -20,7 +22,7 @@ export function trailMap(host, opts) {
   const first = nextStop();
   const openTrails = new Set([first ? first.trail.id : TRAILS[0].id]);
   const openTests = new Set(), editTests = new Set();
-  let sure = false;
+  let sure = false, copied = '';
 
   const stopRow = (trail, stop, i) => {
     const s = stopState(stop.id);
@@ -33,7 +35,7 @@ export function trailMap(host, opts) {
     </li>`;
   };
   const testBox = (trail, st) => {
-    const t = trail.test, saved = st.test, isOpen = openTests.has(trail.id), edit = editTests.has(trail.id) || !saved;
+    const saved = st.test, isOpen = openTests.has(trail.id), edit = editTests.has(trail.id) || !saved, t = testOf(trail, edit || !saved ? kit() : saved.k);
     const form = !isOpen ? '' : `<div class="tr-testbody">
         <ol class="ms-steps">${t.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
         <p class="ms-safe">${ICON('alert', 'i sm')}<span>${t.safe}</span></p>
@@ -77,15 +79,19 @@ export function trailMap(host, opts) {
         <section class="tr-wait" aria-label="Robot jobs waiting">
           <div class="tr-h"><h4>Robot jobs waiting</h4><span class="tag">${waiting.length}</span></div>
           ${waiting.length ? `<p class="cap">Bring these to the next meeting. Each takes about ten minutes at the robot.</p>
-            <div class="tr-jobs">${waiting.slice(0, 6).map((w) => `<button class="tr-job" type="button" data-mission="${w.stop.id}" data-beat="bench"><span class="oc">${ICON('wrench', 'i sm')}</span><span class="tt"><b>${esc(w.stop.bench.title)}</b><small>${esc(w.stop.name)} · Trail ${w.ti + 1}</small></span>${ICON('arrow', 'i sm')}</button>`).join('')}</div>
+            <div class="tr-jobs">${waiting.slice(0, 6).map((w) => `<button class="tr-job" type="button" data-mission="${w.stop.id}" data-beat="bench"><span class="oc">${ICON('wrench', 'i sm')}</span><span class="tt"><b>${esc(benchOf(w.stop).title)}</b><small>${esc(w.stop.name)} · Trail ${w.ti + 1}</small></span>${ICON('arrow', 'i sm')}</button>`).join('')}</div>
             ${waiting.length > 6 ? `<p class="cap">And ${waiting.length - 6} more in the trails below.</p>` : ''}`
             : '<p class="tr-none">Finish a mission on screen and its job at the robot shows up here, ready for the next meeting.</p>'}
           <div class="tr-tests">
             <span class="cap">Team tests · ${all.filter((s) => s.test).length} of ${TRAILS.length} done. One closes each trail, with the whole team at the robot.</span>
-            <div class="tr-chips">${TRAILS.map((t, ti) => `<button class="tr-chip${all[ti].test ? ' is-seen' : ''}" type="button" data-gotest="${t.id}">${ICON(all[ti].test ? 'check' : 'trophy', 'i sm')}${esc(t.test.name)}</button>`).join('')}</div>
+            <div class="tr-chips">${TRAILS.map((t, ti) => `<button class="tr-chip${all[ti].test ? ' is-seen' : ''}" type="button" data-gotest="${t.id}">${ICON(all[ti].test ? 'check' : 'trophy', 'i sm')}${esc(testOf(t, all[ti].test ? all[ti].test.k : kit()).name)}</button>`).join('')}</div>
           </div>
         </section>
       </div>
+      <section class="tr-kit" aria-labelledby="trKitH">
+        <div class="tt"><h4 id="trKitH">Which robot is on your bench?</h4><small>The screen always shows the goBILDA StarterBot. The jobs at the robot are worded for the robot you pick.</small></div>
+        <div class="tr-seg" role="group" aria-labelledby="trKitH">${KITS.map(([id, name]) => `<button type="button" data-kit="${id}" aria-pressed="${id === kit()}">${name}</button>`).join('')}</div>
+      </section>
       <ol class="tr-list">${TRAILS.map((trail, ti) => {
         const st = all[ti], isOpen = openTrails.has(trail.id);
         return `<li class="tr-trail${isOpen ? ' is-open' : ''}${st.done ? ' is-done' : ''}" style="--c:var(--sys-${trail.sys})">
@@ -107,7 +113,7 @@ export function trailMap(host, opts) {
         <div class="tr-h"><span class="oc">${ICON('sparkle', 'i sm')}</span><div class="tt"><h4>Bonus trail: ${esc(BONUS.name)}</h4><small>${esc(BONUS.ask)}</small></div></div>
         <div class="tr-chips">${BONUS.stops.map(chip).join('')}</div>
       </section>
-      <p class="tr-foot cap">Your trail progress is kept on this device.${started ? ` <button class="tr-clear" type="button" data-clear="${sure ? 'yes' : 'ask'}">${sure ? 'Tap again to wipe it' : 'Start over'}</button>` : ''}</p>
+      <p class="tr-foot cap">Your trail progress is kept on this device.${bench || all.some((s) => s.test) ? ` <button class="tr-clear" type="button" data-copy>Copy what we measured</button><span class="tr-copied" role="status">${copied}</span>` : ''}${started ? ` <button class="tr-clear" type="button" data-clear="${sure ? 'yes' : 'ask'}">${sure ? 'Tap again to wipe it' : 'Start over'}</button>` : ''}</p>
     </div>`;
   }
 
@@ -131,19 +137,37 @@ export function trailMap(host, opts) {
     }
     const te = e.target.closest('[data-testedit]');
     if (te) { editTests.add(te.dataset.testedit); draw(); return; }
+    const kb = e.target.closest('[data-kit]');
+    if (kb) { if (kb.dataset.kit !== kit()) { setKit(kb.dataset.kit); host.querySelector(`[data-kit="${kb.dataset.kit}"]`).focus({ preventScroll: true }); } return; }
+    if (e.target.closest('[data-copy]')) { copyLog(); return; }
     const cl = e.target.closest('[data-clear]');
     if (cl) { if (cl.dataset.clear === 'yes') { sure = false; clearProgress(); } else { sure = true; draw(); host.querySelector('[data-clear]').focus({ preventScroll: true }); } }
   };
+  // Hand the numbers over as text: every FTC team keeps a notebook or a portfolio somewhere else.
+  const say = (msg) => { copied = msg; draw(); const b = host.querySelector('[data-copy]'); if (b) b.focus({ preventScroll: true }); setTimeout(() => { if (copied === msg) { copied = ''; const el = host.querySelector('.tr-copied'); if (el) el.textContent = ''; } }, 4000); };
+  async function copyLog() {
+    const text = logText();
+    try { await navigator.clipboard.writeText(text); say('Copied. Paste it into your notebook.'); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;';
+      document.body.append(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+      say(ok ? 'Copied. Paste it into your notebook.' : 'Could not copy on this device.');
+    }
+  }
   const onSubmit = (e) => {
     const f = e.target.closest('[data-testform]');
     if (!f) return;
     e.preventDefault();
-    const trail = TRAILS.find((t) => t.id === f.dataset.testform), err = f.querySelector('.ms-err');
-    const v = trail.test.fields.map((fd, k) => f.elements[`f${k}`].value.trim().slice(0, 40));
-    const bad = trail.test.fields.findIndex((fd, k) => !v[k] || (fd.unit && !/^-?\d+([.,]\d+)?$/.test(v[k])));
-    if (bad >= 0) { err.textContent = v[bad] ? `"${trail.test.fields[bad].label}" needs a number.` : 'Fill in every box first.'; err.hidden = false; f.elements[`f${bad}`].focus(); return; }
+    const trail = TRAILS.find((t) => t.id === f.dataset.testform), err = f.querySelector('.ms-err'), fields = testOf(trail).fields;
+    const v = fields.map((fd, k) => f.elements[`f${k}`].value.trim().slice(0, 40));
+    const bad = fields.findIndex((fd, k) => !v[k] || (fd.unit && !/^-?\d+([.,]\d+)?$/.test(v[k])));
+    if (bad >= 0) { err.textContent = v[bad] ? `"${fields[bad].label}" needs a number.` : 'Fill in every box first.'; err.hidden = false; f.elements[`f${bad}`].focus(); return; }
     editTests.delete(trail.id);
-    saveTest(trail.id, { v: v.map((x, k) => (trail.test.fields[k].unit ? x.replace(',', '.') : x)), at: Date.now() });
+    saveTest(trail.id, { v: v.map((x, k) => (fields[k].unit ? x.replace(',', '.') : x)), at: Date.now(), k: kit() });
   };
   const onChange = () => draw();
   host.addEventListener('click', onClick);

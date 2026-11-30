@@ -25,10 +25,14 @@ document.addEventListener('click', (e) => {
 });
 // The trails: the same map as Learn, Trails in the hub. Nobody is signed in here, so a robot job is
 // signed off with a tick ("someone watched") instead of a name.
+// This is the page other FTC teams use: /trails lands here, and nothing typed leaves the device.
 trailMap(document.getElementById('labTrails'), {
   mission: (id, beat) => { const [k, ch] = id.split(':'); openDive(k, { startAt: ch, mission: { beat } }); },
   chapter: (id) => { const [k, ch] = id.split(':'); history.replaceState(null, '', `#${id}`); start(k, ch); },
 });
+// The short link in the coach notes names whichever address this page is being read at.
+const shortLink = document.querySelector('.lab-link');
+if (shortLink) shortLink.textContent = `${location.host}/trails`;
 const fromHash = () => { const [k, ch] = decodeURIComponent(location.hash.slice(1)).split(':'); if (DIVES.some((d) => d.key === k)) start(k, ch || undefined); };
 window.addEventListener('hashchange', fromHash);
 fromHash();

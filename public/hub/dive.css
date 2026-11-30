@@ -324,11 +324,23 @@
 .tr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tr-chip { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text); font: 500 13px/18px Inter, sans-serif; cursor: pointer; }
 .tr-chip.is-seen { background: var(--raised); box-shadow: inset 0 0 0 1px var(--divider); }
-.tr-foot { padding: 0 4px; font-weight: 400; }
+.tr-kit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 16px 20px; border-radius: var(--r-card); background: var(--card); }
+.tr-kit .tt { flex: 1 1 300px; }
+.tr-kit .tt h4 { font: 500 18px/24px Outfit, sans-serif; }
+.tr-seg { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--well); }
+.tr-seg button { min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: 500 14px/20px Inter, sans-serif; white-space: nowrap; cursor: pointer; transition: background var(--t-quick) var(--ease), color var(--t-quick) var(--ease); }
+.tr-seg button:hover { color: var(--text); }
+.tr-seg button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); }
+.tr-seg button:focus-visible { outline: 3px solid var(--solid); outline-offset: 2px; }
+.tr-foot { padding: 0 4px; font-weight: 400; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.tr-copied:empty { display: none; }
 .tr-clear { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 1099px) { .tr-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   .tr-now { padding: 20px 18px; }
+  .tr-kit { padding: 16px 18px; }
+  .tr-seg { width: 100%; }
+  .tr-seg button { flex: 1 1 0; padding: 0 8px; }
   .tr-now h3 { font: 500 25px/31px Outfit, sans-serif; }
   .tr-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tr-head { gap: 12px; padding: 14px 14px 14px 12px; flex-wrap: wrap; }

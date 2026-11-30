@@ -2,9 +2,11 @@
 //   Guess  pick an answer before touching anything (the model sits behind frosted glass)
 //   Play   the chapter exactly as it is everywhere else, with the guess pinned on top
 //   Check  what the guess should have been, then two questions
-//   Bench  one job on the real robot, one thing to write down, and someone who watched
+//   Bench  one job on the real robot, one thing to write down, and someone who watched.
+//          The job is worded for the robot the team picked on the trail map (benchOf), and a saved
+//          result is shown with the job it was written for.
 // index.js builds the pop-up and the 3D chapter, then hands the side panel to runMission().
-import { BEATS, progress, saveStop } from './trails.js';
+import { BEATS, progress, saveStop, kit, benchOf } from './trails.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ICON = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -71,7 +73,7 @@ export function runMission({ el, $, hit, playHtml, close, reopen, people = [], b
     if (note) note.hidden = !all;
   }
   function benchHtml() {
-    const r = rec(), b = stop.bench, f = b.record, saved = r.b && !editing;
+    const r = rec(), saved = r.b && !editing, b = benchOf(stop, saved ? r.b.k : kit()), f = b.record;
     const who = people.length
       ? `<label class="ms-field"><span>Who watched you do it?</span><select id="msBy"><option value="">Pick a teammate or a mentor</option>${people.map((n) => `<option${r.b && r.b.by === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option${r.b && r.b.by === 'A mentor' ? ' selected' : ''}>A mentor</option></select></label>`
       : `<label class="ms-tick"><input type="checkbox" id="msBy"${r.b ? ' checked' : ''}><span>A teammate or a mentor watched me do it</span></label>`;
@@ -160,7 +162,7 @@ export function runMission({ el, $, hit, playHtml, close, reopen, people = [], b
   $('#ddBody').addEventListener('submit', (e) => {
     if (e.target.id !== 'msRec') return;
     e.preventDefault();
-    const f = stop.bench.record, err = $('#msErr');
+    const f = benchOf(stop).record, err = $('#msErr');
     const picked = f.pick ? $('#msPick').querySelector('[data-on]') : null;
     const v = (f.pick ? (picked ? picked.dataset.p : '') : $('#msVal').value).trim().slice(0, 40);
     const byEl = $('#msBy'), by = people.length ? byEl.value : (byEl.checked ? 'Someone watched' : '');
@@ -168,7 +170,7 @@ export function runMission({ el, $, hit, playHtml, close, reopen, people = [], b
     if (!v) return fail('Write down what you found first.', f.pick ? null : $('#msVal'));
     if (f.unit && !/^-?\d+([.,]\d+)?$/.test(v)) return fail('That one needs a number.', $('#msVal'));
     if (!by) return fail(people.length ? 'Ask a teammate or a mentor to watch, then pick who it was.' : 'Ask a teammate or a mentor to watch, then tick the box.', byEl);
-    saveStop(id, { b: { v: f.unit ? v.replace(',', '.') : v, by, at: Date.now() } });
+    saveStop(id, { b: { v: f.unit ? v.replace(',', '.') : v, by, at: Date.now(), k: kit() } });
     editing = false;
     $('#ddBody').innerHTML = benchHtml();
     foot();
