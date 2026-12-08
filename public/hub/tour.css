@@ -55,3 +55,7 @@ html, body { background: var(--app); }
   .tour-brand .brand-mark { width: 34px; height: 34px; }
   .tour-playbtn { height: 42px; }
 }
+/* A tapped part offers its stop instead of jumping there. */
+.tour-pick { position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45); }
+.tour-pick[hidden] { display: none; }
+@media (max-width: 899px) { .tour-pick { bottom: 10px; } }
