@@ -134,7 +134,7 @@
 @media (max-width: 900px) {
   /* Phone: the model stays pinned at the top, everything else scrolls under it. */
   .dd { inset: 0; border-radius: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); overflow-y: auto; overscroll-behavior: contain; }
-  .dd-stage { flex: none; height: 42vh; min-height: 240px; position: sticky; top: 0; z-index: 3; border-radius: 22px; box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.5); }
+  .dd-stage { flex: none; height: 48vh; min-height: 260px; position: sticky; top: 0; z-index: 3; border-radius: 22px; box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.5); }
   .dd-dock { flex: none; width: auto; margin: 14px 0 0; border-radius: 22px; background: var(--card); }
   .dd-side { flex: none; border-radius: 22px; overflow: visible; }
   .dd-body { overflow: visible; padding: 4px 16px 14px; }
@@ -393,4 +393,20 @@
   .dd { inset: 0; }
   .dd-labtoggle { top: auto; bottom: 10px; right: 10px; }
   .dd-tipnote { margin: 0 12px 10px; }
+}
+
+/* Labels are slightly see-through so the part behind still shows, and join their part with a thin line. */
+.dd-label { background: rgba(48, 54, 53, 0.78); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dd-label.is-volt { background: rgba(232, 245, 66, 0.82); }
+.dd-label.is-teal { background: rgba(14, 143, 158, 0.8); }
+.dd-label.is-tip.is-open, .dd-label.is-sel { background: rgba(48, 54, 53, 0.92); }
+.dd-label.is-hand { background: rgba(232, 245, 66, 0.88); }
+.dd-leaders line { stroke-width: 1; opacity: 0.85; }
+.dd-leaders circle { r: 2.5; }
+@media (max-width: 900px) {
+  .dd-label { padding: 3px 8px; font-size: 11px; line-height: 14px; }
+  .dd-label.is-tip { padding: 3px 9px 3px 4px; }
+  .dd-label.is-tip > span { gap: 5px; }
+  .dd-label.is-tip > span::before { width: 14px; height: 14px; font-size: 12px; }
+  .dd-label.is-hand { padding: 4px 10px 4px 7px; }
 }

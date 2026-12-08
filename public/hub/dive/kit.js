@@ -389,6 +389,7 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
   labels.prepend(leaders);
   const topBar = wrap.querySelector('.dd-top');
   const dockEl = wrap.parentElement && wrap.parentElement.querySelector('.dd-dock');
+  const togEl = wrap.querySelector('.dd-labtoggle');
   let leaderHtml = '';
   function placeLabels() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -397,6 +398,8 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
     let padTop = 10, padBot = h - 10;
     if (topBar) { let b = 0; for (const c of topBar.children) if (!c.hidden && c.offsetHeight) b = Math.max(b, c.getBoundingClientRect().bottom - wr.top); padTop = Math.max(58, b + 8); }
     if (dockEl && !dockEl.hidden && dockEl.offsetHeight) { const r = dockEl.getBoundingClientRect(); if (r.top < wr.bottom && r.top > wr.top) padBot = Math.min(padBot, r.top - wr.top - 8); }
+    // On phones the Labels button sits in the bottom corner: keep labels above it.
+    if (togEl && togEl.offsetHeight) { const r = togEl.getBoundingClientRect(); if (r.top > wr.top + h / 2 && r.top < wr.bottom) padBot = Math.min(padBot, r.top - wr.top - 6); }
     const vis = [];
     for (const L of labelList) {
       if (L.target.isObject3D) { L.target.getWorldPosition(v); if (L.off) v.add(L.off); } else v.copy(L.target);
@@ -410,10 +413,34 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
       L.w = L.el.offsetWidth; L.h = L.el.offsetHeight;
       vis.push(L);
     }
-    // Start just above the anchor, inside the safe band, then push overlapping labels apart.
+    // Callouts: part labels move out to the side of the parts they name (left half to the left, right half
+    // to the right) and a thin line runs back to the part, so the model itself stays visible.
+    // "Drag here" hints stay on their spot. Then overlapping labels are pushed apart.
+    const parts = vis.filter((L) => !L.el.classList.contains('is-hand'));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sum = 0, maxW = 0;
+    for (const L of parts) { minX = Math.min(minX, L.ax); maxX = Math.max(maxX, L.ax); minY = Math.min(minY, L.ay); maxY = Math.max(maxY, L.ay); sum += L.ax; maxW = Math.max(maxW, L.w); }
+    const gap = w < 520 ? 18 : 34;
+    const midX = parts.length > 1 ? (minX + maxX) / 2 : w / 2, midY = parts.length > 1 ? (minY + maxY) / 2 : h / 2;
+    // Beside the model when there is room at the sides, otherwise above and below it (long models like the motor).
+    const roomSide = Math.min(minX - gap - 6, w - 6 - maxX - gap), roomUpDown = Math.min(minY - gap - padTop, padBot - maxY - gap);
+    const sideways = parts.length < 2 || roomSide >= maxW * 0.8 || roomUpDown < 22;
     for (const L of vis) {
-      L.x = clamp(L.ax - L.w / 2, 6, Math.max(6, w - L.w - 6));
-      L.y = clamp(L.ay - 12 - L.h, padTop, Math.max(padTop, padBot - L.h));
+      L.part = parts.includes(L);
+      L.lo = padTop; L.hi = padBot;
+      if (L.part && sideways) {
+        const left = L.ax < midX || (L.ax === midX && sum / parts.length < w / 2);
+        L.x = left ? minX - gap - L.w : maxX + gap;
+        L.y = L.ay - L.h / 2;
+      } else if (L.part) {
+        const up = L.ay < midY || (L.ay === midY && L.ax < midX);
+        if (up) { L.hi = Math.max(padTop + L.h, minY - gap); L.y = L.hi - L.h; } else { L.lo = Math.min(padBot - L.h, maxY + gap); L.y = L.lo; }
+        L.x = L.ax - L.w / 2;
+      } else {
+        L.x = L.ax - L.w / 2;
+        L.y = L.ay - 12 - L.h;
+      }
+      L.x = clamp(L.x, 6, Math.max(6, w - L.w - 6));
+      L.y = clamp(L.y, L.lo, Math.max(L.lo, L.hi - L.h));
     }
     vis.sort((a, b) => a.y - b.y);
     for (let pass = 0; pass < 12; pass++) {
@@ -424,10 +451,10 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
         const over = a.y + a.h + 4 - b.y;
         if (over <= 0 || b.y + b.h + 4 <= a.y) continue;
         // Push the lower one down; if it would leave the band, slide it sideways, then try pushing the upper one up.
-        if (b.y + over + b.h <= padBot) b.y += over;
+        if (b.y + over + b.h <= b.hi) b.y += over;
         else if (b.ax >= a.x + a.w / 2 && a.x + a.w + 4 + b.w <= w - 6) b.x = a.x + a.w + 4;
         else if (a.x - 4 - b.w >= 6) b.x = a.x - 4 - b.w;
-        else if (a.y - over >= padTop) a.y -= over;
+        else if (a.y - over >= a.lo) a.y -= over;
         else continue;
         moved = true;
       }
@@ -447,8 +474,10 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
       if (!L.shown) continue;
       L.el.style.transform = `translate(${L.x.toFixed(1)}px, ${L.y.toFixed(1)}px)`;
       // Where the label's edge is nearest its part.
-      const ex = clamp(L.ax, L.x + 8, L.x + L.w - 8), ey = L.ay < L.y ? L.y : L.ay > L.y + L.h ? L.y + L.h : L.y + L.h / 2;
-      if (Math.hypot(ex - L.ax, ey - L.ay) > 14 && L.ay > 0 && L.ay < h) lines += `<line x1="${L.ax.toFixed(1)}" y1="${L.ay.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/><circle cx="${L.ax.toFixed(1)}" cy="${L.ay.toFixed(1)}" r="3"/>`;
+      let ex, ey;
+      if (L.ax < L.x || L.ax > L.x + L.w) { ex = L.ax < L.x ? L.x : L.x + L.w; ey = L.y + L.h / 2; }
+      else { ex = clamp(L.ax, L.x + 8, L.x + L.w - 8); ey = L.ay < L.y ? L.y : L.ay > L.y + L.h ? L.y + L.h : L.y + L.h / 2; }
+      if (Math.hypot(ex - L.ax, ey - L.ay) > (L.part ? 4 : 14) && L.ay > 0 && L.ay < h) lines += `<line x1="${L.ax.toFixed(1)}" y1="${L.ay.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/><circle cx="${L.ax.toFixed(1)}" cy="${L.ay.toFixed(1)}" r="3"/>`;
     }
     if (lines !== leaderHtml) { leaders.innerHTML = lines; leaderHtml = lines; }
   }
