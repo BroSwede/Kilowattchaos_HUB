@@ -825,13 +825,13 @@ function howItWorks(view) {
 const WHEEL_NAMES = [['fl', 'Front left'], ['fr', 'Front right'], ['bl', 'Back left'], ['br', 'Back right']];
 function play(view) {
   view.innerHTML = `<div class="zv">
-    ${strip('Drive the real StarterBot, all 418 parts, on a practice field. Scoop up balls with the intake, then turn around and launch them into the goal. Click the floor to send the robot there. Press <b>Tour the robot</b> (or click any part) for a guided walk through every part, with a demo at each stop.', [tag('Keyboard, gamepad or touch'), tag('Practice field, not the official one')])}
+    ${strip('Drive the real StarterBot, all 418 parts, on the BIOBUZZ field. Scoop POLLEN out of a FLOWER with the intake, back up to the raised end of your HIVE and launch. Three in and the HIVE tips. Hold <b>F</b> (or <b>Aim</b>) to turn the launcher to the HIVE. Press <b>Tour the robot</b> (or click any part) for a guided walk through every part.', [tag('Keyboard, gamepad or touch'), `<a class="tag" href="/play" target="_blank" rel="noopener">Full screen game</a>`])}
     <div class="pl-pick">
       <div class="seg" role="radiogroup" aria-label="Which game">
         <button type="button" role="radio" data-game="field" aria-checked="true">Practice field</button>
         <button type="button" role="radio" data-game="match" aria-checked="false">Full match</button>
       </div>
-      <span class="cap" data-pl="pickSay">Our StarterBot, every part clickable. Pick up balls and launch them.</span>
+      <span class="cap" data-pl="pickSay">Our StarterBot on the BIOBUZZ field, every part clickable.</span>
     </div>
     <div class="play" id="playHost"></div>
     <div class="pl-match" id="matchHost" hidden></div>
@@ -852,13 +852,14 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
 
     <article class="card c4 stretch pl-card">
       <div class="card-head"><span class="oc2 volt">${icon('zap', 'i sm')}</span><h3 class="card-title">Tune the launcher</h3></div>
-      <div class="ctrl"><label for="plRpm">Flywheel speed <output id="plRpmOut">2,200 rpm</output></label><input type="range" id="plRpm" min="1200" max="3600" step="100" value="2200"></div>
+      <div class="ctrl"><label for="plRpm">Flywheel speed <output id="plRpmOut">3,000 rpm</output></label><input type="range" id="plRpm" min="1500" max="4000" step="100" value="3000"></div>
       <div class="pl-reads">
         <div class="pl-read"><span class="cap">Wheel now</span><b data-pl="rpm">0</b></div>
         <div class="pl-read"><span class="cap">Ball leaves at</span><b data-pl="v">0</b></div>
-        <div class="pl-read"><span class="cap">Reaches goal height</span><b data-pl="reach">-</b></div>
+        <div class="pl-read"><span class="cap">Reaches HIVE height</span><b data-pl="reach">-</b></div>
       </div>
-      <p>The ball rolls between the spinning wheel and the curved hood, so it leaves at about <b>half</b> the speed of the wheel's rim. Faster wheel, longer shot. Launch three in a row and watch the wheel slow down: each ball takes some of its speed.</p>
+      <p>The ball rolls between the spinning wheel and the curved hood, so it leaves at about <b>half</b> the speed of the wheel's rim. Faster wheel, longer shot. Launch three in a row and watch the wheel slow down: each ball takes some of its speed. With <b>Aim help</b> on, the robot picks the speed for you when its back points at the HIVE.</p>
+      <div class="pl-row"><span>Aim help</span>${sw('plAssist', true, 'Aim help')}</div>
       <div class="card-foot"><span class="cap">Launcher</span><button class="btn soft pill sm" type="button" data-opendive="launcher" data-chapter="arc">${icon('play', 'i sm')}Open the explainer</button></div>
     </article>
 
@@ -873,7 +874,7 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
 
     <article class="card pl-card">
       <div class="card-head"><span class="oc2 volt">${icon('trophy', 'i sm')}</span><h3 class="card-title">Want the whole match?</h3></div>
-      <p>The practice field is about the robot: driving, picking up and launching. For a whole BIOBUZZ match with the field, the alliance and the clock, switch to <b>Full match</b> at the top. Driver Academy has short timed drills.</p>
+      <p>The practice field is you and the StarterBot on the real BIOBUZZ field. For a whole match with an alliance partner and opponents, switch to <b>Full match</b> at the top, or open the <a href="/play" target="_blank" rel="noopener">full screen game</a> on a phone. Driver Academy has short timed drills.</p>
       <div class="pl-more">
         <button class="btn primary pill sm" type="button" data-game="match">${icon('play', 'i sm')}Play the full match</button>
         <a class="btn soft pill sm" href="/biobuzz-xr/academy.html" target="_blank" rel="noopener">${icon('gamepad', 'i sm')}Driver Academy</a>
@@ -887,9 +888,9 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
   const q = (k) => view.querySelector(`[data-pl="${k}"]`);
   const fill = (el) => { el.style.setProperty('--fill', `${((el.value - el.min) / (el.max - el.min)) * 100}%`); };
   view.querySelectorAll('input[type="range"]').forEach(fill);
-  // Where the shot comes down through goal height (0.98 m), from the launch speed and the 58 degree hood.
+  // Where the shot comes down through the raised CELL's height (about 1.5 m), from the launch speed and the 58 degree hood.
   const reach = (v) => {
-    const a = (58 * Math.PI) / 180, vy = v * Math.sin(a), vh = v * Math.cos(a), dy = 0.98 - 0.3, disc = vy * vy - 2 * 9.81 * dy;
+    const a = (58 * Math.PI) / 180, vy = v * Math.sin(a), vh = v * Math.cos(a), dy = 1.5 - 0.3, disc = vy * vy - 2 * 9.81 * dy;
     return disc < 0 ? null : vh * ((vy + Math.sqrt(disc)) / 9.81);
   };
   const say = (w) => {
@@ -917,7 +918,7 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
     } else {
       mh.hidden = true; mh.innerHTML = '';
       ph.hidden = false;
-      q('pickSay').textContent = 'Our StarterBot, every part clickable. Pick up balls and launch them.';
+      q('pickSay').textContent = 'Our StarterBot on the BIOBUZZ field, every part clickable.';
       startField();
     }
   };
@@ -945,6 +946,7 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
     game.setRpm(+$('#plRpm', view).value);
     game.setSpeed($('#plSpeed', view).value / 100);
     game.setArc($('#plArc', view).getAttribute('aria-checked') === 'true');
+    game.setAssist($('#plAssist', view).getAttribute('aria-checked') === 'true');
     game.setFieldCentric($('#plField', view).getAttribute('aria-checked') === 'true');
     window.__play = game;
   }).catch((err) => { console.error(err); $('#playHost', view).innerHTML = '<p class="cap">The game could not start here. Check your connection and try again.</p>'; });
@@ -962,6 +964,7 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
     const on = b.getAttribute('aria-checked') !== 'true';
     b.setAttribute('aria-checked', String(on));
     if (b.id === 'plArc') game && game.setArc(on);
+    if (b.id === 'plAssist') game && game.setAssist(on);
     if (b.id === 'plField') {
       game && game.setFieldCentric(on);
       q('fieldSay').textContent = on
