@@ -257,11 +257,20 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
 <section class="sec" id="rejector">
   <h2>Rejector: seven options</h2>
   <p>The intake roller sits a little lower than the top of a ball, so it squeezes each ball against the floor to grip it. A ball that is too big cannot fit through that gap and wedges. Each option below is a different way to stop that.</p>
+  <article class="card" id="jam"><div class="card-head"><h3 class="card-title">The problem: a ball that is too big</h3></div><div class="blk"><div class="stepno"><span class="num">1</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="jam">
+      <div class="stage"><div class="vmsg">3D model</div></div>
+      <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
+      <div class="bar"><span class="lbl">Robot</span><button data-r="ghost" aria-pressed="true">Ghost</button><button data-r="solid">Solid</button><button data-r="hide">Hidden</button><span class="lbl">View</span><button data-c="close">Close-up</button><button data-c="whole">Whole robot</button><button data-c="side">Side</button></div>
+    </div></div></article>
   <article class="card" id="r1"><div class="card-head"><h3 class="card-title">1. Auto-reverse in code</h3><span class="tag ">No parts</span></div><p>Watch the intake motor. When it stalls for a quarter second, run it backward for a moment, then forward again. The jammed ball is spat out and the driver does nothing.</p><pre>double amps = intake.getCurrent(CurrentUnit.AMPS);
 if (amps &gt; STALL_AMPS) {
   if (stallTimer.seconds() &gt; 0.25) reverseUntil = now + 0.40;
 } else stallTimer.reset();
-intake.setPower(now &lt; reverseUntil ? -1.0 : 1.0);</pre><p>The motor must be declared as DcMotorEx.</p></article>
+intake.setPower(now &lt; reverseUntil ? -1.0 : 1.0);</pre><p>The motor must be declared as DcMotorEx.</p><div class="blk"><div class="stepno"><span class="num">1</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="rev">
+      <div class="stage"><div class="vmsg">3D model</div></div>
+      <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
+      <div class="bar"><span class="lbl">Robot</span><button data-r="ghost" aria-pressed="true">Ghost</button><button data-r="solid">Solid</button><button data-r="hide">Hidden</button><span class="lbl">View</span><button data-c="close">Close-up</button><button data-c="whole">Whole robot</button><button data-c="side">Side</button></div>
+    </div></div></article>
   <article class="card" id="r2"><div class="card-head"><h3 class="card-title">2. Size gate bar</h3><span class="tag ">One rod</span></div><p>A rod across the intake opening. Small 7.1 cm Pollen rolls under it. A big 9.1 cm Nectar ball bumps it and never reaches the squeeze.</p><div class="blk"><div class="stepno"><span class="num">1</span><h4>Use these parts</h4></div><ul class="use"><li class="pt"><span class="qty">1×</span><svg viewBox="0 0 160 112" aria-hidden="true"><rect x="14" y="50" width="132" height="12" rx="6" fill="#d9241c"/></svg><b>6 mm rod, 24 cm long</b><span>Sits 8.0 cm above the tile, a few centimetres in front of the roller.</span></li><li class="pt"><span class="qty">2×</span><svg viewBox="0 0 160 112" aria-hidden="true"><rect x="42" y="42" width="76" height="28" rx="14" fill="#d9241c"/><circle cx="58" cy="56" r="6" fill="#FAFAF8"/><circle cx="102" cy="56" r="6" fill="#FAFAF8"/></svg><b>Short bracket</b><span>Holds each end of the rod to the roller side plate.</span></li></ul></div><div class="blk"><div class="stepno"><span class="num">2</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="gate">
       <div class="stage"><div class="vmsg">3D model</div></div>
       <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
@@ -287,6 +296,6 @@ intake.setPower(now &lt; reverseUntil ? -1.0 : 1.0);</pre><p>The motor must be d
 </section>
 </main></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="viewer.js?25bf65cd"></script>
+<script type="module" src="viewer.js?80dd338e"></script>
 </body>
 </html>
