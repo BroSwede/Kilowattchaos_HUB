@@ -10,10 +10,10 @@ const config: NextConfig = {
       { source: '/biobuzz-xr/', destination: '/biobuzz-xr/index.html' },
     ];
   },
-  // The short link to hand to another team: straight to the trails on the public Robot Lab page.
+  // An older short link that was handed to other teams: it now opens the public Robot Lab page.
   async redirects() {
     return [
-      { source: '/trails', destination: '/robot-lab#trails', permanent: false },
+      { source: '/trails', destination: '/robot-lab', permanent: false },
       // Flower scoop options for the team: a static page in public/flower-scoop, open without sign-in.
       // A redirect, not a rewrite, so the page's own files resolve next to it.
       { source: '/flower-scoop', destination: '/flower-scoop/index.html', permanent: false },
