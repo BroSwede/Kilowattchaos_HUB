@@ -94,18 +94,19 @@ try {
       balls.forEach((b, j) => putBall(b, 0, r[k + 4 * j], r[k + 4 * j + 1], r[k + 4 * j + 2], r[k + 4 * j + 3]));
       const tt = i / 24; label = tt < 1 ? 'Parked' : tt < 4.6 ? 'Driving in' : tt < 7.4 ? 'On the Flower' : tt < 9.5 ? 'Backing away' : 'Clear';
     } else {
-      rig.position.z = 0;
-      const s = state.t, u = 36 - 24 * s, roll = (36 - u) / 3.55;
-      balls.forEach(b => b.visible = false); big.visible = true; label = 'Balls roll in';
+      // the balls sit still on the tile and the robot drives up to them
+      const s = state.t, u = 36 - 24 * s, roll = 0, off = (12 - u) / 100;
+      rig.position.z = off; for (const k in rej) rej[k].position.z = off;
+      balls.forEach(b => b.visible = false); big.visible = true; label = u > 30 ? 'Parked' : 'Driving to the balls';
       if (state.m === 'gate') {
         if (balls[0]) putBall(balls[0], -5.5, u, 3.55, fade(u), roll);
-        const ub = Math.max(26.0, u); big.position.set(.055, .0455, ub / 100); big.scale.setScalar(1); if (u < 26) label = 'Big ball stopped';
+        const ub = Math.max(26.0, u); big.position.set(.055, .0455, ub / 100 + off); big.scale.setScalar(1); if (u < 26) label = 'Big ball stopped';
       } else if (state.m === 'flap') {
         if (balls[0]) putBall(balls[0], -5.5, u, 3.55, fade(u), roll);
-        big.position.set(.055, .0455, u / 100); big.scale.setScalar(Math.max(fade(u), .001)); flapG.rotation.x = s * 16;
+        big.position.set(.055, .0455, u / 100 + off); big.scale.setScalar(Math.max(fade(u), .001)); flapG.rotation.x = s * 16;
         if (u < 23 && u > 14) label = 'Flaps pull it in';
       } else {
-        big.position.set(0, .0455, u / 100); big.scale.setScalar(Math.max(fade(u), .001));
+        big.position.set(0, .0455, u / 100 + off); big.scale.setScalar(Math.max(fade(u), .001));
         let ru, rh;
         if (state.m === 'float') {
           const L = Math.hypot(6, 3), a0 = Math.atan2(-3, 6), c = v => [12.5 + L * Math.cos(a0 + v * DEG), 12 + L * Math.sin(a0 + v * DEG)];
