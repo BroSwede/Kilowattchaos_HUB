@@ -111,12 +111,9 @@ export async function openDive(key, opts = {}) {
   if (!T) return;
   closeDive();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const back = document.createElement('div');
-  back.className = 'dd-back';
-  const el = document.createElement('section');
+  // A native modal dialog sits in the browser's top layer, so nothing on the page under it can show through.
+  const el = document.createElement('dialog');
   el.className = 'dd';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', `${T.kind === 'works' ? 'How it works' : "How it's made"}: ${T.name}`);
   el.innerHTML = `
     <div class="dd-stage" id="ddStage">
@@ -124,11 +121,12 @@ export async function openDive(key, opts = {}) {
       <div class="dd-labels" id="ddLabels" aria-hidden="true"></div>
       <div class="dd-top">
         <div class="dd-outs" id="ddOuts" aria-live="off"></div>
-        <button class="btn soft pill sm dd-codebtn" type="button" id="ddCodeBtn" aria-expanded="false" hidden>Show the code</button>
+        <div class="dd-coderow"><button class="btn soft pill sm dd-codebtn" type="button" id="ddCodeBtn" aria-expanded="false" hidden>Show the code</button><button class="btn soft pill sm dd-copybtn" type="button" id="ddCopyBtn" hidden>Copy Java</button><span class="dd-copied" id="ddCopied" role="status" aria-live="polite"></span></div>
         <div class="dd-hud" id="ddHud" aria-live="off"></div>
       </div>
       <div class="dd-hint" id="ddHint">${ICON('reset', 'i sm')}Drag empty space to turn · scroll to zoom</div>
       <div class="dd-loading" id="ddLoading">Building the model</div>
+      <button class="btn soft pill sm dd-labtoggle" type="button" id="ddLabToggle" aria-pressed="true">Labels: On</button>
     </div>
     <div class="dd-dock" id="ddDock" hidden></div>
     <div class="dd-side">
@@ -139,7 +137,12 @@ export async function openDive(key, opts = {}) {
         </div>
         <button class="icon-btn sm" type="button" id="ddClose" aria-label="Close">${ICON('x')}</button>
       </header>
-      <nav class="dd-tabs" id="ddTabs" role="tablist" aria-label="Chapters"></nav>
+      <div class="dd-tabwrap" id="ddTabWrap">
+        <button class="dd-tabarrow is-l" type="button" id="ddTabL" aria-label="Earlier chapters" hidden>‹</button>
+        <nav class="dd-tabs" id="ddTabs" role="tablist" aria-label="Chapters"></nav>
+        <button class="dd-tabarrow is-r" type="button" id="ddTabR" aria-label="More chapters" hidden>›</button>
+      </div>
+      <div class="dd-tipnote" id="ddTipNote" hidden></div>
       <div class="dd-body" id="ddBody" role="tabpanel"></div>
       <footer class="dd-foot">
         <button class="btn ghost pill" type="button" id="ddPrev">Back</button>
@@ -147,11 +150,12 @@ export async function openDive(key, opts = {}) {
         <button class="btn primary pill" type="button" id="ddNext">Next</button>
       </footer>
     </div>`;
-  document.body.append(back, el);
+  const prevFocus = opts.focusBack || document.activeElement;
+  document.body.append(el);
+  try { el.showModal(); } catch (err) { el.setAttribute('open', ''); }
   document.dispatchEvent(new Event('dive:open'));
   document.body.classList.add('no-scroll');
-  const prevFocus = opts.focusBack || document.activeElement;
-  requestAnimationFrame(() => { back.classList.add('is-on'); el.classList.add('is-open'); });
+  requestAnimationFrame(() => { el.classList.add('is-open'); });
   const $ = (s) => el.querySelector(s);
 
   let stage = null, inst = null, closed = false, chapters = [], at = -1;
@@ -163,11 +167,10 @@ export async function openDive(key, opts = {}) {
     open = null;
     document.removeEventListener('keydown', onKey, true);
     el.classList.remove('is-open');
-    back.classList.remove('is-on');
     document.body.classList.remove('no-scroll');
     document.dispatchEvent(new Event('dive:close'));
     if (inst && inst.dispose) inst.dispose();
-    setTimeout(() => { if (stage) stage.dispose(); el.remove(); back.remove(); }, 260);
+    setTimeout(() => { if (stage) stage.dispose(); try { el.close(); } catch (err) { /* already closed */ } el.remove(); }, 260);
     if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true });
     if (opts.onClose) opts.onClose();
   };
@@ -176,13 +179,48 @@ export async function openDive(key, opts = {}) {
   };
   document.addEventListener('keydown', onKey, true);
   $('#ddClose').addEventListener('click', close);
-  back.addEventListener('click', close);
+  el.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  // A click on the dimmed page around the pop-up closes it (the backdrop belongs to the dialog itself).
+  el.addEventListener('click', (e) => {
+    if (e.target !== el) return;
+    const r = el.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+  });
+  // Labels on or off, remembered on this device.
+  const labOn = (on) => {
+    $('#ddLabels').classList.toggle('is-off', !on);
+    const b = $('#ddLabToggle'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Labels: On' : 'Labels: Off';
+    try { localStorage.setItem('kwc-dive-labels', on ? '1' : '0'); } catch (err) { /* fine */ }
+  };
+  labOn((() => { try { return localStorage.getItem('kwc-dive-labels') !== '0'; } catch (err) { return true; } })());
+  $('#ddLabToggle').addEventListener('click', () => labOn($('#ddLabels').classList.contains('is-off')));
+  // Long chapter rows scroll, with arrows and faded edges showing there is more.
+  const tabs = $('#ddTabs');
+  const tabEdges = () => {
+    const more = tabs.scrollWidth > tabs.clientWidth + 2;
+    const l = more && tabs.scrollLeft > 2, r = more && tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2;
+    $('#ddTabL').hidden = !l; $('#ddTabR').hidden = !r;
+    $('#ddTabWrap').classList.toggle('fade-l', l); $('#ddTabWrap').classList.toggle('fade-r', r);
+  };
+  tabs.addEventListener('scroll', tabEdges, { passive: true });
+  new ResizeObserver(tabEdges).observe(tabs);
+  $('#ddTabL').addEventListener('click', () => tabs.scrollBy({ left: -tabs.clientWidth * 0.7, behavior: reduced ? 'auto' : 'smooth' }));
+  $('#ddTabR').addEventListener('click', () => tabs.scrollBy({ left: tabs.clientWidth * 0.7, behavior: reduced ? 'auto' : 'smooth' }));
+  // A tapped label's note opens at the top of the side panel instead of over the model.
+  const showTip = (t) => {
+    const n = $('#ddTipNote');
+    if (!t) { n.hidden = true; n.innerHTML = ''; return; }
+    n.innerHTML = `<div class="dd-tiphead"><b>${esc(t.title)}</b><button class="icon-btn sm" type="button" aria-label="Close note">${ICON('x')}</button></div><div class="dd-tipbody">${t.html}</div>`;
+    n.hidden = false;
+    n.querySelector('button').addEventListener('click', () => { t.close(); showTip(null); });
+    if (matchMedia('(max-width: 900px)').matches) n.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  };
   open = { close };
   $('#ddClose').focus({ preventScroll: true });
 
   let topic;
   try {
-    stage = createStage({ canvas: $('#ddCanvas'), wrap: $('#ddStage'), labels: $('#ddLabels'), reduced });
+    stage = createStage({ canvas: $('#ddCanvas'), wrap: $('#ddStage'), labels: $('#ddLabels'), reduced, onTip: showTip });
     const [mod] = await Promise.all([T.load(), loadParts()]);
     if (closed) return;
     topic = mod.default({ part: opts.part || null, real: opts.real || (() => null), fitReal });
@@ -306,6 +344,7 @@ export async function openDive(key, opts = {}) {
       if (h.dataset.html !== html) { h.innerHTML = html; h.dataset.html = html; }
       h.classList.toggle('is-code', code);
       $('#ddCodeBtn').hidden = !code;
+      $('#ddCopyBtn').hidden = !code;
     },
     set(id, v, tell = false) { const c = (chapters[at].controls || []).find((x) => x.id === id); if (c) setValue(c, v, tell); },
     label(id, text) { const b = $(`#dd-${id}`); if (b && b.tagName === 'BUTTON') b.textContent = text; },
@@ -313,6 +352,13 @@ export async function openDive(key, opts = {}) {
 
   const setCode = (on) => { $('#ddHud').classList.toggle('is-open', on); const b = $('#ddCodeBtn'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide the code' : 'Show the code'; };
   $('#ddCodeBtn').addEventListener('click', () => setCode(!$('#ddHud').classList.contains('is-open')));
+  let copiedT = 0;
+  $('#ddCopyBtn').addEventListener('click', async () => {
+    const pre = $('#ddHud pre'), st = $('#ddCopied');
+    if (!pre) return;
+    try { await navigator.clipboard.writeText(pre.textContent); st.textContent = 'Copied'; } catch (err) { st.textContent = 'Could not copy'; }
+    clearTimeout(copiedT); copiedT = setTimeout(() => { st.textContent = ''; }, 1600);
+  });
   function go(i) {
     i = clamp(i, 0, chapters.length - 1);
     if (i === at) return;
@@ -321,6 +367,7 @@ export async function openDive(key, opts = {}) {
     if (inst && inst.dispose) inst.dispose();
     inst = null;
     stage.clear();
+    showTip(null);
     ui.hud('');
     setCode(false);
     $('#ddHint').hidden = i !== 0;
