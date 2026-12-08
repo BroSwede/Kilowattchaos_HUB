@@ -135,16 +135,39 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
 .result{background:var(--well);border-radius:var(--r-nested);padding:12px 16px}
 .card.ver video{max-width:960px}
 .opt.wide{grid-column:1/-1}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0;background:var(--card);border-radius:28px;overflow:hidden;align-items:stretch}
+.hero-txt{padding:28px 26px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.hero .zone-title{font-size:clamp(36px,6vw,56px);line-height:1.05}
+.hero-img{width:100%;height:100%;min-height:260px;object-fit:cover;display:block}
+.how{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.how span{display:inline-flex;align-items:center;gap:8px;background:var(--well);border-radius:999px;padding:6px 14px 6px 6px;font:500 13px/18px Inter,sans-serif}
+.how b{width:24px;height:24px;border-radius:50%;background:var(--volt);color:#222624;display:inline-flex;align-items:center;justify-content:center;font:600 13px/1 Outfit,sans-serif}
+.jump{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:-18px}
+.jump a{background:var(--card);border-radius:20px;padding:10px 12px 12px;text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px;transition:transform .15s}
+.jump a:hover{transform:translateY(-2px);background:var(--raised)}
+.jump img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#FAFAF8;border-radius:12px;margin-bottom:6px}
+.jump b{font:600 16px/20px Outfit,sans-serif}
+.jump span{font-size:12px;line-height:16px;color:var(--muted)}
+.jump .jr{background:var(--volt);color:#222624;justify-content:flex-end}
+.jump .jr span{color:#3a3d2a}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)} .hero-img{min-height:0;aspect-ratio:16/10;order:-1} .hero-txt{padding:20px 18px} .jump{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.jump a{transition:none}}
 </style>
 </head>
 <body>
 <div class="page"><div class="frame"><main class="app">
-<header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"></span><span class="brand-name">Kilowatt Chaos</span><span class="tag">Team 37690 · BIOBUZZ</span></div>
-  <h1 class="zone-title">Flower scoop: five versions</h1>
-  <p class="lede">A dustpan blade under the intake that releases Pollen from the bottom of a Flower tower with no servo.</p>
-  <nav class="chips" aria-label="Jump to a section"><a class="chip" href="#v1">V1</a><a class="chip" href="#v2">V2</a><a class="chip" href="#v3">V3</a><a class="chip" href="#v4">V4</a><a class="chip" href="#v5">V5</a><a class="chip" href="#rejector">Rejector options</a></nav>
+<header class="top hero">
+  <div class="hero-txt">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="brand-name">Kilowatt Chaos</span><span class="tag">Team 37690 · BIOBUZZ</span></div>
+    <h1 class="zone-title">Flower scoop</h1>
+    <p class="lede">Five ways to get Pollen out of the bottom of a Flower tower with a blade under the intake and no servo.</p>
+    <p class="how"><span><b>1</b>The parts</span><span><b>2</b>An animation</span><span><b>3</b>A 3D model you can play</span></p>
+  </div>
+  <img class="hero-img" src="hero.jpg" alt="Side view of the robot against a Flower tower, with a blue blade under the bottom ball">
 </header>
+<nav class="jump" aria-label="Jump to a version"><a href="#v1"><img src="pt1_blade.webp" alt=""><b>V1</b><span>Lift-only blade</span></a><a href="#v2"><img src="pt2_blade.webp" alt=""><b>V2</b><span>Rear chamfer tilt</span></a><a href="#v3"><img src="pt3_blade.webp" alt=""><b>V3</b><span>Kick-forward dustpan</span></a><a href="#v4"><img src="pt4_blade.webp" alt=""><b>V4</b><span>Long ski tongue</span></a><a href="#v5"><img src="pt5_blade.webp" alt=""><b>V5</b><span>Short ski tongue</span></a><a href="#rejector" class="jr"><b>Rejector</b><span>Seven options for jammed balls</span></a></nav>
 
 <section class="sec">
   <h2>The job</h2>
