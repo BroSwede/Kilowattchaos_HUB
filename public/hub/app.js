@@ -99,7 +99,7 @@ const ZONES = [
   { id: 'home', name: 'Home', icon: 'home', subs: ['Dashboard', 'Shop TV', 'Customize'], q: "What's happening, and what's next?" },
   { id: 'robot', name: 'Robot', icon: 'bot', subs: ['3D Explorer', 'Versions', 'Subsystems', 'Specs and parts', 'AR and VR'], q: 'What does our robot look like now, and how did it get here?' },
   { id: 'build', name: 'Build', icon: 'wrench', subs: ['Ideas', 'Mechanism Lab', 'Print Shop', 'Parts and inventory'], q: 'How do we make it better, and can I get that part printed?' },
-  { id: 'learn', name: 'Learn', icon: 'book', subs: ['Trails', 'Skills', 'Explore', 'Handbook'], q: 'How does our robot work, and what do I learn next?' },
+  { id: 'learn', name: 'Learn', icon: 'book', subs: ['Play', 'Trails', 'Skills', 'Explore', 'Handbook'], q: 'How does our robot work, and what do I learn next?' },
   { id: 'code', name: 'Code', icon: 'code', subs: ['BioBuzz XR', 'Our code', 'Snippets', 'Challenges'], q: 'Where do I write code, and does it work?' },
   { id: 'crew', name: 'Crew', icon: 'users', subs: ['Chat', 'Inspiration', 'People', 'Feedback'], q: "What's the team talking about?" },
   { id: 'logbook', name: 'Logbook', icon: 'logbook', subs: ['Calendar', 'Sessions', 'Progress', 'Competitions', 'Portfolio'], q: 'What did we do, and when is the next thing?' },
@@ -156,7 +156,7 @@ const SUB_ICONS = {
   Dashboard: 'home', 'Shop TV': 'play', Customize: 'sliders',
   '3D Explorer': 'bot', Versions: 'commit', Subsystems: 'layers', 'Specs and parts': 'note', 'AR and VR': 'max',
   Ideas: 'bulb', 'Mechanism Lab': 'wrench', 'Print Shop': 'printer', 'Parts and inventory': 'layers',
-  Trails: 'flag', Skills: 'check', Explore: 'sliders', Handbook: 'book',
+  Play: 'gamepad', Trails: 'flag', Skills: 'check', Explore: 'sliders', Handbook: 'book',
   'BioBuzz XR': 'gamepad', 'Our code': 'code', Snippets: 'note', Challenges: 'flag',
   Chat: 'chat', Inspiration: 'sparkle', People: 'users', Feedback: 'help',
   Calendar: 'calendar', Sessions: 'clock', Progress: 'zap', Competitions: 'trophy', Portfolio: 'image',
@@ -1050,7 +1050,7 @@ document.addEventListener('click', (e) => {
   goHomeCard(g.dataset.hgo === 'plan' ? '.w-plan' : '.w-tasks');
 });
 $('#moreBtn').addEventListener('click', (e) => showPop(e.currentTarget, `<h5>More zones</h5>
-  ${item('book', 'Learn', 'Trails, skills, explainers and the handbook', 'data-zone="learn"')}
+  ${item('book', 'Learn', 'Play with the robot, trails, skills, explainers and the handbook', 'data-zone="learn"')}
   ${item('code', 'Code', 'BioBuzz XR and team code', 'data-zone="code"')}
   ${item('logbook', 'Logbook', 'Calendar, sessions, competitions', 'data-zone="logbook"')}
   ${item('search', 'Search everything', 'Pages, parts, people', 'id="moreSearch"')}`, true));
