@@ -1,0 +1,190 @@
+// The learning site's one page (src/app/page.tsx): the real StarterBot in 3D, and a numbered tour of every
+// explainer. Each stop flies the camera to the part it is about; "Open it up" runs that explainer in 3D.
+// Move with the scroll wheel, the rail, arrow keys or a gamepad (D-pad or stick, A opens, B closes).
+import { DIVES, LEVELS, openDive, closeDive, isDiveOpen, chapterFor } from './dive/index.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const icon = (id, cls = 'i sm') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Where the camera goes for each explainer: one part (framed close) or a whole system (the rest goes see-through).
+// Explainers about things that are not a single part (code, math, fixing) show the whole robot.
+const AIM = {
+  launcher: { sys: 'launcher' }, intake: { sys: 'intake' }, wheels: { part: 'Mecanum Wheel' },
+  motor: { part: 'Drive Motor' }, gears: { part: '100-Tooth Gear' }, battery: { part: '12V Battery' },
+  power: { sys: 'power' }, frame: { sys: 'structure' }, hubs: { sys: 'hardware' }, sensors: { part: 'Launcher Motor' },
+  fix: {}, code: {}, math: {},
+};
+// One line that makes you want to open it.
+const HOOK = {
+  launcher: 'A wheel spinning thousands of times a minute flings a ball across the field. Change the speed and the angle and watch the arc.',
+  intake: 'Soft wheels squeeze a ball just enough to grab it. Too loose it slips, too tight it jams. Find the sweet spot.',
+  wheels: 'Little angled rollers let the robot slide sideways. Spin each wheel yourself and see the forces add up.',
+  motor: 'Take a motor apart, magnet by magnet, and see why it spins and how the gearbox inside multiplies its strength.',
+  gears: 'A small gear driving a big one trades speed for muscle. Mesh them and feel the trade.',
+  battery: 'Ten small cells stacked in a pack. Open it up, then push volts and amps around and see what changes.',
+  power: 'Every motor drinks current. Add them up against the 20 amp fuse and find out if the battery lasts a match.',
+  frame: 'From red rock to a drilled aluminium channel: follow the metal through the factory.',
+  hubs: 'The robot’s brain. Open the Control Hub and follow a stick push all the way to a spinning wheel.',
+  sensors: 'Encoders count turns, the gyro feels rotation, colour sensors see. Watch each one read the world.',
+  fix: 'The robot won’t move. What do you check first? Walk through it with the power off.',
+  code: 'Autonomous, then TeleOp. See what the code does each moment of a match.',
+  math: 'The loop that runs fifty times a second, and the math that turns the robot to exactly 90 degrees.',
+};
+
+// ---------------------------------------------------------------- Stops
+const STOPS = [{ key: 'intro' }];
+for (const [lv] of LEVELS) for (const d of DIVES.filter((x) => x.level === lv)) STOPS.push({ key: d.key, d, lv });
+STOPS.push({ key: 'play' });
+const levelName = Object.fromEntries(LEVELS.map(([id, name], i) => [id, `${i + 1} · ${name}`]));
+const num = (i) => String(i).padStart(2, '0');
+
+$('rail').innerHTML = STOPS.map((s, i) => `<button type="button" class="tour-dot" data-go="${i}" title="${esc(s.d ? s.d.name : s.key === 'play' ? 'Drive it' : 'Start')}">
+  <span class="n">${s.key === 'intro' ? icon('zap') : s.key === 'play' ? icon('gamepad') : num(i)}</span><span class="t">${esc(s.d ? s.d.name : s.key === 'play' ? 'Drive it' : 'Start')}</span></button>`).join('');
+
+const stepHtml = (s, i) => {
+  if (s.key === 'intro') return `<section class="tour-step tour-intro" data-i="${i}">
+    <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
+    <h1>Open up a robot</h1>
+    <p class="lead">This is a real goBILDA StarterBot, every one of its 418 parts. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a></div>
+  </section>`;
+  if (s.key === 'play') return `<section class="tour-step tour-play" data-i="${i}">
+    <div class="eyebrow">The last stop</div>
+    <h2>Now drive it</h2>
+    <p class="lead">Take the same robot onto the BIOBUZZ field. Scoop POLLEN, back up to the HIVE and launch. Play a full match with an autonomous start, a partner and robots to beat.</p>
+    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a></div>
+    <p class="cap">Keyboard, gamepad or touch.</p>
+  </section>`;
+  const d = s.d;
+  return `<section class="tour-step" data-i="${i}" id="stop-${d.key}">
+    <div class="eyebrow"><span class="tour-n">${num(i)}</span>${esc(levelName[s.lv] || '')}</div>
+    <h2>${esc(d.name)}</h2>
+    <p class="lead">${esc(HOOK[d.key] || d.blurb)}</p>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-dive="${d.key}">${icon('max')}Open it up in 3D</button></div>
+    <div class="tour-chaps" aria-label="Jump to a part of it">${d.tabs.map(([id, t], k) => `<button type="button" class="tour-chap" data-dive="${d.key}" data-chapter="${id}"><span>${k + 1}</span>${esc(t)}</button>`).join('')}</div>
+  </section>`;
+};
+$('steps').innerHTML = STOPS.map(stepHtml).join('');
+const steps = [...document.querySelectorAll('.tour-step')];
+
+let current = -1;
+function activate(i) {
+  if (i === current) return;
+  current = i;
+  document.querySelectorAll('.tour-dot').forEach((b, k) => b.toggleAttribute('aria-current', k === i));
+  steps.forEach((el, k) => el.classList.toggle('is-on', k === i));
+  const s = STOPS[i];
+  $('tourNow').textContent = s.d ? `${num(i)}  ${s.d.name}` : '';
+  aim(s);
+  const h = s.d ? `#${s.d.key}` : '';
+  if (location.hash !== h && !isDiveOpen()) history.replaceState(null, '', `${location.pathname}${h}`);
+}
+function go(i) {
+  i = Math.max(0, Math.min(STOPS.length - 1, i));
+  steps[i].scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: narrow ? 'start' : 'center' });
+  activate(i);
+}
+// The stop nearest the middle of the screen (on a phone, of the part under the robot) is the current one.
+const narrow = matchMedia('(max-width: 899px)').matches;
+const io = new IntersectionObserver((ents) => {
+  for (const e of ents) if (e.isIntersecting) activate(+e.target.dataset.i);
+}, { rootMargin: narrow ? '-52% 0px -40% 0px' : '-45% 0px -45% 0px' });
+steps.forEach((el) => io.observe(el));
+
+const open = (key, chapter) => openDive(key, { startAt: chapter || undefined, onClose: () => $('robotCanvas').focus({ preventScroll: true }) });
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-go]');
+  if (g) { go(+g.dataset.go); return; }
+  const b = e.target.closest('[data-dive]');
+  if (b) open(b.dataset.dive, b.dataset.chapter);
+});
+
+// ---------------------------------------------------------------- Keyboard and gamepad
+const stepBy = (n) => go((current < 0 ? 0 : current) + n);
+const openCurrent = () => { const s = STOPS[current]; if (s && s.d) open(s.d.key); else if (s && s.key === 'play') location.href = '/play'; else go(1); };
+addEventListener('keydown', (e) => {
+  if (isDiveOpen() || e.target.closest('input, textarea, select')) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); stepBy(1); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); stepBy(-1); }
+  else if (e.key === 'Enter' && !e.target.closest('button, a')) { e.preventDefault(); openCurrent(); }
+});
+let padPrev = {}, padWait = 0;
+function pollPad(t) {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  if (pads.length) {
+    const p = pads[0], btn = (k) => !!(p.buttons[k] && p.buttons[k].pressed);
+    const down = btn(13) || p.axes[1] > 0.6, up = btn(12) || p.axes[1] < -0.6;
+    const fresh = (k, on) => { const was = padPrev[k]; padPrev[k] = on; return on && !was; };
+    if (isDiveOpen()) { if (fresh('b', btn(1))) closeDive(); }
+    else {
+      if ((down || up) && t > padWait) { stepBy(down ? 1 : -1); padWait = t + 420; }
+      if (!down && !up) padWait = 0;
+      if (fresh('a', btn(0))) openCurrent();
+    }
+  }
+  requestAnimationFrame(pollPad);
+}
+addEventListener('gamepadconnected', () => { document.documentElement.classList.add('has-pad'); }, { once: true });
+requestAnimationFrame(pollPad);
+
+// ---------------------------------------------------------------- The robot
+let viewer = null, pending = null;
+function aim(s) {
+  if (!viewer) { pending = s; return; }
+  const a = (s.d && AIM[s.d.key]) || {};
+  if (a.part) {
+    viewer.focusSystem(null);
+    const id = viewer.findPart(a.part);
+    if (id) { viewer.select(id, { frame: true }); return; }
+  }
+  viewer.select(null);
+  if (a.sys) viewer.focusSystem(a.sys);
+  else { viewer.focusSystem(null); viewer.resetView(); }
+}
+// Clicking a part on the robot jumps to the stop that explains it.
+function onPick(info) {
+  if (!info) return;
+  const hit = chapterFor(info);
+  if (!hit) return;
+  const i = STOPS.findIndex((s) => s.d && s.d.key === hit[0]);
+  if (i >= 0 && i !== current) go(i);
+}
+async function startViewer() {
+  const bar = $('loadBar'), lbl = $('loadLbl');
+  try {
+    const data = await (await fetch('/hub/data/parts.json')).json();
+    const { createViewer } = await import('./viewer.js');
+    viewer = await createViewer({
+      container: $('viewport'), canvas: $('robotCanvas'), data, reducedMotion: reduced,
+      dark: matchMedia('(prefers-color-scheme: dark)').matches,
+      onProgress(phase, f) {
+        if (phase === 'download') { bar.style.transform = `scaleX(${f})`; lbl.textContent = `Loading the robot, ${Math.round(f * 100)}%`; }
+        else if (phase === 'unpack') lbl.textContent = 'Unpacking the 3D model';
+        else if (phase === 'build') lbl.textContent = 'Building 418 parts';
+      },
+      onFirstFrame() { $('viewport').classList.add('is-live'); $('loader').classList.add('is-done'); if (pending) aim(pending); },
+      onSelect: onPick,
+      autoRotate: false,
+    });
+    window.__tourViewer = viewer;
+  } catch (err) {
+    console.error(err);
+    bar.style.transform = 'scaleX(0)';
+    lbl.textContent = '3D couldn’t start on this device. The picture is the same robot.';
+  }
+}
+const c = navigator.connection;
+if (c && c.saveData) {
+  $('loadLbl').innerHTML = 'Data Saver is on. <button class="btn soft pill sm" type="button" id="loadNow">Load the 3D robot (143 MB)</button>';
+  $('loadNow').addEventListener('click', startViewer, { once: true });
+} else if (window.requestIdleCallback) requestIdleCallback(startViewer, { timeout: 800 }); else setTimeout(startViewer, 50);
+
+// Old links: #motor or #hubs:servo opens that stop (and the chapter); #learn/play goes to the game.
+const h = decodeURIComponent(location.hash.slice(1));
+if (/^learn\/play/.test(h)) location.replace('/play');
+else {
+  const [k, ch] = h.split(':'), i = STOPS.findIndex((s) => s.d && s.d.key === k);
+  if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch) open(k, ch); } else activate(0);
+}
