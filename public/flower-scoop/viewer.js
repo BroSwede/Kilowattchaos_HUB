@@ -73,6 +73,10 @@ try {
   const flapG = new THREE.Group();
   { const g = mk('flap'); flapG.position.copy(V3(0, 18.5, 10.6)); g.add(flapG); flapG.add(rodX(1.3, -11, 11, mDark));
     for (let k = 0; k < 6; k++) { const p = new THREE.Group(); p.rotation.x = k * Math.PI / 3; const f = new THREE.Mesh(new THREE.BoxGeometry(.22, .029, .0018), mRed); f.position.y = .0275; p.add(f); flapG.add(p); } }
+  // the plain roller with stripes, for the jam and auto-reverse animations
+  const spinG = new THREE.Group(); const spinOf = {};
+  for (const k of ['jam', 'rev']) { const g = mk(k); const sg = new THREE.Group(); sg.position.copy(V3(0, 18.5, 9.0)); g.add(sg); spinOf[k] = sg; sg.add(rodX(2.4, -11, 11, mDark));
+    for (let j = 0; j < 4; j++) { const p_ = new THREE.Group(); p_.rotation.x = j * Math.PI / 2; const f = new THREE.Mesh(new THREE.BoxGeometry(.2, .004, .012), mRed); f.position.y = .0235; p_.add(f); sg.add(p_); } }
   const isRej = () => state.m in rej;
 
   const VIEWS = {close: [[-.62, .26, .1], [0, .07, .22]], whole: [[-.95, .62, .95], [0, .1, .02]], side: [[-.6, .08, .24], [0, .07, .22]]};
@@ -97,10 +101,21 @@ try {
       const tt = i / 24; label = tt < 1 ? 'Parked' : tt < 4.6 ? 'Driving in' : tt < 7.4 ? 'On the Flower' : tt < 9.5 ? 'Backing away' : 'Clear';
     } else {
       // the balls sit still on the tile and the robot drives up to them
-      const s = state.t, u = 36 - 24 * s, roll = 0, off = (12 - u) / 100;
+      const s = state.t, JR = state.m === 'jam' || state.m === 'rev';
+      const u = 36 - 24 * (state.m === 'rev' ? Math.min(s, .66) : JR ? Math.min(s, .8) : s), roll = 0, off = (12 - u) / 100;
       rig.position.z = off; for (const k in rej) rej[k].position.z = off;
       balls.forEach(b => b.visible = false); big.visible = true; label = u > 30 ? 'Parked' : 'Driving to the balls';
-      if (state.m === 'gate') {
+      if (JR) {
+        // a ball that is too big wedges at u = 22.6; the roller turns until it stalls
+        const J = 22.6, sj = (36 - J) / 24; let ub = Math.max(u, J), spin = Math.min(s, sj + .04) * 60;
+        label = u > 30 ? 'Parked' : s < sj ? 'Driving to the ball' : 'Too big: the ball wedges and the motor stalls';
+        if (state.m === 'rev' && s > .66) {
+          const k = Math.min(1, (s - .66) / .16), e2 = 1 - (1 - k) * (1 - k); ub = J + 20 * e2; spin -= Math.min(s - .66, .2) * 90;
+          label = s < .86 ? 'Roller runs backward and spits the ball out' : 'Roller runs forward again';
+          if (s > .86) spin += (s - .86) * 60;
+        }
+        big.position.set(0, .0455, ub / 100 + off); big.scale.setScalar(1); spinOf[state.m].rotation.x = spin;
+      } else if (state.m === 'gate') {
         if (balls[0]) putBall(balls[0], -5.5, u, 3.55, fade(u), roll);
         const ub = Math.max(26.0, u); big.position.set(.055, .0455, ub / 100 + off); big.scale.setScalar(1); if (u < 26) label = 'Big ball stopped';
       } else if (state.m === 'flap') {
