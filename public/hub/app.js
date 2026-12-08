@@ -104,6 +104,35 @@ const ZONES = [
   { id: 'crew', name: 'Crew', icon: 'users', subs: ['Chat', 'Inspiration', 'People', 'Feedback'], q: "What's the team talking about?" },
   { id: 'logbook', name: 'Logbook', icon: 'logbook', subs: ['Calendar', 'Sessions', 'Progress', 'Competitions', 'Portfolio'], q: 'What did we do, and when is the next thing?' },
 ];
+// The learning site (HUB_MODE unset or "learn", set on #kwc-root by src/app/hub/page.tsx): the top pills are
+// the learning pages themselves, and the other zones are hidden, not deleted. Each tab shows one page of a
+// full zone (src), so links, bookmarks and #learn/play style addresses keep working.
+const SLIM = document.getElementById('kwc-root')?.dataset.site === 'learn';
+const FULL_ZONES = ZONES.slice();
+const TABS = [
+  { id: 'play', name: 'Play', icon: 'gamepad', src: 'learn', subs: ['Play'], q: 'Drive the robot on the BIOBUZZ field, then look inside every part.' },
+  { id: 'explore', name: 'Explore', icon: 'sliders', src: 'learn', subs: ['Explore'], q: 'How does a robot work? Turn the knobs and find out.' },
+  { id: 'robot', name: 'Robot', icon: 'bot', src: 'robot', subs: ['3D Explorer'], q: 'Every part of the StarterBot in 3D. Click one to see what it does.' },
+  { id: 'skills', name: 'Skills', icon: 'check', src: 'learn', subs: ['Skills'], q: 'What can you do on a robot team, and what do you learn next?' },
+  { id: 'handbook', name: 'Handbook', icon: 'book', src: 'learn', subs: ['Handbook'], q: 'FIRST, the BIOBUZZ game, setup, tips and words to know.' },
+];
+if (SLIM) {
+  ZONES.splice(0, ZONES.length, ...TABS);
+  document.documentElement.classList.add('site-learn');
+}
+// The full zone a tab's pages come from ('learn', 'robot', ...). Same as the tab itself in the full hub.
+const srcOf = (id) => (ZONES.find((q) => q.id === id) || {}).src || id;
+// On the learning site, a link to a full zone and page ('learn', 'Explore') opens the tab that shows that page,
+// and a link to a hidden zone opens the first tab.
+function slimTab(id, sub) {
+  if (ZONES.some((q) => q.id === id)) return [id, sub];
+  const full = FULL_ZONES.find((q) => q.id === id);
+  let name = typeof sub === 'string' ? sub : full && full.subs[sub | 0];
+  if (id === 'learn' && name) name = learnSub(name);
+  if (id === 'home') return ['robot', 0];
+  const t = ZONES.find((q) => q.src === id && q.subs.includes(name)) || ZONES.find((q) => q.src === id) || ZONES[0];
+  return [t.id, Math.max(0, t.subs.indexOf(name))];
+}
 
 // A pill group with a sliding indicator, used by the zone bar and the design-system demo.
 function pillGroup(nav, items, onPick) {
@@ -206,12 +235,13 @@ function learnSub(sub) {
   return hit[0];
 }
 function setZone(id, sub = 0, opts = {}) {
+  if (SLIM) [id, sub] = slimTab(id, sub);
   const z = ZONES.find((q) => q.id === id) || ZONES[0];
   if (z.id === 'learn' && typeof sub === 'string') sub = learnSub(sub);
   const changed = z.id !== zone;
   zone = z.id;
   closePop();
-  if (z.id !== 'home' && z.id !== 'robot') setFull(false);
+  if (srcOf(z.id) !== 'home' && srcOf(z.id) !== 'robot') setFull(false);
   $('#zoneTitle').textContent = z.name;
   zoneBar.set(z.id);
   const inMore = ['learn', 'code', 'logbook'].includes(z.id);
@@ -225,10 +255,12 @@ function setZone(id, sub = 0, opts = {}) {
   showSub(i, opts);
   if (changed || opts.scroll) scrollHubTop();
 }
+const currentTab = () => zone;
 function showSub(i, opts = {}) {
-  const z = ZONES.find((q) => q.id === zone);
+  const z = ZONES.find((q) => q.id === currentTab());
   subIdx = clamp(i | 0, 0, z.subs.length - 1);
   const sub = z.subs[subIdx];
+  const zone = srcOf(z.id);
   $$('#subtabs .sec').forEach((c, k) => { if (k === subIdx) c.setAttribute('aria-current', 'page'); else c.removeAttribute('aria-current'); });
   placeSec();
   const act = $(`#subtabs .sec[data-sub="${subIdx}"]`);
@@ -267,6 +299,14 @@ function notReady(z, sub) {
 }
 function fromHash() {
   const m = /^#([a-z]+)(?:\/([a-z0-9-]+))?/.exec(location.hash || '');
+  if (SLIM) {
+    if (!m) return false;
+    const full = FULL_ZONES.find((q) => q.id === m[1]);
+    const name = full && (full.subs.find((s) => slug(s) === m[2]) || Object.keys(LEARN_OLD).find((s) => slug(s) === m[2]));
+    const tab = ZONES.find((q) => q.id === m[1]);
+    setZone(tab ? tab.id : m[1], tab ? 0 : name || 0, { noHash: true });
+    return true;
+  }
   const z = m && ZONES.find((q) => q.id === m[1]);
   if (!z) return false;
   let i = m[2] ? z.subs.findIndex((s) => slug(s) === m[2]) : 0;
@@ -1080,7 +1120,7 @@ function paletteItems() {
     { label: 'Explore the robot full screen', hint: 'Action', ic: 'max', run: () => { setZone('home'); setFull(true); } },
     { label: isDark() ? 'Switch to Light' : 'Switch to Night shift', hint: 'Action', ic: isDark() ? 'sun' : 'moon', run: () => { root.dataset.theme = isDark() ? 'light' : 'dark'; local.set('kwc-theme', root.dataset.theme); syncTheme(); } },
     { label: 'Replay the power-up splash', hint: 'Action', ic: 'zap', run: playSplash },
-    { label: 'Request a print', hint: 'Action', ic: 'printer', run: () => openPrintRequest(ctx) },
+    ...(SLIM ? [] : [{ label: 'Request a print', hint: 'Action', ic: 'printer', run: () => openPrintRequest(ctx) }]),
     { label: 'Open BioBuzz XR', hint: 'Action', ic: 'gamepad', run: () => window.open('/biobuzz-xr/index.html', '_blank', 'noopener') },
     // (Design system page lives in the master plan, not in the app.)
   );
@@ -1344,7 +1384,7 @@ explode.addEventListener('input', () => {
   if (viewer) viewer.setExplode(v / 100);
 });
 $('#resetBtn').addEventListener('click', () => viewer && viewer.resetView());
-$('#driveBtn').addEventListener('click', () => { setFull(false); window.open('/biobuzz-xr/academy.html', '_blank', 'noopener'); });
+$('#driveBtn').addEventListener('click', () => { setFull(false); if (SLIM) { setZone('play', 0, { scroll: true }); return; } window.open('/biobuzz-xr/academy.html', '_blank', 'noopener'); });
 
 let fullBack = null;
 function setFull(on) {
@@ -1520,7 +1560,8 @@ loadHome().then(() => {
   homeMod.then((m) => m.applyLayout(document.getElementById('bento'), ctx)).catch(() => {});
   changed();
 });
-if (!fromHash()) setZone('home', 0, { noHash: true });
+if (SLIM) $('.topbar .logo').dataset.zone = ZONES[0].id;
+if (!fromHash()) setZone(SLIM ? ZONES[0].id : 'home', 0, { noHash: true });
 [$('#sysRow'), $('#dockTrack'), $('#subtabs')].forEach(edgeFade);
 setInterval(() => { if (!document.hidden) { renderNext(); renderHeader(); } }, 30000);
 // Pick up what teammates and mentors saved, every two minutes while the tab is open.

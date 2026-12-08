@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isPreview } from '@/lib/mode';
+import { isPreview, isLearnOnly } from '@/lib/mode';
 
 // In preview mode the site opens on a pretend sign-in page (/login) that lets anyone in, every setup and
 // mentor page goes there too, and the data API is closed,
@@ -10,10 +10,13 @@ export function proxy(req: NextRequest) {
     return NextResponse.json({ error: 'The hub is in preview mode, so nothing is saved.' }, { status: 403 });
   }
   const url = req.nextUrl.clone();
-  url.pathname = '/login';
+  // The learning site has no sign-in at all: every account page, and the front door, open the hub's Learn tabs.
+  if (isLearnOnly()) url.pathname = '/hub';
+  else if (req.nextUrl.pathname === '/login') return NextResponse.next();
+  else url.pathname = '/login';
   return NextResponse.redirect(url, 307);
 }
 
 export const config = {
-  matcher: ['/', '/join', '/setup', '/mentor', '/pending', '/checkin', '/consent/:path*', '/api/:path*'],
+  matcher: ['/', '/login', '/join', '/setup', '/mentor', '/pending', '/checkin', '/consent/:path*', '/api/:path*'],
 };

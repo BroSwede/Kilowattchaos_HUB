@@ -29,3 +29,18 @@
   .secbar .sectabs { width: auto; margin: 0; padding: 0; flex-wrap: nowrap; }
   .sec { padding-right: 14px; }
 }
+
+/* The learning site (html.site-learn, see SLIM in app.js): each top pill is one page, so there is no section
+   rail, and the team parts (alerts, profile, create, dock, photos, problem pins) stay hidden. */
+.site-learn .secbar,
+.site-learn .bottom-nav,
+.site-learn #dock,
+.site-learn #createBtn,
+.site-learn #bellBtn,
+.site-learn #meBtn,
+.site-learn .w-hero .photos,
+.site-learn .w-hero .sync,
+.site-learn #sheetReport,
+.site-learn #sheetIssue,
+.site-learn #issueBadge { display: none !important; }
+.site-learn .robot-note { display: none !important; }
