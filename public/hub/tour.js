@@ -30,7 +30,7 @@ const HOOK = {
   math: 'The loop that runs fifty times a second, the math that turns the robot to exactly 90 degrees, and why one wrong letter stops the robot.',
 };
 
-// What the team is building next. Each one links to the explainer (or page) that shows the idea behind it.
+// Upgrades the team could add later. Each one links to the explainer (or page) that shows the idea behind it.
 const UPGRADES = [
   { name: 'Colour detection',
     what: 'A colour sensor shines a small light on whatever is in front of it and measures how much red, green and blue bounces back. The code compares those three numbers and names the colour.',
@@ -51,7 +51,7 @@ const STOPS = [{ key: 'intro' }];
 for (const [lv] of LEVELS) for (const d of DIVES.filter((x) => x.level === lv)) STOPS.push({ key: d.key, d, lv });
 STOPS.push({ key: 'next' });
 STOPS.push({ key: 'play' });
-const stopName = (s) => (s.d ? s.d.name : s.key === 'play' ? 'Drive it' : s.key === 'next' ? 'Coming next' : 'Start');
+const stopName = (s) => (s.d ? s.d.name : s.key === 'play' ? 'Drive it' : s.key === 'next' ? 'Later upgrades' : 'Start');
 const levelName = Object.fromEntries(LEVELS.map(([id, name], i) => [id, `${i + 1} · ${name}`]));
 const num = (i) => String(i).padStart(2, '0');
 
@@ -73,9 +73,9 @@ const stepHtml = (s, i) => {
     <p class="cap">Keyboard, gamepad or touch.</p>
   </section>`;
   if (s.key === 'next') return `<section class="tour-step tour-next" data-i="${i}" id="stop-next">
-    <div class="eyebrow">Upcoming upgrades</div>
-    <h2>What we are building next</h2>
-    <p class="lead">Three upgrades the team is working on. None of them is on the robot yet.</p>
+    <div class="eyebrow">Later on</div>
+    <h2>Possible upgrades later on</h2>
+    <p class="lead">Three upgrades the team could add later. None of them is on the robot yet.</p>
     <div class="tour-ups">${UPGRADES.map((u) => `<article class="tour-up">
       <h3>${esc(u.name)}</h3>
       <p>${esc(u.what)}</p>
@@ -186,9 +186,17 @@ function aim(s) {
 const pickBtn = document.createElement('button');
 pickBtn.type = 'button'; pickBtn.className = 'btn soft pill sm tour-pick'; pickBtn.hidden = true;
 $('viewport').appendChild(pickBtn);
+// A cue that the robot is live and its parts can be picked. It stays until the first part is picked.
+const hint = document.createElement('div');
+hint.className = 'tour-hint'; hint.setAttribute('aria-hidden', 'true');
+hint.innerHTML = `<i></i><b>${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} any part</b><span>drag to turn it</span>`;
+let picked = false;
+try { picked = !!sessionStorage.getItem('kwc-picked'); } catch { /* private mode */ }
+if (!picked) { $('viewport').appendChild(hint); setTimeout(() => hint.classList.add('is-rest'), 9000); }
 let pickT = 0;
 pickBtn.addEventListener('click', () => { const i = +pickBtn.dataset.i; pickBtn.hidden = true; if (i >= 0) go(i); });
 function onPick(info) {
+  if (info && hint.isConnected) { hint.remove(); try { sessionStorage.setItem('kwc-picked', '1'); } catch { /* private mode */ } }
   clearTimeout(pickT);
   const hit = info && chapterFor(info);
   const i = hit ? STOPS.findIndex((s) => s.d && s.d.key === hit[0]) : -1;
@@ -223,6 +231,7 @@ async function startViewer() {
     console.error(err);
     bar.style.transform = 'scaleX(0)';
     lbl.textContent = '3D couldn’t start on this device. The picture is the same robot.';
+    hint.remove(); // nothing to click on a picture
   }
 }
 const c = navigator.connection;

@@ -66,3 +66,14 @@ html, body { background: var(--app); }
 .tour-pick { position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45); }
 .tour-pick[hidden] { display: none; }
 @media (max-width: 899px) { .tour-pick { bottom: 10px; } }
+
+/* The cue that the robot can be clicked: a small pill at the foot of the stage, clear of the robot. */
+.tour-hint { position: absolute; z-index: 4; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--card) 90%, transparent); color: var(--text); font: 500 13.5px/1 Inter, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.4); transition: opacity 0.6s; }
+.tour-hint b { font-weight: 600; }
+.tour-hint span { color: var(--muted); }
+.tour-hint i { width: 10px; height: 10px; border-radius: 50%; background: var(--volt); animation: tourPulse 1.8s ease-out infinite; }
+@keyframes tourPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--volt) 75%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+.tour-hint.is-rest { opacity: 0.75; }
+.tour-pick:not([hidden]) ~ .tour-hint { opacity: 0; }
+@media (max-width: 899px) { .tour-hint { bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { .tour-hint i { animation: none; } }
