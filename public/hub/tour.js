@@ -11,14 +11,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Where the camera goes for each explainer: one part (framed close) or a whole system (the rest goes see-through).
 // Explainers about things that are not a single part (code, math, fixing) show the whole robot.
 const AIM = {
-  launcher: { sys: 'launcher' }, intake: { sys: 'intake' }, wheels: { part: 'Mecanum Wheel' },
+  intake: { sys: 'intake' }, wheels: { part: 'Mecanum Wheel' },
   motor: { part: 'Drive Motor' }, gears: { part: '100-Tooth Gear' }, battery: { part: '12V Battery' },
   power: { sys: 'power' }, frame: { sys: 'structure' }, hubs: { addons: 'hubs' }, sensors: { part: 'Launcher Motor' },
-  fix: {}, math: {},
+  math: {},
 };
 // One line that makes you want to open it.
 const HOOK = {
-  launcher: 'A wheel spinning thousands of times a minute flings a ball across the field. Change the speed and the angle and watch the arc.',
   intake: 'Soft wheels squeeze a ball just enough to grab it. Too loose it slips, too tight it jams. Find the sweet spot.',
   wheels: 'Little angled rollers let the robot slide sideways. Spin each wheel yourself and see the forces add up.',
   motor: 'Pull a motor apart, see why it spins, and watch a machine wind copper wire onto a stator, turn by turn.',
@@ -28,19 +27,36 @@ const HOOK = {
   frame: 'From red rock to a drilled aluminium channel: follow the metal through the factory.',
   hubs: 'The robot’s brain. Open the Control Hub and follow a stick push all the way to a spinning wheel.',
   sensors: 'Encoders count turns, the gyro feels rotation, colour sensors see. Watch each one read the world.',
-  fix: 'One wheel is dead. Is it the motor, the cable or the port? Swap one thing and find out.',
   math: 'The loop that runs fifty times a second, the math that turns the robot to exactly 90 degrees, and why one wrong letter stops the robot.',
 };
+
+// What the team is building next. Each one links to the explainer (or page) that shows the idea behind it.
+const UPGRADES = [
+  { name: 'Colour detection',
+    what: 'A colour sensor shines a small light on whatever is in front of it and measures how much red, green and blue bounces back. The code compares those three numbers and names the colour.',
+    why: 'The robot can tell what it has picked up by itself, so the code can keep it, count it or push it back out without a driver having to look.',
+    go: 'See how a colour sensor reads', dive: ['sensors', 'color'] },
+  { name: 'Camera alignment',
+    what: 'The field has square black and white tags on it, a bit like QR codes. A camera on the robot finds a tag and works out how far away it is and how far off centre the robot is pointing.',
+    why: 'One button press lets the code turn the robot until it is square to the target, the same way every time, instead of lining up by eye.',
+    go: 'See the turning math it uses', dive: ['math', 'pid'] },
+  { name: 'Flower tower scoop',
+    what: 'A flat blade tucked under the intake. When the robot drives into the tower bar the blade slides back and up, scoops, and springs back by itself. No motor and no servo.',
+    why: 'It collects from the Flower tower without careful aiming and without using up a motor port.',
+    go: 'See the design', href: '/flower-scoop' },
+];
 
 // ---------------------------------------------------------------- Stops
 const STOPS = [{ key: 'intro' }];
 for (const [lv] of LEVELS) for (const d of DIVES.filter((x) => x.level === lv)) STOPS.push({ key: d.key, d, lv });
+STOPS.push({ key: 'next' });
 STOPS.push({ key: 'play' });
+const stopName = (s) => (s.d ? s.d.name : s.key === 'play' ? 'Drive it' : s.key === 'next' ? 'Coming next' : 'Start');
 const levelName = Object.fromEntries(LEVELS.map(([id, name], i) => [id, `${i + 1} · ${name}`]));
 const num = (i) => String(i).padStart(2, '0');
 
-$('rail').innerHTML = STOPS.map((s, i) => `<button type="button" class="tour-dot" data-go="${i}" title="${esc(s.d ? s.d.name : s.key === 'play' ? 'Drive it' : 'Start')}">
-  <span class="n">${s.key === 'intro' ? icon('zap') : s.key === 'play' ? icon('gamepad') : num(i)}</span><span class="t">${esc(s.d ? s.d.name : s.key === 'play' ? 'Drive it' : 'Start')}</span></button>`).join('');
+$('rail').innerHTML = STOPS.map((s, i) => `<button type="button" class="tour-dot" data-go="${i}" title="${esc(stopName(s))}">
+  <span class="n">${s.key === 'intro' ? icon('zap') : s.key === 'play' ? icon('gamepad') : s.key === 'next' ? icon('sparkle') : num(i)}</span><span class="t">${esc(stopName(s))}</span></button>`).join('');
 
 const stepHtml = (s, i) => {
   if (s.key === 'intro') return `<section class="tour-step tour-intro" data-i="${i}">
@@ -55,6 +71,17 @@ const stepHtml = (s, i) => {
     <p class="lead">Take the same robot onto the BIOBUZZ field. Scoop POLLEN, back up to the HIVE and launch. Play a full match with an autonomous start, a partner and robots to beat.</p>
     <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a></div>
     <p class="cap">Keyboard, gamepad or touch.</p>
+  </section>`;
+  if (s.key === 'next') return `<section class="tour-step tour-next" data-i="${i}" id="stop-next">
+    <div class="eyebrow">Upcoming upgrades</div>
+    <h2>What we are building next</h2>
+    <p class="lead">Three upgrades the team is working on. None of them is on the robot yet.</p>
+    <div class="tour-ups">${UPGRADES.map((u) => `<article class="tour-up">
+      <h3>${esc(u.name)}</h3>
+      <p>${esc(u.what)}</p>
+      <p class="why"><b>Why it helps:</b> ${esc(u.why)}</p>
+      ${u.href ? `<a class="btn soft pill" href="${u.href}">${esc(u.go)}${icon('arrow')}</a>` : `<button class="btn soft pill" type="button" data-dive="${u.dive[0]}" data-chapter="${u.dive[1]}">${esc(u.go)}${icon('arrow')}</button>`}
+    </article>`).join('')}</div>
   </section>`;
   const d = s.d;
   return `<section class="tour-step" data-i="${i}" id="stop-${d.key}">
@@ -102,7 +129,7 @@ document.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- Keyboard and gamepad
 const stepBy = (n) => go((current < 0 ? 0 : current) + n);
-const openCurrent = () => { const s = STOPS[current]; if (s && s.d) open(s.d.key); else if (s && s.key === 'play') location.href = '/play'; else go(1); };
+const openCurrent = () => { const s = STOPS[current]; if (s && s.d) open(s.d.key); else if (s && s.key === 'play') location.href = '/play'; else go(current <= 0 ? 1 : current + 1); };
 addEventListener('keydown', (e) => {
   if (isDiveOpen() || e.target.closest('input, textarea, select')) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); stepBy(1); }

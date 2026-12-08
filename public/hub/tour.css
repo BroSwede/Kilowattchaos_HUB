@@ -36,6 +36,13 @@ html, body { background: var(--app); }
 .tour-chap span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--well); font: 600 12px/1 Outfit, Inter, sans-serif; color: var(--muted); }
 .tour-chap:hover { background: var(--raised); }
 .tour-chap:hover span { background: var(--volt); color: var(--ink); }
+.tour-ups { display: grid; gap: 12px; }
+.tour-up { padding: 16px 18px; border-radius: 20px; background: var(--card); }
+.tour-up h3 { margin: 0 0 6px; font: 600 18px/1.2 Outfit, Inter, sans-serif; }
+.tour-up p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.tour-up .why { color: var(--muted); }
+.tour-up .why b { color: var(--text); font-weight: 600; }
+.tour-up .btn { margin-top: 4px; }
 .tour-intro { min-height: 100vh; }
 .tour-play { min-height: 100vh; }
 
