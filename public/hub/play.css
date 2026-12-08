@@ -1,6 +1,6 @@
 /* Learn > Play: the practice-field game (play/game.js) and its live learning cards. */
 .play { display: flex; flex-direction: column; gap: 10px; }
-.play-stage { position: relative; height: clamp(360px, 62vh, 640px); border-radius: var(--r-card); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #223246, #0a0e13 75%); outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+.play-stage { position: relative; height: clamp(360px, 62vh, 640px); border-radius: var(--r-card); overflow: hidden; background: radial-gradient(120% 95% at 50% 32%, var(--stage-hi), var(--stage-lo) 78%); outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 .play-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--volt); }
 .play-stage:fullscreen, .play-stage.is-max { height: 100%; border-radius: 0; }
 .play-stage.is-max { position: fixed; inset: 0; z-index: 60; }
@@ -34,7 +34,7 @@
 .play-stage.is-parts .play-touch { display: none; }
 .play-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 62%; pointer-events: auto; touch-action: none; }
 .play-zone.right { left: auto; right: 0; width: 30%; height: 40%; }
-.play-stick { position: absolute; left: 28px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.10) 0 55%, rgba(255,255,255,.16) 56% 100%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.45), 0 0 0 1px rgba(0,0,0,.12); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); opacity: .7; transition: opacity 160ms var(--ease); }
+.play-stick { position: absolute; left: 28px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle, rgba(34,38,36,.14) 0 55%, rgba(34,38,36,.24) 56% 100%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.6), 0 0 0 1px rgba(34,38,36,.3); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); opacity: .7; transition: opacity 160ms var(--ease); }
 .play-stick.turn { left: auto; right: 24px; width: 116px; height: 116px; border-radius: 58px / 40px; }
 .play-zone.on .play-stick { opacity: 1; bottom: auto; right: auto; }
 .play-stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(232,245,66,.75) 60%, rgba(160,175,20,.7)); box-shadow: 0 3px 10px rgba(0,0,0,.3), inset 0 0 0 2px rgba(255,255,255,.6); }
@@ -178,7 +178,7 @@
 @keyframes kcSub { to { opacity: .95; } }
 
 /* The game on its own page (/play): the whole screen, hub controls tucked into the corners */
-.play-app { position: fixed; inset: 0; background: #1C2120; }
+.play-app { position: fixed; inset: 0; background: var(--stage-lo); }
 .play-app .play { height: 100%; gap: 0; }
 .play-app .play-stage { height: 100%; flex: 1; border-radius: 0; }
 .play-app .play-bar { position: absolute; z-index: 4; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 6px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; flex-wrap: nowrap; }

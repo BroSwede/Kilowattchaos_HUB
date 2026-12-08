@@ -22,8 +22,8 @@ import { chapterFor, DIVES, LEVELS } from '../dive/index.js';
 import { buildField } from './field/buildField.js';
 import { createFx } from './fx.js';
 import { playIntro } from './intro.js';
-import { cellFrames } from './field/hive.js';
-import { FLOWER, BALL as BALLS_SPEC } from './field/fieldSpec.js';
+import { cellFrames, hivePivot } from './field/hive.js';
+import { FLOWER, BALL as BALLS_SPEC, HIVE as HIVE_SPEC } from './field/fieldSpec.js';
 
 // ---------------------------------------------------------------- Field and robot numbers (metres, seconds)
 const IN = 0.0254;
@@ -116,54 +116,19 @@ function makeBot(gltf) {
   const pivs = root.children.filter((c) => /^wheel/.test(c.name)).map((w) => pivotWheel(root, w));
   return { root, wheels: orderWheels(pivs, root) };
 }
-// What the team added to the kit robot: side guards, side walls with the team number sign, and the Control Hub.
-const signTex = new Map();
-function numberSign(number, color) {
-  const key = number + color;
-  if (!signTex.has(key)) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 224;
-    const g = c.getContext('2d');
-    g.fillStyle = color; g.fillRect(0, 0, 512, 224);
-    g.fillStyle = '#f4f4f0'; g.font = 'italic 900 170px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(number), 256, 122, 480);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    signTex.set(key, t);
-  }
-  return signTex.get(key);
-}
-const guardMat = new THREE.MeshStandardMaterial({ color: '#4a4d50', roughness: 0.7 });
-const wallMat = new THREE.MeshStandardMaterial({ color: '#2c2e31', roughness: 0.65 });
-function buildExtras(number, alliance, realHub) {
-  const g = new THREE.Group();
-  const color = alliance === 'red' ? '#c2352b' : '#24408f';
-  for (const sx of [-1, 1]) {
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.43), guardMat);
-    guard.position.set(sx * 0.236, 0.055, 0);
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.128, 0.25), wallMat);
-    wall.position.set(sx * 0.2, 0.171, 0);
-    for (const z of [-0.06, 0.036]) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.21, 0.014), wallMat); col.position.set(sx * 0.19, 0.125, z); g.add(col); }
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.103, 0.236), [0, 1].map((i) => new THREE.MeshStandardMaterial(i === (sx > 0 ? 0 : 1) ? { map: numberSign(number, color), roughness: 0.6 } : { color, roughness: 0.6 })).concat(Array.from({ length: 4 }, () => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }))));
-    sign.position.set(sx * 0.2045, 0.171, 0);
-    g.add(guard, wall, sign);
-  }
-  // Control Hub: a stand-in block here; the player's robot swaps in REV's own CAD model when it has loaded.
-  const hub = new THREE.Group();
-  hub.position.set(0.168, 0.31, -0.03);
-  const block = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.1, 0.14), new THREE.MeshStandardMaterial({ color: '#1b1c1e', roughness: 0.5 }));
-  const label = new THREE.Mesh(new THREE.BoxGeometry(0.0225, 0.03, 0.06), new THREE.MeshStandardMaterial({ color: '#f26a21', roughness: 0.5 }));
-  hub.add(block, label);
-  g.add(hub);
-  if (realHub) {
-    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync('/hub/dive/models/control-hub.glb')).then((gl) => {
-      const m = gl.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-      const k = size.length() > 5 ? 0.001 : 1, c = box.getCenter(new THREE.Vector3());
-      m.position.set(-c.x * k, -c.y * k, -c.z * k); m.scale.setScalar(k);
-      const hold = new THREE.Group(); hold.add(m);
-      hold.rotation.z = -Math.PI / 2;   // the lid faces out to the side
-      hub.remove(block, label); hub.add(hold);
-    }).catch(() => { /* the stand-in block stays */ });
-  }
-  return g;
+// What the team added to the kit robot, straight from the team's Fusion assembly ("Kilowatt Chaos full robot"):
+// the wrap-around dash guards, the sign cradles with their slotted protectors, the 37690 number signs, the REV
+// Control Hub and Expansion Hub standing inside the cradles, and the wiring. Nothing here is drawn by hand:
+// scripts bake the exported bodies into the robot's frame, within 0.03 mm for laptops and 0.3 mm for phones
+// and the computer-driven robots. Those robots carry a blank plate in their alliance colour.
+const bluePlate = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.03, 0.09, 0.4), roughness: 0.6 });
+function addAddons(parent, { full = false, alliance = 'red', own = true } = {}) {
+  loadGlbGz(`/hub/play/model/${full ? 'addons-full' : 'addons'}.glb.gz.bin`).then((gl) => {
+    const g = gl.scene.clone(true);
+    g.traverse((o) => { if (o.isMesh && alliance === 'blue' && o.material.name === 'plate') o.material = bluePlate; });
+    if (!own) for (const n of ['digits', 'wires']) { const d = g.getObjectByName(n); if (d) d.visible = false; }
+    parent.add(g);
+  }).catch((err) => console.error(err));
 }
 
 // Mecanum mixing, the same lines that sit in most FTC TeleOp code.
@@ -311,91 +276,55 @@ export function mountGame(host, opts = {}) {
   twin.rotation.y = Math.PI / 2;
   twin.add(fo.group);
   field.add(twin);
-  // ---------------------------------------------------------------- Arena around the field
-  // A dark event floor, a Kilowatt Chaos backdrop behind the far wall, light towers with slow colour chases,
-  // and a small crowd on bleachers that bobs along and jumps when a HIVE tips. Cheap to draw: about 15 calls.
-  const arena = new THREE.Group();
-  field.add(arena);
-  const crowd = { mesh: null, base: [], cheer: 0 };
-  const towers = [];
-  {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const g = c.getContext('2d');
-    g.fillStyle = '#12161a'; g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = 'rgba(232,245,66,.10)'; g.lineWidth = 2;
-    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace;
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
-    apron.rotation.x = -Math.PI / 2; apron.position.y = -0.006;
-    arena.add(apron);
-    // Backdrop: the team mark and name on a dark wall, with a glowing gradient bar.
-    const bc = document.createElement('canvas'); bc.width = 2048; bc.height = 512;
-    const bg = bc.getContext('2d');
-    const paint = (img) => {
-      const grd = bg.createLinearGradient(0, 0, 2048, 0);
-      grd.addColorStop(0, '#0a1020'); grd.addColorStop(0.5, '#10233c'); grd.addColorStop(1, '#0a1020');
-      bg.fillStyle = grd; bg.fillRect(0, 0, 2048, 512);
-      const bar = bg.createLinearGradient(0, 0, 2048, 0);
-      bar.addColorStop(0, '#2F6BFF'); bar.addColorStop(0.4, '#36D6FF'); bar.addColorStop(0.7, '#7BE38A'); bar.addColorStop(1, '#FFD21F');
-      bg.fillStyle = bar; bg.fillRect(0, 468, 2048, 14); bg.fillRect(0, 30, 2048, 6);
-      bg.font = 'italic 900 150px Inter, Arial, sans-serif'; bg.textBaseline = 'middle'; bg.fillStyle = '#f2f6ff';
-      bg.fillText('KILOWATT CHAOS', 620, 232);
-      bg.font = '700 54px Inter, Arial, sans-serif'; bg.fillStyle = '#E8F542'; bg.fillText('FTC 37690  \u00b7  BIOBUZZ', 628, 360);
-      if (img) bg.drawImage(img, 190, 70, 370, 370 * img.height / img.width);
-      btex.needsUpdate = true;
-    };
-    const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 4;
-    paint(null);
-    const im = new Image(); im.onload = () => paint(im); im.src = '/hub/play/kc-mark.png';
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), new THREE.MeshBasicMaterial({ map: btex }));
-    back.position.set(0, 2.75, -F - 4.4);
-    arena.add(back);
-    // Bleachers and crowd behind the far wall.
-    const stepMat = new THREE.MeshStandardMaterial({ color: '#1b2026', roughness: 0.9 });
-    for (let r = 0; r < 3; r++) { const st = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 0.5), stepMat); st.position.set(0, 0.12 + r * 0.24, -F - 2.6 - r * 0.45); arena.add(st); }
-    const N = coarse ? 60 : 96;
-    const body = new THREE.CapsuleGeometry(0.075, 0.2, 3, 8);
-    crowd.mesh = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.85 }), N);
-    const shirts = ['#1d3f8f', '#1e6f86', '#7c8426', '#8a7215', '#6b211c', '#5d6470', '#2a3644', '#2a3644', '#1f2a36', '#18306a'];
-    const col = new THREE.Color();
-    for (let i = 0; i < N; i++) {
-      const r = i % 3, k = Math.floor(i / 3), per = N / 3;
-      crowd.base.push({ x: -3.9 + (k + (r % 2) * 0.5) * (7.8 / per) + (Math.random() - 0.5) * 0.08, y: 0.42 + r * 0.24, z: -F - 2.6 - r * 0.45, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, s: 0.85 + Math.random() * 0.3 });
-      crowd.mesh.setColorAt(i, col.set(shirts[(i * 7 + r) % shirts.length]));
-    }
-    crowd.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crowd.mesh.frustumCulled = false;
-    arena.add(crowd.mesh);
-    // Light towers at the four corners of the arena, each with a glowing strip that slowly changes colour.
-    const trussMat = new THREE.MeshStandardMaterial({ color: '#2a2f36', metalness: 0.6, roughness: 0.5 });
-    for (const [x, z] of [[-F - 1.6, -F - 2.2], [F + 1.6, -F - 2.2]]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), trussMat); post.position.set(x, 1.6, z);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.9, 0.04), new THREE.MeshBasicMaterial({ color: '#36D6FF' })); strip.position.set(x, 1.65, z + 0.08);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), trussMat); head.position.set(x, 3.25, z);
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.4, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-      beam.position.set(x * 0.8, 1.6, z * 0.9); beam.rotation.z = x < 0 ? -0.3 : 0.3;
-      arena.add(post, strip, head, beam);
-      towers.push({ strip, beam, ph: towers.length * 1.7 });
-    }
+  // The official field: FIRST's own CAD for this season (the STEP file teams download), baked by scripts into
+  // one mesh for everything that stands still and one mesh per HIVE arm, so each arm swings on its real axle.
+  // The builder above stays for its measurements, the AprilTags and the staged NECTAR; once the CAD has
+  // loaded, everything else it drew is hidden.
+  const cadHive = {};
+  const CAD_POSE = { red: 30, blue: -30 };   // how each arm is posed in the CAD file, degrees
+  function setTilt(alliance, deg) {
+    fo.setHiveTilt(alliance, THREE.MathUtils.degToRad(deg));
+    if (cadHive[alliance]) cadHive[alliance].rotation.x = -THREE.MathUtils.degToRad(deg - CAD_POSE[alliance]);
   }
-  const tcol = [new THREE.Color('#2F6BFF'), new THREE.Color('#36D6FF'), new THREE.Color('#E8F542'), new THREE.Color('#FFD21F')];
-  const cm4 = new THREE.Matrix4(), cq = new THREE.Quaternion(), cs = new THREE.Vector3(), cp = new THREE.Vector3();
-  function stepArena(now, dt) {
-    const t = now / 1000;
-    crowd.cheer = Math.max(0, crowd.cheer - dt);
-    const amp = 0.02 + (crowd.cheer > 0 ? 0.16 * Math.min(1, crowd.cheer) : 0);
-    for (let i = 0; i < crowd.base.length; i++) {
-      const b = crowd.base[i];
-      cp.set(b.x, b.y + Math.abs(Math.sin(t * b.sp * (crowd.cheer > 0 ? 2.2 : 1) + b.ph)) * amp, b.z); cs.setScalar(b.s);
-      crowd.mesh.setMatrixAt(i, cm4.compose(cp, cq, cs));
+  loadGlbGz('/hub/play/model/field.glb.gz.bin').then((gl) => {
+    if (destroyed) return;
+    const src = gl.scene;
+    src.traverse((o) => { if (o.isMesh && o.material.transparent) { o.material.depthWrite = false; o.material.envMapIntensity = 1.8; o.renderOrder = 2; } });
+    const still = src.getObjectByName('static');
+    for (const a of ['red', 'blue']) {
+      const arm = src.getObjectByName('hive_' + a), at = hivePivot(a), piv = new THREE.Group();
+      piv.position.set(at.x, at.y, at.z);
+      arm.position.set(-at.x, -at.y, -at.z);
+      piv.add(arm); twin.add(piv);
+      cadHive[a] = piv;
     }
-    crowd.mesh.instanceMatrix.needsUpdate = true;
-    for (const tw of towers) {
-      const k = (t * 0.25 + tw.ph) % 4, i = Math.floor(k);
-      tw.strip.material.color.copy(tcol[i]).lerp(tcol[(i + 1) % 4], k - i);
-      tw.beam.material.color.copy(tw.strip.material.color);
-      tw.beam.material.opacity = 0.03 + 0.015 * Math.sin(t * 0.8 + tw.ph) + (crowd.cheer > 0 ? 0.06 : 0);
-    }
+    twin.add(still);
+    const keep = new Set(fo.tagMeshes);
+    fo.group.traverse((o) => { if (o.isMesh && !keep.has(o) && !o.userData.alliance) o.visible = false; });
+    for (const h of Object.values(hives)) setTilt(h.alliance, h.tilt);
+  }).catch((err) => console.error(err));
+  // ---------------------------------------------------------------- Around the field
+  // Kept as quiet as the rest of the hub: the field stands on a soft pool of floor that fades into the page
+  // behind it, in the theme's own warm gray. Nothing else: no crowd, no light show.
+  const fc = document.createElement('canvas'); fc.width = fc.height = 256;
+  const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace;
+  const apron = new THREE.Mesh(new THREE.CircleGeometry(10, 64), new THREE.MeshBasicMaterial({ map: ftex, transparent: true, depthWrite: false, toneMapped: false }));
+  apron.rotation.x = -Math.PI / 2; apron.position.y = -0.016; apron.renderOrder = -1;
+  field.add(apron);
+  function paintArena() {
+    const g = fc.getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 256, 256);
+    g.fillStyle = getComputedStyle(stage).getPropertyValue('--divider').trim() || '#CFCFC6'; g.fillRect(0, 0, 256, 256);
+    const fade = g.createRadialGradient(128, 128, 50, 128, 128, 128);
+    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.35, 'rgba(0,0,0,.8)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, 256, 256);
+    ftex.needsUpdate = true;
   }
+  paintArena();
+  const themeWatch = new MutationObserver(paintArena);
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+  const themeMq = matchMedia('(prefers-color-scheme: dark)');
+  themeMq.addEventListener('change', paintArena);
   const FLOWERS = FLOWER.positions.map((_, i) => T(fo.flowerAxis(i)));
   const FLOWER_TOP = FLOWER.topHeightIn * IN, FLOWER_OPEN = FLOWER.retrievalHeightIn * IN;
 
@@ -458,8 +387,7 @@ export function mountGame(host, opts = {}) {
   }
   let wheelPivots = [], tourWheels = [], driveModel = null;
   const lite = coarse || /[?&]lite/.test(location.search) || !!opts.lite;
-  const extras = buildExtras(37690, 'red', !lite);
-  robot.add(extras);
+  addAddons(robot, { full: !lite });
 
   // ---------------------------------------------------------------- The other robots in a match
   // A partner on our alliance and two blue robots. Each is the same light StarterBot with its own sign, a ring
@@ -474,7 +402,8 @@ export function mountGame(host, opts = {}) {
     scene.add(g);
     const box = new THREE.Mesh(new THREE.BoxGeometry(2 * HALF, 0.3, 2 * HALF), new THREE.MeshStandardMaterial({ color: d.alliance === 'red' ? '#c2352b' : '#24408f', transparent: true, opacity: 0.5, roughness: 0.6 }));
     box.position.y = 0.15;
-    g.add(box, shadow.clone(), ringOf(d.alliance === 'red' ? '#ff5a4a' : '#4f86ff'), buildExtras(d.label, d.alliance, false));
+    g.add(box, shadow.clone(), ringOf(d.alliance === 'red' ? '#C2391F' : '#2F55C4'));
+    addAddons(g, { alliance: d.alliance, own: false });
     return { ...d, def: d, g, box, piv: [], on: false, vx: 0, vy: 0, w: 0, wheels: [0, 0, 0, 0], wheelV: [0, 0, 0, 0], speed: 1, held: 0, load: [], intake: true, bonk: 0, leave: false, autoPark: false, telePark: false, ai: null };
   });
   const live = [];   // the robots on the field right now, ours first
@@ -581,10 +510,15 @@ export function mountGame(host, opts = {}) {
   // Each alliance has a see-saw arm with a CELL at each end. The raised end is the "up" CELL you score in.
   // It starts holding 3 staged NECTAR (124 g). Once POLLEN and NECTAR bring it to 195 g, the arm tips:
   // everything falls out, the other end goes up, and the alliance scores a HIVE TIP.
+  const HIVE_STOP = 30;                 // the arm rests on a stop 30 degrees either side of level
+  const HIVE_I = 0.32;                  // kg m2: the arm and its two CELLS turning about the axle
+  const ARM_HALF = HIVE_SPEC.armLengthIn / 2 * IN, CELL_BACK = ARM_HALF - HIVE_SPEC.cellDepthIn * IN;
+  const rad = THREE.MathUtils.degToRad;
   const hives = {
-    red: { alliance: 'red', up: 'audience', tilt: 30, from: 30, t: 1, staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, ejected: false, supply: 5 },
-    blue: { alliance: 'blue', up: 'scoring', tilt: -30, from: -30, t: 1, staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, ejected: false, supply: 5 },
+    red: { alliance: 'red', up: 'audience', tilt: 30, w: 0, t: 0, staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, supply: 5, riders: [] },
+    blue: { alliance: 'blue', up: 'scoring', tilt: -30, w: 0, t: 0, staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, supply: 5, riders: [] },
   };
+  for (const h of Object.values(hives)) h.pivot = T(hivePivot(h.alliance));
   // The up CELL's opening in this file's frame: centre, outward normal, the cell's "up", and across.
   function upCell(h) {
     const f = cellFrames({ alliance: h.alliance, upCell: h.up }).find((c) => c.isUp);
@@ -592,47 +526,77 @@ export function mountGame(host, opts = {}) {
   }
   function resetHives() {
     for (const h of Object.values(hives)) {
-      Object.assign(h, { up: h.alliance === 'red' ? 'audience' : 'scoring', staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, ejected: false, supply: 5, t: 1 });
-      h.tilt = h.from = h.up === 'audience' ? 30 : -30;
+      Object.assign(h, { up: h.alliance === 'red' ? 'audience' : 'scoring', staged: 3, tips: 0, tipping: false, mass: 0, cellBalls: 0, supply: 5, t: 0, w: 0, riders: [] });
+      h.tilt = h.up === 'audience' ? HIVE_STOP : -HIVE_STOP;
       fo.setHiveState({ alliance: h.alliance, upCell: h.up });
       fo.setStagedNectar(h.alliance, true);
+      setTilt(h.alliance, h.tilt);
       h.cellAt = upCell(h);
     }
   }
+  // The arm is a real see-saw. It is weighted to fall to one side or the other and rest on a stop. Balls in the
+  // raised CELL push that end down; at 195 g they win. The arm starts slowly, swings through level faster and
+  // faster, the balls roll out of the CELL once its floor slopes down, and a soft-close damper (the real field
+  // has a cabinet damper at each axle) catches the arm over the last few degrees, so it settles with no bounce.
+  // In this file's frame the arm lies along x and turns about z: tilt is how far the +x (audience) end is up.
   function stepHive(h, dt) {
-    if (!h.tipping && h.mass + h.staged * NECTAR_M >= TIP_MASS - 1e-5) {
-      h.tipping = true; h.from = h.tilt; h.t = 0; h.ejected = false; h.tips++;
+    const kind = h.alliance === 'red' ? 'red' : 'blue';
+    if (!h.tipping) {
+      if (h.mass + h.staged * NECTAR_M < TIP_MASS - 1e-5) return;
+      h.tipping = true; h.t = 0; h.tips++; h.dir = h.up === 'audience' ? 1 : -1;
+      // the staged NECTAR become loose balls that ride in the CELL with everything else
+      if (h.staged) for (const p of fo.stagedNectar(h.alliance)) { const q = T(p), nb = addBall(kind, q.x, q.y, q.z, 'cell'); if (nb) { nb.cell = h.alliance; nb.moved = true; } }
+      h.staged = 0; fo.setStagedNectar(h.alliance, false);
+      const ex = Math.cos(rad(h.tilt)), ey = Math.sin(rad(h.tilt));
+      h.riders = balls.filter((b) => b.st === 'cell' && b.cell === h.alliance);
+      let load = 0;
+      for (const b of h.riders) {
+        const dx = b.p.x - h.pivot.x, dy = b.p.y - h.pivot.y;
+        b.s = dx * ex + dy * ey; b.q = -dx * ey + dy * ex; b.vo = 0;   // along the arm, above it, speed out of the CELL
+        load += b.m * G * Math.abs(dx);
+      }
+      h.K = 0.85 * load / Math.sin(rad(HIVE_STOP));   // the arm's own weight holds it down until just before this load
+      h.w = -h.dir * 0.3;                             // the last ball's knock
+      h.mass = 0; h.cellBalls = 0;
       event(h.alliance === 'red' ? 'tip' : 'tipBlue');
     }
-    if (!h.tipping) return;
-    h.t = Math.min(1, h.t + dt / 1.6);
-    const t = h.t, k = t * t * (3 - 2 * t), over = Math.sin(t * Math.PI * 2.5) * (1 - t) * 0.12;
-    h.tilt = h.from + (-h.from - h.from) * (k + over);
-    fo.setHiveTilt(h.alliance, THREE.MathUtils.degToRad(h.tilt));
-    if (!h.ejected && t > 0.55) {
-      h.ejected = true;
-      const { c, n } = h.cellAt;
-      const kind = h.alliance === 'red' ? 'red' : 'blue';
-      for (let i = 0; i < h.staged; i++) {
-        const nb = addBall(kind, c.x - n.x * 0.1, c.y - n.y * 0.1, c.z - n.z * 0.1, 'air');
-        if (nb) { nb.v.set(n.x * 0.5 + (Math.random() - 0.5) * 0.8, 0.3, n.z * 0.5 + (Math.random() - 0.5) * 0.8); nb.moved = true; }
-      }
-      h.staged = 0;
-      fo.setStagedNectar(h.alliance, false);
-      for (const b of balls) if (b.st === 'cell' && b.cell === h.alliance) { b.st = 'air'; b.cell = null; b.v.set((Math.random() - 0.5) * 1.2, -0.5, (Math.random() - 0.5) * 1.2); }
-      h.mass = 0; h.cellBalls = 0;
+    h.t += dt;
+    const ph = rad(h.tilt), ex = Math.cos(ph), ey = Math.sin(ph), psi = h.dir * h.tilt;   // psi: how high the loaded end is
+    let torque = h.K * Math.sin(ph);
+    const roll = -(5 / 7) * G * Math.sin(rad(psi));   // a ball rolling on the CELL floor, outward positive
+    for (let i = h.riders.length - 1; i >= 0; i--) {
+      const b = h.riders[i];
+      let o = h.dir * b.s;
+      if (psi < -2 || b.vo > 0) { b.vo += roll * dt; o += b.vo * dt; }
+      if (o < CELL_BACK + b.r) { o = CELL_BACK + b.r; b.vo = Math.max(0, b.vo); }
+      b.s = h.dir * o;
+      b.p.x = h.pivot.x + b.s * ex - b.q * ey; b.p.y = h.pivot.y + b.s * ey + b.q * ex;
+      if (o > ARM_HALF + b.r * 0.3 || h.t > 5) {
+        b.st = 'air'; b.cell = null;
+        b.v.set(h.dir * b.vo * ex + h.w * (-b.s * ey - b.q * ex), h.dir * b.vo * ey + h.w * (b.s * ex - b.q * ey), (Math.random() - 0.5) * 0.3);
+        h.riders.splice(i, 1);
+      } else torque -= b.m * G * (b.s * ex - b.q * ey);
+    }
+    const left = psi + HIVE_STOP;                                                 // degrees to the far stop
+    torque -= (0.04 + (h.dir * h.w < 0 ? 4 * clamp((10 - left) / 2, 0, 1) : 0)) * h.w;   // axle friction, then the damper
+    h.w += torque / HIVE_I * dt;
+    h.tilt += THREE.MathUtils.radToDeg(h.w) * dt;
+    const p2 = h.dir * h.tilt;
+    if (p2 > HIVE_STOP) { h.tilt = h.dir * HIVE_STOP; if (h.dir * h.w > 0) h.w = 0; }
+    if (p2 <= -HIVE_STOP) { h.tilt = -h.dir * HIVE_STOP; h.w = 0; }
+    setTilt(h.alliance, h.tilt);
+    if (p2 <= -HIVE_STOP && !h.riders.length) {
+      h.tipping = false;
+      h.up = h.up === 'audience' ? 'scoring' : 'audience';
+      fo.setHiveState({ alliance: h.alliance, upCell: h.up });
+      setTilt(h.alliance, h.tilt);
+      h.cellAt = upCell(h);
       // The human player brings a new NECTAR into the LOADING ZONE.
       if (h.supply > 0) {
         h.supply--;
         const d = h.alliance === 'red' ? NECTAR_DROP : { x: -NECTAR_DROP.x, z: -NECTAR_DROP.z };
         addBall(kind, d.x, 0.4, d.z, 'air');
       }
-    }
-    if (t >= 1) {
-      h.tilt = -h.from; h.tipping = false;
-      h.up = h.up === 'audience' ? 'scoring' : 'audience';
-      fo.setHiveState({ alliance: h.alliance, upCell: h.up });
-      h.cellAt = upCell(h);
     }
   }
 
@@ -693,20 +657,17 @@ export function mountGame(host, opts = {}) {
       fx.add('launch', { at: V(S.x - fx2 * 0.15, 0.35, S.z - fz2 * 0.15), to: V(S.x - fx2 * 0.6, 0.6, S.z - fz2 * 0.6) });
     } else if (type === 'score') {
       fx.add('score', { at: b.p.clone(), text: '+2' });
-      crowd.cheer = Math.max(crowd.cheer, 0.8);
       const h = hives.red, need = Math.max(0, TIP_MASS - h.mass - h.staged * NECTAR_M);
       say(need > 0 ? `In the CELL, +2. About ${Math.ceil(need / POLLEN_M)} more POLLEN and the HIVE tips.` : 'In the CELL, +2.');
     } else if (type === 'tip') {
       fx.add('tip', { at: hives.red.cellAt.c.clone() });
-      crowd.cheer = 3.5;
       say('HIVE TIP, +20. Everything falls out and the other end of the arm goes up: score there next.', 4500);
     } else if (type === 'tipBlue') {
       fx.add('score', { at: hives.blue.cellAt.c.clone(), text: '+20' });
-      crowd.cheer = Math.max(crowd.cheer, 1.5);
       say('The blue alliance tipped their HIVE: +20 for them.');
     } else if (type === 'pick') {
       const [fx2, fz2] = fwd();
-      fx.add('pick', { at: V(S.x + fx2 * 0.26, 0.08, S.z + fz2 * 0.26), color: b && b !== 'pollen' ? (b === 'red' ? '#ff5a4a' : '#4f86ff') : undefined });
+      fx.add('pick', { at: V(S.x + fx2 * 0.26, 0.08, S.z + fz2 * 0.26), color: b && b !== 'pollen' ? (b === 'red' ? '#D9573F' : '#5C7FE0') : undefined });
     }
     hud();
   }
@@ -1597,7 +1558,7 @@ export function mountGame(host, opts = {}) {
       + `<div class="pe-row pe-total"><span>Total</span><b class="pl-red">${r.total}</b>${vs ? `<b class="pl-blue">${b.total}</b>` : ''}</div>`;
     $o('end').hidden = false;
     say('');
-    if (won || !vs) { fx.add('tip', { at: V(0, 1.2, 0) }); crowd.cheer = 4; }
+    if (won || !vs) { fx.add('tip', { at: V(0, 1.2, 0) }); }
     hud();
   }
   let matchNo = 0;
@@ -1783,7 +1744,6 @@ export function mountGame(host, opts = {}) {
     ballMesh.instanceMatrix.needsUpdate = true;
     if (colorDirty) { ballMesh.instanceColor.needsUpdate = true; colorDirty = false; }
     if (++gardenTick % 15 === 0 && S.phase !== 'over') { const g = countGarden('red'), g2 = live.length > 1 ? countGarden('blue') : 0; if (g !== S.garden.red || g2 !== S.garden.blue) { S.garden.red = g; S.garden.blue = g2; hud(); } }
-    stepArena(now, dt);
     updateArc();
     updateCam(dt, now);
     renderer.render(scene, camera);
@@ -1847,6 +1807,7 @@ export function mountGame(host, opts = {}) {
     debug: { bots, live, hives, balls, setPhase, breakdown, run(sec, inp = ZERO) { for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60, inp); hud(); } },
     destroy() {
       destroyed = true;
+      themeWatch.disconnect(); themeMq.removeEventListener('change', paintArena);
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
