@@ -129,7 +129,7 @@ addEventListener('gamepadconnected', () => { document.documentElement.classList.
 requestAnimationFrame(pollPad);
 
 // ---------------------------------------------------------------- The robot
-let viewer = null, pending = null;
+let viewer = null, pending = null, aiming = false;
 const phone = matchMedia('(pointer: coarse)').matches || /[?&]lite/.test(location.search);
 // The add-on meshes from the team's Fusion export: the hubs are the orange, grey and label-coloured bodies.
 const HUB_MATS = new Set(['c(0.87, 0.16, 0.01)', 'c(0.83, 0.83, 0.83)', 'c(0.87, 0.85, 0.78)', 'c(0.79, 0.49, 0.01)', 'c(0.14, 0.15, 0.17)']);
@@ -148,7 +148,9 @@ function aim(s) {
   if (a.part) {
     viewer.focusSystem(null);
     const id = viewer.findPart(a.part);
-    if (id) { viewer.select(id, { frame: true }); return; }
+    // The viewer reports every selection, ours included: mark it so onPick doesn't treat it as a reader's tap
+    // (the sensors stop shows the launcher motor, which belongs to the launcher stop, and used to jump there).
+    if (id) { aiming = true; try { viewer.select(id, { frame: true }); } finally { aiming = false; } return; }
   }
   viewer.select(null);
   if (a.sys) viewer.focusSystem(a.sys);
@@ -162,6 +164,7 @@ $('viewport').appendChild(pickBtn);
 let pickT = 0;
 pickBtn.addEventListener('click', () => { const i = +pickBtn.dataset.i; pickBtn.hidden = true; if (i >= 0) go(i); });
 function onPick(info) {
+  if (aiming) return;
   clearTimeout(pickT);
   const hit = info && chapterFor(info);
   const i = hit ? STOPS.findIndex((s) => s.d && s.d.key === hit[0]) : -1;
