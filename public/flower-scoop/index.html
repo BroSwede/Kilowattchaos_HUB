@@ -128,7 +128,8 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
 .stepno h4{color:var(--text);font:500 17px/22px Outfit,sans-serif}
 .blk{display:flex;flex-direction:column;gap:10px}
 .stage{position:relative;width:100%;aspect-ratio:16/10;min-height:300px;border-radius:20px;overflow:hidden;background:linear-gradient(#aab4c4,#e4e8ee)}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (pointer:fine){.stage canvas{touch-action:none}}
 .vmsg{position:absolute;left:12px;bottom:10px;font:500 12px/16px Inter,sans-serif;color:#222624;background:rgba(250,250,248,.84);padding:4px 10px;border-radius:var(--r-pill)}
 .phase{min-width:13ch}
 .viewer{background:var(--raised)}
@@ -154,6 +155,26 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
 .jump .jr span{color:#3a3d2a}
 @media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)} .hero-img{min-height:0;aspect-ratio:16/10;order:-1} .hero-txt{padding:20px 18px} .jump{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.jump a{transition:none}}
+
+/* phones */
+@media (max-width:560px){
+  body{font-size:15px}
+  .page{padding:8px 6px 32px} .frame{padding:4px;border-radius:26px} .app{padding:10px 8px 18px;border-radius:22px;gap:26px}
+  .card{padding:12px;gap:14px;border-radius:22px} .plain{padding:12px 14px}
+  .hero{border-radius:22px} .hero-txt{padding:16px 14px 18px;gap:10px} .lede{font-size:15px;line-height:22px}
+  .jump{gap:8px;margin-top:-14px} .jump a{padding:8px 8px 10px;border-radius:16px} .jump b{font-size:15px} .jump span{font-size:11px;line-height:14px}
+  .sec>h2,.sec>p{padding:0 6px}
+  .use{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pt{padding:10px 10px 12px} .pt img,.pt svg{height:84px} .pt .qty{font-size:18px;left:10px;top:6px} .pt b{font-size:13px;line-height:17px} .pt span{font-size:12px;line-height:16px}
+  .stepno h4{font-size:16px;line-height:20px}
+  .viewer{padding:6px} .stage{aspect-ratio:1/1;min-height:0;border-radius:16px}
+  .bar{gap:6px;padding:8px 2px 2px} .bar .lbl{margin:0 2px}
+  .bar button{height:40px;flex:1 1 auto;padding:0 10px} .bar button.primary{height:44px;flex:0 0 auto}
+  .bar:last-child .lbl{flex-basis:100%;margin-top:4px}
+  .bar input[type=range]{min-width:120px;height:44px}
+  .phase{flex-basis:100%;min-width:0}
+  pre{font-size:11.5px;line-height:17px}
+}
 </style>
 </head>
 <body>
@@ -180,7 +201,7 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
     <div class="card-head"><h3 class="card-title">V1 Lift-only blade</h3></div>
     <div class="plain"><p>A flat blade lies on the tile under the front of the robot, like a dustpan. Each side has two pins that sit in slanted slots in a plate bolted to the frame. When the robot drives into the Flower, the base pushes the blade backward, and the slanted slots make it climb about 1 cm.</p></div>
     <div class="blk"><div class="stepno"><span class="num">1</span><h4>Use these parts</h4></div><ul class="use"><li class="pt"><span class="qty">1×</span><img src="pt1_blade.webp" alt="" loading="lazy"><b>Blade</b><span>Flat plate, 22 cm wide, with a tab bent up on each side.</span></li><li class="pt"><span class="qty">4×</span><img src="pt1_pins.webp" alt="" loading="lazy"><b>Pin</b><span>Sticks out of a blade tab and rides in a slot.</span></li><li class="pt"><span class="qty">2×</span><img src="pt1_plate.webp" alt="" loading="lazy"><b>Slot plate</b><span>Bolts inside each frame rail. Two slanted slots guide the pins.</span></li><li class="pt"><span class="qty">4×</span><img src="pt1_bolts.webp" alt="" loading="lazy"><b>M4 bolt</b><span>Holds the slot plates to holes already in the rail.</span></li></ul></div>
-    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v1.mp4" poster="p1.jpg" controls muted playsinline preload="metadata"></video></div>
+    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v1.mp4?a6dc07bd" poster="p1.jpg" controls muted playsinline preload="metadata"></video></div>
     <div class="blk"><div class="stepno"><span class="num">3</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="1">
       <div class="stage"><div class="vmsg">3D model</div></div>
       <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
@@ -191,7 +212,7 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
     <div class="card-head"><h3 class="card-title">V2 Rear chamfer tilt</h3></div>
     <div class="plain"><p>The same parts as V1 with one change: the back slot bends down at its end. Near the end of the push the back pins drop into that bend while the front pins slide level, so the front lip rocks up 9 degrees, like a seesaw on the front pins.</p></div>
     <div class="blk"><div class="stepno"><span class="num">1</span><h4>Use these parts</h4></div><ul class="use"><li class="pt"><span class="qty">1×</span><img src="pt2_blade.webp" alt="" loading="lazy"><b>Blade</b><span>Same blade as V1.</span></li><li class="pt"><span class="qty">4×</span><img src="pt2_pins.webp" alt="" loading="lazy"><b>Pin</b><span>The front pair are the seesaw pivot. The back pair drop into the bend.</span></li><li class="pt"><span class="qty">2×</span><img src="pt2_plate.webp" alt="" loading="lazy"><b>Slot plate with bent slot</b><span>Like V1, but the back slot bends down at its end. That bend makes the tilt.</span></li><li class="pt"><span class="qty">4×</span><img src="pt2_bolts.webp" alt="" loading="lazy"><b>M4 bolt</b><span>Holds the slot plates to the rail.</span></li></ul></div>
-    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v2.mp4" poster="p2.jpg" controls muted playsinline preload="metadata"></video></div>
+    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v2.mp4?a6dc07bd" poster="p2.jpg" controls muted playsinline preload="metadata"></video></div>
     <div class="blk"><div class="stepno"><span class="num">3</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="2">
       <div class="stage"><div class="vmsg">3D model</div></div>
       <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
@@ -202,7 +223,7 @@ pre{margin:0;overflow-x:auto;background:var(--well);border-radius:var(--r-nested
     <div class="card-head"><h3 class="card-title">V3 Kick-forward dustpan</h3></div>
     <div class="plain"><p>A red rod runs across the front of the robot at the height of the Flower&#x27;s middle ring, carried by two levers called cranks. The Flower pushes the rod back, the cranks swing like a seesaw, and their bottom ends kick the blade 3.2 cm forward under the ball. Rubber bands pull it back afterward.</p></div>
     <div class="blk"><div class="stepno"><span class="num">1</span><h4>Use these parts</h4></div><ul class="use"><li class="pt"><span class="qty">1×</span><img src="pt3_blade.webp" alt="" loading="lazy"><b>Blade with push tabs</b><span>The dustpan, with an upright tab on each side for the cranks to push.</span></li><li class="pt"><span class="qty">4×</span><img src="pt3_pins.webp" alt="" loading="lazy"><b>Pin</b><span>Rides in a slot, as in V1.</span></li><li class="pt"><span class="qty">2×</span><img src="pt3_plate.webp" alt="" loading="lazy"><b>Slot plate, long slots</b><span>Lets the blade travel forward as well as back.</span></li><li class="pt"><span class="qty">1×</span><img src="pt3_crank.webp" alt="" loading="lazy"><b>Bumper rod with two cranks</b><span>The Flower pushes the rod. The crank ends push the blade forward.</span></li><li class="pt"><span class="qty">2×</span><img src="pt3_pivot.webp" alt="" loading="lazy"><b>Crank pivot bolt</b><span>The bolt each crank swings on.</span></li><li class="pt"><span class="qty">2×</span><img src="pt3_band.webp" alt="" loading="lazy"><b>Rubber band</b><span>Pulls the blade back to its start.</span></li><li class="pt"><span class="qty">2×</span><img src="pt3_post.webp" alt="" loading="lazy"><b>Band post</b><span>Peg on the slot plate for the fixed end of the band.</span></li><li class="pt"><span class="qty">4×</span><img src="pt3_bolts.webp" alt="" loading="lazy"><b>M4 bolt</b><span>Holds the slot plates to the rail.</span></li></ul></div>
-    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v3.mp4" poster="p3.jpg" controls muted playsinline preload="metadata"></video></div>
+    <div class="blk"><div class="stepno"><span class="num">2</span><h4>Watch how it works</h4></div><video src="v3.mp4?a6dc07bd" poster="p3.jpg" controls muted playsinline preload="metadata"></video></div>
     <div class="blk"><div class="stepno"><span class="num">3</span><h4>Try it in 3D: press Play or drag the slider</h4></div><div class="viewer" data-m="3">
       <div class="stage"><div class="vmsg">3D model</div></div>
       <div class="bar"><button class="primary play" aria-label="Play or pause the motion">Play</button><input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to move through the motion"><span class="lbl phase"></span></div>
@@ -266,6 +287,6 @@ intake.setPower(now &lt; reverseUntil ? -1.0 : 1.0);</pre><p>The motor must be d
 </section>
 </main></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="viewer.js"></script>
+<script type="module" src="viewer.js?25bf65cd"></script>
 </body>
 </html>
