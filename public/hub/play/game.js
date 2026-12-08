@@ -38,7 +38,7 @@ const FLY_D = 0.096;         // flywheel diameter
 const LAUNCH_ANG = THREE.MathUtils.degToRad(58);
 const LAUNCH_AT = new THREE.Vector3(0, 0.3, -0.11); // where a ball leaves, robot frame (+z is the intake side)
 const MAX_BALLS = 64;
-const START = { x: 50 * IN, z: 63 * IN, th: Math.PI }; // on our alliance wall, facing the field
+const START = { x: 30 * IN, z: 63 * IN, th: Math.PI }; // on our alliance wall, facing the field
 const MATCH_S = 150;
 const RAIL_Z = 24.7 * IN, RAIL_X = 19.5 * IN; // the HIVE frame's two foot rails: along x at z = +-24.7 in
 const ZONE = { x0: -48 * IN, x1: -25 * IN, z0: 61 * IN, z1: 72 * IN }; // our LOADING ZONE (PARK here at the end)
@@ -52,6 +52,99 @@ const BEST_KEY = 'kwc-play-best2';
 // The field builder works in the Digital Twin's frame (red at -x, audience at +z). Turning it a quarter turn
 // puts our red alliance wall at +z, in front of the Driver camera: game (x, y, z) = twin (z, y, -x).
 const T = (v) => new THREE.Vector3(v.z, v.y, -v.x);
+
+// ---------------------------------------------------------------- Light robots
+// Phones and the AI robots use a light copy of the same StarterBot, built from the full-detail model
+// (scripts: weld, simplify within 0.35 mm, rebuild normals), so it looks right but draws 80 times faster.
+//   bot.glb   baked into a body and four wheels, about 50 draw calls: for driving
+//   lite.glb  every part still separate and clickable: for the tour on a phone
+const glbCache = new Map();
+function loadGlbGz(url) {
+  if (!glbCache.has(url)) glbCache.set(url, (async () => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url} returned HTTP ${res.status}`);
+    const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    return new GLTFLoader().parseAsync(buf, '');
+  })());
+  return glbCache.get(url);
+}
+const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel']);
+const rubberMat = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.92, metalness: 0 });
+// Put a wheel on a pivot at its own centre so it can roll about the axle (the robot's x axis).
+function pivotWheel(root, w) {
+  const box = new THREE.Box3().setFromObject(w), c = box.getCenter(new THREE.Vector3());
+  root.worldToLocal(c);
+  const piv = new THREE.Group();
+  piv.position.copy(c);
+  root.add(piv); piv.attach(w);
+  return piv;
+}
+// Order four wheel pivots as the mecanum math does: front left, front right, back left, back right.
+// In the robot's frame the intake (front) is +z and left is +x.
+function orderWheels(pivs, root) {
+  const at = pivs.map((pv) => ({ pv, p: pv.position.clone().add(root.position) }));
+  const pick = (front, left) => (at.find((a) => (a.p.z > 0) === front && (a.p.x > 0) === left) || {}).pv;
+  return [pick(true, true), pick(true, false), pick(false, true), pick(false, false)];
+}
+function makeBot(gltf) {
+  const root = gltf.scene.clone(true);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), ctr = box.getCenter(new THREE.Vector3());
+  root.position.set(-ctr.x, -box.min.y, -ctr.z);
+  root.updateMatrixWorld(true);
+  const pivs = root.children.filter((c) => /^wheel/.test(c.name)).map((w) => pivotWheel(root, w));
+  return { root, wheels: orderWheels(pivs, root) };
+}
+// What the team added to the kit robot: side guards, side walls with the team number sign, and the Control Hub.
+const signTex = new Map();
+function numberSign(number, color) {
+  const key = number + color;
+  if (!signTex.has(key)) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 224;
+    const g = c.getContext('2d');
+    g.fillStyle = color; g.fillRect(0, 0, 512, 224);
+    g.fillStyle = '#f4f4f0'; g.font = 'italic 900 170px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(number), 256, 122, 480);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    signTex.set(key, t);
+  }
+  return signTex.get(key);
+}
+const guardMat = new THREE.MeshStandardMaterial({ color: '#4a4d50', roughness: 0.7 });
+const wallMat = new THREE.MeshStandardMaterial({ color: '#2c2e31', roughness: 0.65 });
+function buildExtras(number, alliance, realHub) {
+  const g = new THREE.Group();
+  const color = alliance === 'red' ? '#c2352b' : '#24408f';
+  for (const sx of [-1, 1]) {
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.43), guardMat);
+    guard.position.set(sx * 0.236, 0.055, 0);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.128, 0.25), wallMat);
+    wall.position.set(sx * 0.2, 0.171, 0);
+    for (const z of [-0.06, 0.036]) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.21, 0.014), wallMat); col.position.set(sx * 0.19, 0.125, z); g.add(col); }
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.103, 0.236), [0, 1].map((i) => new THREE.MeshStandardMaterial(i === (sx > 0 ? 0 : 1) ? { map: numberSign(number, color), roughness: 0.6 } : { color, roughness: 0.6 })).concat(Array.from({ length: 4 }, () => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }))));
+    sign.position.set(sx * 0.2045, 0.171, 0);
+    g.add(guard, wall, sign);
+  }
+  // Control Hub: a stand-in block here; the player's robot swaps in REV's own CAD model when it has loaded.
+  const hub = new THREE.Group();
+  hub.position.set(0.168, 0.31, -0.03);
+  const block = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.1, 0.14), new THREE.MeshStandardMaterial({ color: '#1b1c1e', roughness: 0.5 }));
+  const label = new THREE.Mesh(new THREE.BoxGeometry(0.0225, 0.03, 0.06), new THREE.MeshStandardMaterial({ color: '#f26a21', roughness: 0.5 }));
+  hub.add(block, label);
+  g.add(hub);
+  if (realHub) {
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync('/hub/dive/models/control-hub.glb')).then((gl) => {
+      const m = gl.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+      const k = size.length() > 5 ? 0.001 : 1, c = box.getCenter(new THREE.Vector3());
+      m.position.set(-c.x * k, -c.y * k, -c.z * k); m.scale.setScalar(k);
+      const hold = new THREE.Group(); hold.add(m);
+      hold.rotation.z = -Math.PI / 2;   // the lid faces out to the side
+      hub.remove(block, label); hub.add(hold);
+    }).catch(() => { /* the stand-in block stays */ });
+  }
+  return g;
+}
 
 // Mecanum mixing, the same lines that sit in most FTC TeleOp code.
 export function mecanum(y, x, r) {
@@ -97,6 +190,7 @@ export function mountGame(host, opts = {}) {
         <button type="button" role="radio" data-cam="follow" aria-checked="false">Follow</button>
         <button type="button" role="radio" data-cam="top" aria-checked="false">Top</button>
       </div>
+      <button class="btn soft pill sm" type="button" data-act="flip" hidden>Launcher view</button>
       <button class="btn soft pill sm" type="button" data-act="parts" aria-pressed="false">${ic('focus')}Tour the robot</button>
       <button class="icon-btn" type="button" data-act="info" aria-pressed="false" aria-label="Show what the robot is doing" title="Robot info">${ic('sliders', 'i')}</button>
       <button class="icon-btn" type="button" data-act="full" aria-label="Full screen">${ic('max', 'i')}</button>
@@ -189,10 +283,90 @@ export function mountGame(host, opts = {}) {
   twin.rotation.y = Math.PI / 2;
   twin.add(fo.group);
   field.add(twin);
+  // ---------------------------------------------------------------- Arena around the field
+  // A dark event floor, a Kilowatt Chaos backdrop behind the far wall, light towers with slow colour chases,
+  // and a small crowd on bleachers that bobs along and jumps when a HIVE tips. Cheap to draw: about 15 calls.
+  const arena = new THREE.Group();
+  field.add(arena);
+  const crowd = { mesh: null, base: [], cheer: 0 };
+  const towers = [];
   {
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: '#d9d9d1', roughness: 1 }));
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#12161a'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(232,245,66,.10)'; g.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace;
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
     apron.rotation.x = -Math.PI / 2; apron.position.y = -0.006;
-    field.add(apron);
+    arena.add(apron);
+    // Backdrop: the team mark and name on a dark wall, with a glowing gradient bar.
+    const bc = document.createElement('canvas'); bc.width = 2048; bc.height = 512;
+    const bg = bc.getContext('2d');
+    const paint = (img) => {
+      const grd = bg.createLinearGradient(0, 0, 2048, 0);
+      grd.addColorStop(0, '#0a1020'); grd.addColorStop(0.5, '#10233c'); grd.addColorStop(1, '#0a1020');
+      bg.fillStyle = grd; bg.fillRect(0, 0, 2048, 512);
+      const bar = bg.createLinearGradient(0, 0, 2048, 0);
+      bar.addColorStop(0, '#2F6BFF'); bar.addColorStop(0.4, '#36D6FF'); bar.addColorStop(0.7, '#7BE38A'); bar.addColorStop(1, '#FFD21F');
+      bg.fillStyle = bar; bg.fillRect(0, 468, 2048, 14); bg.fillRect(0, 30, 2048, 6);
+      bg.font = 'italic 900 150px Inter, Arial, sans-serif'; bg.textBaseline = 'middle'; bg.fillStyle = '#f2f6ff';
+      bg.fillText('KILOWATT CHAOS', 620, 232);
+      bg.font = '700 54px Inter, Arial, sans-serif'; bg.fillStyle = '#E8F542'; bg.fillText('FTC 37690  \u00b7  BIOBUZZ', 628, 360);
+      if (img) bg.drawImage(img, 190, 70, 370, 370 * img.height / img.width);
+      btex.needsUpdate = true;
+    };
+    const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 4;
+    paint(null);
+    const im = new Image(); im.onload = () => paint(im); im.src = '/hub/play/kc-mark.png';
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), new THREE.MeshBasicMaterial({ map: btex }));
+    back.position.set(0, 2.75, -F - 4.4);
+    arena.add(back);
+    // Bleachers and crowd behind the far wall.
+    const stepMat = new THREE.MeshStandardMaterial({ color: '#1b2026', roughness: 0.9 });
+    for (let r = 0; r < 3; r++) { const st = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 0.5), stepMat); st.position.set(0, 0.12 + r * 0.24, -F - 2.6 - r * 0.45); arena.add(st); }
+    const N = coarse ? 60 : 96;
+    const body = new THREE.CapsuleGeometry(0.075, 0.2, 3, 8);
+    crowd.mesh = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.85 }), N);
+    const shirts = ['#1d3f8f', '#1e6f86', '#7c8426', '#8a7215', '#6b211c', '#5d6470', '#2a3644', '#2a3644', '#1f2a36', '#18306a'];
+    const col = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const r = i % 3, k = Math.floor(i / 3), per = N / 3;
+      crowd.base.push({ x: -3.9 + (k + (r % 2) * 0.5) * (7.8 / per) + (Math.random() - 0.5) * 0.08, y: 0.42 + r * 0.24, z: -F - 2.6 - r * 0.45, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, s: 0.85 + Math.random() * 0.3 });
+      crowd.mesh.setColorAt(i, col.set(shirts[(i * 7 + r) % shirts.length]));
+    }
+    crowd.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crowd.mesh.frustumCulled = false;
+    arena.add(crowd.mesh);
+    // Light towers at the four corners of the arena, each with a glowing strip that slowly changes colour.
+    const trussMat = new THREE.MeshStandardMaterial({ color: '#2a2f36', metalness: 0.6, roughness: 0.5 });
+    for (const [x, z] of [[-F - 1.6, -F - 2.2], [F + 1.6, -F - 2.2]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), trussMat); post.position.set(x, 1.6, z);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.9, 0.04), new THREE.MeshBasicMaterial({ color: '#36D6FF' })); strip.position.set(x, 1.65, z + 0.08);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), trussMat); head.position.set(x, 3.25, z);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.4, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      beam.position.set(x * 0.8, 1.6, z * 0.9); beam.rotation.z = x < 0 ? -0.3 : 0.3;
+      arena.add(post, strip, head, beam);
+      towers.push({ strip, beam, ph: towers.length * 1.7 });
+    }
+  }
+  const tcol = [new THREE.Color('#2F6BFF'), new THREE.Color('#36D6FF'), new THREE.Color('#E8F542'), new THREE.Color('#FFD21F')];
+  const cm4 = new THREE.Matrix4(), cq = new THREE.Quaternion(), cs = new THREE.Vector3(), cp = new THREE.Vector3();
+  function stepArena(now, dt) {
+    const t = now / 1000;
+    crowd.cheer = Math.max(0, crowd.cheer - dt);
+    const amp = 0.02 + (crowd.cheer > 0 ? 0.16 * Math.min(1, crowd.cheer) : 0);
+    for (let i = 0; i < crowd.base.length; i++) {
+      const b = crowd.base[i];
+      cp.set(b.x, b.y + Math.abs(Math.sin(t * b.sp * (crowd.cheer > 0 ? 2.2 : 1) + b.ph)) * amp, b.z); cs.setScalar(b.s);
+      crowd.mesh.setMatrixAt(i, cm4.compose(cp, cq, cs));
+    }
+    crowd.mesh.instanceMatrix.needsUpdate = true;
+    for (const tw of towers) {
+      const k = (t * 0.25 + tw.ph) % 4, i = Math.floor(k);
+      tw.strip.material.color.copy(tcol[i]).lerp(tcol[(i + 1) % 4], k - i);
+      tw.beam.material.color.copy(tw.strip.material.color);
+      tw.beam.material.opacity = 0.03 + 0.015 * Math.sin(t * 0.8 + tw.ph) + (crowd.cheer > 0 ? 0.06 : 0);
+    }
   }
   const FLOWERS = FLOWER.positions.map((_, i) => T(fo.flowerAxis(i)));
   const FLOWER_TOP = FLOWER.topHeightIn * IN, FLOWER_OPEN = FLOWER.retrievalHeightIn * IN;
@@ -225,34 +399,58 @@ export function mountGame(host, opts = {}) {
   // each part's original position so it does not matter what the 3D Explorer has done to its copy.
   function copyRobot({ gltf, base }) {
     const root = new THREE.Group();
-    const copy = (src, top) => {
+    const copy = (src, top, rubber) => {
       let o;
       if (src.isMesh) {
-        o = new THREE.Mesh(src.geometry, src.userData.orig || src.material);
+        o = new THREE.Mesh(src.geometry, rubber ? rubberMat : (src.userData.orig || src.material));
         meshes.push(o);
       } else o = new THREE.Group();
-      const b = top ? base.get(src) : null;
+      const b = top && base ? base.get(src) : null;
       if (b) { o.position.copy(b.p); o.quaternion.copy(b.q); o.scale.copy(b.s); }
       else { o.position.copy(src.position); o.quaternion.copy(src.quaternion); o.scale.copy(src.scale); }
-      for (const c of src.children) o.add(copy(c, false));
+      for (const c of src.children) o.add(copy(c, false, rubber));
       return o;
     };
+    const wheelNodes = [];
     for (const n of gltf.scene.children) {
-      const c = copy(n, true);
+      const name = partsData && partsData.parts[n.name] ? partsData.parts[n.name][2] : '';
+      const c = copy(n, true, RUBBER_PARTS.has(name));
       c.userData.partId = n.name;
       c.traverse((m) => { if (m.isMesh) { m.userData.partId = n.name; m.userData.mat = m.material; } });
       root.add(c);
+      if (name === 'Mecanum Wheel') wheelNodes.push(c);
     }
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
     const ctr = box.getCenter(new THREE.Vector3());
     root.position.set(-ctr.x, -box.min.y, -ctr.z);
+    root.updateMatrixWorld(true);
+    wheelPivots = orderWheels(wheelNodes.map((w) => pivotWheel(root, w)), root);
     return root;
   }
+  let wheelPivots = [], tourWheels = [], driveModel = null;
+  const lite = coarse || /[?&]lite/.test(location.search) || !!opts.lite;
+  const extras = buildExtras(37690, 'red', !lite);
+  robot.add(extras);
 
   const loadBar = $o('loadBar'), loadLbl = $o('loadLbl');
   let destroyed = false;
   function startLoad() {
+    if (lite) {
+      // Phones: the baked light robot for driving. The tour loads the clickable light robot when it opens.
+      loadLbl.textContent = 'Loading the robot';
+      Promise.all([fetch('/hub/data/parts.json').then((r) => r.json()), loadGlbGz('/hub/play/model/bot.glb.gz.bin')]).then(([data, gl]) => {
+        if (destroyed) return;
+        partsData = data;
+        const b = makeBot(gl);
+        driveModel = b.root; wheelPivots = b.wheels;
+        robot.add(driveModel);
+        ghost.visible = false;
+        loadBar.style.transform = 'scaleX(1)'; loadLbl.textContent = 'Robot ready';
+        host.querySelector('.play-load').classList.add('is-done');
+      }).catch((err) => { console.error(err); if (!destroyed) loadLbl.textContent = 'The robot could not load here. You can still drive the stand-in box.'; });
+      return;
+    }
     loadLbl.textContent = 'Loading the real robot, 0%';
     Promise.all([
       fetch('/hub/data/parts.json').then((r) => r.json()),
@@ -277,7 +475,7 @@ export function mountGame(host, opts = {}) {
     });
   }
   const conn = navigator.connection;
-  if (conn && conn.saveData) {
+  if (conn && conn.saveData && !lite) {
     loadLbl.innerHTML = 'Data Saver is on. You are driving a stand-in box. <button class="btn soft pill sm" type="button" data-act="loadNow">Load the real robot (143 MB)</button>';
     host.querySelector('[data-act="loadNow"]').addEventListener('click', startLoad, { once: true });
   } else startLoad();
@@ -387,7 +585,7 @@ export function mountGame(host, opts = {}) {
   // ---------------------------------------------------------------- State
   const S = {
     x: START.x, z: START.z, th: START.th, vx: 0, vy: 0, w: 0,   // vx = right, vy = forward (robot frame)
-    wheels: [0, 0, 0, 0], held: 0, load: [], intake: true, score: 0, shots: 0,
+    wheels: [0, 0, 0, 0], wheelV: [0, 0, 0, 0], flip: true, held: 0, load: [], intake: true, score: 0, shots: 0,
     rpmTarget: 3000, rpm: 0, flyOn: true, cooldown: 0, assist: true,
     pts: { tips: 0, cell: 0, garden: 0, park: 0 },
     fieldCentric: true, speed: 1, arc: true, auto: null, stop: 0,
@@ -401,10 +599,14 @@ export function mountGame(host, opts = {}) {
     for (const b of balls) b.st = 'off';
     resetHives();
     FLOWERS.forEach((_, i) => stockFlower(i));
-    // Four POLLEN in each GARDEN corner, as at the start of a real match.
-    for (let i = 0; i < 4; i++) {
-      addBall('pollen', F - POLLEN_R, POLLEN_R, F - POLLEN_R - i * 2 * POLLEN_R);
-      addBall('pollen', -F + POLLEN_R, POLLEN_R, -F + POLLEN_R + i * 2 * POLLEN_R);
+    // POLLEN scattered over the floor, so there is always something to chase.
+    for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
+      const x = (Math.random() * 2 - 1) * (F - 0.2), z = (Math.random() * 2 - 1) * (F - 0.2);
+      if (Math.abs(x) < RAIL_X + 0.25 && Math.abs(z) < RAIL_Z + 0.25) continue;          // not under the HIVE
+      if (Math.hypot(x - START.x, z - START.z) < 0.5 || Math.hypot(x + START.x, z + START.z) < 0.5) continue;
+      if (FLOWERS.some((a) => Math.hypot(x - a.x, z - a.z) < 0.25)) continue;
+      if (balls.some((b) => b.st === 'floor' && Math.hypot(b.p.x - x, b.p.z - z) < 0.2)) continue;
+      addBall('pollen', x, POLLEN_R, z); i++;
     }
     // Like a real match, the robot starts loaded.
     S.load = ['pollen', 'pollen', 'pollen']; S.held = 3;
@@ -419,10 +621,12 @@ export function mountGame(host, opts = {}) {
       fx.add('launch', { at: V(S.x - fx2 * 0.15, 0.35, S.z - fz2 * 0.15), to: V(S.x - fx2 * 0.6, 0.6, S.z - fz2 * 0.6) });
     } else if (type === 'score') {
       fx.add('score', { at: b.p.clone(), text: '+2' });
+      crowd.cheer = Math.max(crowd.cheer, 0.8);
       const h = hives.red, need = Math.max(0, TIP_MASS - h.mass - h.staged * NECTAR_M);
       say(need > 0 ? `In the CELL, +2. About ${Math.ceil(need / POLLEN_M)} more POLLEN and the HIVE tips.` : 'In the CELL, +2.');
     } else if (type === 'tip') {
       fx.add('tip', { at: hives.red.cellAt.c.clone() });
+      crowd.cheer = 3.5;
       say('HIVE TIP, +20. Everything falls out and the other end of the arm goes up: score there next.', 4500);
     } else if (type === 'pick') {
       const [fx2, fz2] = fwd();
@@ -450,6 +654,7 @@ export function mountGame(host, opts = {}) {
     if (e.code === 'KeyT') { setParts(true); return; }
     if (e.code === 'Space') { wantShot = true; e.preventDefault(); return; }
     if (e.code === 'KeyI') { setIntake(!S.intake); return; }
+    if (e.code === 'KeyV') { if (S.cam !== 'follow') setCam('follow'); else setFlip(!S.flip); return; }
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { emote(EMOTES[+e.code.slice(5) - 1]); return; }
     if (e.code === 'KeyC') { setCam({ driver: 'follow', follow: 'top', top: 'driver' }[S.cam]); return; }
     if (GAME_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
@@ -537,6 +742,7 @@ export function mountGame(host, opts = {}) {
 
   function stepDrive(dt, inp) {
     let { x, y, r } = inp;
+    if (S.cam === 'follow' && S.flip && !inp.robot) { x = -x; y = -y; }   // riding backwards: up on the stick still means "away from me"
     if (S.fieldCentric && S.cam !== 'follow' && !inp.robot) {
       // Field-centric: "up" on the stick always means "away from the drivers", whichever way the robot faces.
       const a = S.th - Math.PI; // robot heading relative to facing away from the driver wall
@@ -546,8 +752,9 @@ export function mountGame(host, opts = {}) {
     const k = S.speed * (inp.slow ? 0.45 : 1);
     S.wheels = mecanum(y * k, x * k, r * k);
     const [fl, fr, bl, br] = S.wheels;
-    const tvy = ((fl + fr + bl + br) / 4) * VMAX, tvx = ((fl - fr - bl + br) / 4) * VMAX * 0.85, tw = ((fl - fr + bl - br) / 4) * WMAX;
+    const tvy = ((fl + fr + bl + br) / 4) * VMAX, tvx = ((fl - fr - bl + br) / 4) * VMAX * 0.85, tw = ((fl - fr + bl - br) / 4) * WMAX * (inp.boost || 1);
     const a = 1 - Math.exp(-dt / 0.12);
+    for (let i = 0; i < 4; i++) S.wheelV[i] += (S.wheels[i] * (inp.boost || 1) - S.wheelV[i]) * a;
     S.vx += (tvx - S.vx) * a; S.vy += (tvy - S.vy) * a; S.w += (tw - S.w) * a;
     const [fx2, fz2] = fwd(), [rx, rz] = right();
     S.x += (fx2 * S.vy + rx * S.vx) * dt;
@@ -560,7 +767,7 @@ export function mountGame(host, opts = {}) {
       if (cz > F) oz = Math.min(oz, F - cz); if (cz < -F) oz = Math.max(oz, -F - cz);
     }
     S.x += ox; S.z += oz;
-    if (ox || oz) { S.vx *= 0.7; S.vy *= 0.7; }
+    if (ox || oz) { S.bonk = Math.max(S.bonk || 0, Math.hypot(S.vx, S.vy)); S.vx *= 0.7; S.vy *= 0.7; }
     // The HIVE frame's two foot rails are solid: slide along them instead of driving through.
     pushOffRails(S, HALF * 1.12);
   }
@@ -761,12 +968,13 @@ export function mountGame(host, opts = {}) {
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let camInit = false, camHead = 0;
   function camGoal(out, look, dt) {
-    if (S.cam === 'driver') { if (coarse) { out.set(0, 2.9, F + 1.9); look.set(0, 0, 0.25); } else { out.set(0, 2.15, F + 1.55); look.set(0, 0.25, -0.2); } }
+    if (S.cam === 'driver') { if (coarse) { out.set(0, 2.9, F + 1.9); look.set(0, 0, 0.25); } else { out.set(0, 2.6, F + 1.85); look.set(0, 0.1, 0.2); } }
     else if (S.cam === 'top') { out.set(0, 6.3, 0.35); look.set(0, 0, 0); }
     else {
-      camHead += wrap(S.th - camHead) * (1 - Math.exp(-dt / 0.22));
+      const want = S.th + (S.flip ? Math.PI : 0);
+      camHead += wrap(want - camHead) * (1 - Math.exp(-dt / 0.22));
       const fx = Math.sin(camHead), fz = Math.cos(camHead);
-      out.set(S.x - fx * 1.3, 0.95, S.z - fz * 1.3); look.set(S.x + fx * 0.5, 0.1, S.z + fz * 0.5);
+      out.set(S.x - fx * 1.35, 1.0, S.z - fz * 1.35); look.set(S.x + fx * 0.7, 0.35, S.z + fz * 0.7);
     }
   }
   let fly = null; // camera move between tour stops
@@ -790,7 +998,7 @@ export function mountGame(host, opts = {}) {
       orbit.update();
       return;
     }
-    if (!camInit) { camHead = S.th; }
+    if (!camInit) { camHead = S.th + (S.flip ? Math.PI : 0); }
     camGoal(tmp, camLook, dt);
     if (!camInit) { camPos.copy(tmp); camInit = true; }
     camPos.lerp(tmp, 1 - Math.exp(-dt / (S.cam === 'follow' ? 0.12 : 0.3)));
@@ -873,6 +1081,18 @@ export function mountGame(host, opts = {}) {
     $a('parts').lastChild.textContent = on ? 'Back to driving' : 'Tour the robot';
     $o('rail').hidden = !on; $o('tour').hidden = !on;
     keys.clear(); S.auto = null; hideGoto();
+    if (on && lite && !model && driveModel) {
+      loadGlbGz('/hub/play/model/lite.glb.gz.bin').then((gl) => {
+        if (destroyed || model) return;
+        const keep = wheelPivots;
+        model = copyRobot({ gltf: gl, base: null });
+        tourWheels = wheelPivots; wheelPivots = keep;
+        model.visible = S.parts; driveModel.visible = !S.parts;
+        robot.add(model);
+        if (S.parts) goStop(S.stop);
+      }).catch(() => {});
+    }
+    if (lite && model && driveModel) { model.visible = on; driveModel.visible = !on; }
     if (on) {
       orbit.target.copy(camLook);
       goStop(S.stop);
@@ -1014,7 +1234,13 @@ export function mountGame(host, opts = {}) {
     $a('intake2').lastChild.textContent = on ? 'Intake on' : 'Intake off';
     mouth.visible = on;
   }
+  function setFlip(on) {
+    S.flip = on;
+    $a('flip').textContent = on ? 'Launcher view' : 'Intake view';
+    say(on ? 'Follow: looking the way the launcher shoots. Stick up backs the robot toward the HIVE.' : 'Follow: looking the way the intake faces.');
+  }
   function setCam(c) {
+    $a('flip').hidden = c !== 'follow';
     S.cam = c; camInit = S.cam === 'top' ? false : camInit;
     host.querySelectorAll('[data-cam]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cam === c)));
     if (c === 'driver') say('Driver view: this is what you see standing at the field wall in a real match.');
@@ -1039,6 +1265,7 @@ export function mountGame(host, opts = {}) {
     else if (k === 'reset') resetGame();
     else if (k === 'shoot') { wantShot = true; }
     else if (k === 'emote') emote();
+    else if (k === 'flip') setFlip(!S.flip);
     else if (k === 'info') setInfo(!S.info);
     else if (k === 'intake' || k === 'intake2') setIntake(!S.intake);
     else if (k === 'deeper') deeper();
@@ -1053,7 +1280,7 @@ export function mountGame(host, opts = {}) {
 
   // ---------------------------------------------------------------- Loop
   let raf = 0, last = 0, acc = 0, visible = true, onScreen = true, covered = false, slowFrames = 0, frames = 0, dprStep = 0;
-  let gardenTick = 0, driftT = 0;
+  let gardenTick = 0, driftT = 0, speedT = 0, bonkT = 0, wasStill = true;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), hidePos = new THREE.Vector3(0, -5, 0);
   // Emotes: 1 spin, 2 wiggle, 3 hop (d-pad left, right, down on a gamepad; the Emote button on a phone).
   const EMOTES = ['spin', 'wiggle', 'hop'];
@@ -1069,9 +1296,9 @@ export function mountGame(host, opts = {}) {
     const e = S.emote;
     if (!e) return null;
     e.t += dt;
-    const dur = { spin: 1.3, wiggle: 1.0, hop: 0.9 }[e.type];
+    const dur = { spin: 1.25, wiggle: 1.0, hop: 0.9 }[e.type];
     if (e.t > dur) { S.emote = null; return null; }
-    if (e.type === 'spin') return { x: 0, y: 0, r: 1, robot: true };
+    if (e.type === 'spin') return { x: 0, y: 0, r: 1, robot: true, boost: 4.2 };
     if (e.type === 'wiggle') return { x: Math.sin(e.t * 22) * 0.9, y: 0, r: Math.sin(e.t * 22 + 1) * 0.5, robot: true };
     return { x: 0, y: 0, r: 0, robot: true };
   }
@@ -1112,29 +1339,32 @@ export function mountGame(host, opts = {}) {
       if (ai) ai.robot = true;
       stepDrive(1 / 120, ei || ai || inp); stepBalls(1 / 120); stepFly(1 / 120); acc -= 1 / 120;
     }
-    // Drifting: a fast slide or spin leaves sketch streaks behind the robot.
-    driftT -= dt;
-    if (!S.parts && driftT <= 0 && (Math.abs(S.vx) > 0.85 || Math.abs(S.w) > 1.9)) {
-      driftT = 0.07;
-      const [fx2, fz2] = fwd(), [rx2, rz2] = right(), vx = fx2 * S.vy + rx2 * S.vx, vz = fz2 * S.vy + rz2 * S.vx, sp = Math.hypot(vx, vz) || 1;
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const at = V(S.x + rx2 * HALF * side - (vx / sp) * 0.15, 0.04, S.z + rz2 * HALF * side - (vz / sp) * 0.15);
-      fx.add('drift', { at, to: V(at.x - (vx / sp) * 0.35 + rx2 * S.w * 0.05, 0.04, at.z - (vz / sp) * 0.35 + rz2 * S.w * 0.05) });
-    }
-    if (S.mode === 'match' && S.running && !S.parts) {
-      S.clock -= dt;
-      if (S.clock <= 0) {
-        S.clock = 0; S.running = false;
-        S.pts.park = inZone() ? 1 : 0; hud();
-        const b = best();
-        if (S.score > b) { try { localStorage.setItem(BEST_KEY, String(S.score)); } catch (e) { /* fine */ } }
-        say(`${S.pts.park ? 'Parked in the LOADING ZONE, +5. ' : ''}${S.score > b ? `Time. ${S.score} points, a new best on this device.` : `Time. ${S.score} points. Press Start over to go again.`}`, 0);
+    // Driving effects, drawn big: streaks and sparks when sliding or spinning, speed lines when really moving,
+    // a kick of lightning when the robot takes off from a stop, and stars when it bonks a wall.
+    driftT -= dt; speedT -= dt; bonkT -= dt;
+    if (!S.parts) {
+      const [fx2, fz2] = fwd(), [rx2, rz2] = right(), vx = fx2 * S.vy + rx2 * S.vx, vz = fz2 * S.vy + rz2 * S.vx, sp = Math.hypot(vx, vz), ux = vx / (sp || 1), uz = vz / (sp || 1);
+      if (driftT <= 0 && (Math.abs(S.vx) > 0.55 || Math.abs(S.w) > 1.5)) {
+        driftT = 0.05;
+        const side = Math.random() < 0.5 ? -1 : 1, end = Math.random() < 0.5 ? -1 : 1;
+        const at = V(S.x + rx2 * HALF * side + fx2 * HALF * 0.8 * end, 0.04, S.z + rz2 * HALF * side + fz2 * HALF * 0.8 * end);
+        fx.add('drift', { at, to: V(at.x - ux * 0.4 + rx2 * S.w * 0.06 * end, 0.04, at.z - uz * 0.4 + rz2 * S.w * 0.06 * end) });
       }
-      if (Math.ceil(S.clock) !== Math.ceil(S.clock + dt)) hud();
+      if (speedT <= 0 && sp > 0.95) {
+        speedT = 0.06;
+        fx.add('speed', { at: V(S.x - ux * 0.2, 0.12, S.z - uz * 0.2), to: V(S.x - ux * 0.7, 0.12, S.z - uz * 0.7), hot: sp > 1.35 });
+      }
+      const push = Math.hypot(inp.x, inp.y);
+      if (push > 0.6 && wasStill && sp < 0.35) { fx.add('peel', { at: V(S.x, 0.05, S.z), to: V(S.x - ux, 0.05, S.z - uz) }); wasStill = false; }
+      if (sp < 0.08 && push < 0.2) wasStill = true;
+      if (S.bonk > 0.8 && bonkT <= 0) { bonkT = 0.9; fx.add('bonk', { at: V(S.x + ux * 0.25, 0.3, S.z + uz * 0.25) }); }
+      S.bonk = 0;
     }
     const hop = S.emote && S.emote.type === 'hop' ? Math.abs(Math.sin((S.emote.t / 0.45) * Math.PI)) * 0.16 : 0;
     robot.position.set(S.x, hop, S.z);
     robot.rotation.y = S.th;
+    // Each wheel turns at its own speed, from the same four powers the mecanum math gives.
+    for (let i = 0; i < 4; i++) { const w = wheelPivots[i]; if (w) w.rotation.x += (S.wheelV[i] * VMAX / 0.052) * dt; }
     robot.rotation.x = hop ? Math.sin((S.emote.t / 0.45) * Math.PI * 2) * 0.08 : 0;
     mouth.material.opacity = S.intake && S.held < HOLD ? 0.35 + 0.25 * Math.sin(now / 160) : 0.12;
     for (let i = 0; i < balls.length; i++) {
@@ -1147,6 +1377,7 @@ export function mountGame(host, opts = {}) {
     ballMesh.instanceMatrix.needsUpdate = true;
     if (colorDirty) { ballMesh.instanceColor.needsUpdate = true; colorDirty = false; }
     if (++gardenTick % 15 === 0) { const g = countGarden(); if (g !== S.pts.garden) { S.pts.garden = g; hud(); } }
+    stepArena(now, dt);
     updateArc();
     updateCam(dt, now);
     renderer.render(scene, camera);

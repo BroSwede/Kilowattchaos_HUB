@@ -1,6 +1,6 @@
 /* Learn > Play: the practice-field game (play/game.js) and its live learning cards. */
 .play { display: flex; flex-direction: column; gap: 10px; }
-.play-stage { position: relative; height: clamp(360px, 62vh, 640px); border-radius: var(--r-card); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, var(--stage-hi), var(--stage-lo)); outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+.play-stage { position: relative; height: clamp(360px, 62vh, 640px); border-radius: var(--r-card); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #223246, #0a0e13 75%); outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 .play-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--volt); }
 .play-stage:fullscreen, .play-stage.is-max { height: 100%; border-radius: 0; }
 .play-stage.is-max { position: fixed; inset: 0; z-index: 60; }
@@ -156,14 +156,15 @@
 .kc-arcs { position: absolute; inset: -18%; width: 136%; height: 136%; overflow: visible; }
 .kc-arcs path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px currentColor); }
 .kc-arcs .c { stroke: #9ff0ff; color: #36D6FF; } .kc-arcs .y { stroke: #fff2a0; color: #FFD21F; }
-.kc-word { display: flex; font: italic 900 clamp(26px, 6.4vmin, 52px)/1 Outfit, Inter, sans-serif; letter-spacing: .04em; color: #fff; text-shadow: 0 0 18px rgba(54,214,255,.55), 0 2px 0 #0b2a6b; }
-.kc-word span { display: inline-block; opacity: 0; transform: translateY(18px) skewX(-12deg) scale(1.6); animation: kcLetter 360ms cubic-bezier(.2,1.4,.4,1) calc(1000ms + var(--i) * 32ms) forwards; }
+.kc-word { display: flex; font: italic 900 clamp(28px, 7vmin, 58px)/1 Outfit, Inter, sans-serif; letter-spacing: .02em; filter: drop-shadow(0 0 14px rgba(54,214,255,.75)) drop-shadow(0 3px 0 #06163f); }
+/* Each letter is cut like a bolt: sheared, with a zigzag slice through it, and filled with the logo's colours. */
+.kc-word span { display: inline-block; opacity: 0; color: transparent; background: linear-gradient(180deg, #2F6BFF 0%, #36D6FF 38%, #7BE38A 68%, #FFD21F 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1px rgba(255,255,255,.85); transform: translateY(-40px) skewX(-18deg) scaleY(2.2); clip-path: polygon(0 0, 100% 0, 100% 40%, 62% 40%, 78% 52%, 100% 52%, 100% 100%, 0 100%, 0 60%, 38% 60%, 22% 48%, 0 48%); animation: kcLetter 300ms cubic-bezier(.2,1.5,.4,1) calc(1000ms + var(--i) * 34ms) forwards, kcFlicker 900ms steps(2, jump-none) calc(1300ms + var(--i) * 34ms) 1; }
 .kc-sub { font: 700 clamp(11px, 2.2vmin, 14px)/1 Inter, sans-serif; letter-spacing: .32em; color: #E8F542; opacity: 0; animation: kcSub 400ms ease 1550ms forwards; }
 .kc-skip { position: absolute; right: 16px; bottom: 16px; padding: 8px 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font: 600 13px/1 Inter, sans-serif; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .kc-intro.is-short .kc-strike path { animation-delay: 0ms, 450ms; }
 .kc-intro.is-short .kc-flash { animation-delay: 220ms; }
 .kc-intro.is-short .kc-mark { animation-delay: 200ms; }
-.kc-intro.is-short .kc-word span { animation-delay: calc(500ms + var(--i) * 20ms); }
+.kc-intro.is-short .kc-word span { animation-delay: calc(500ms + var(--i) * 20ms), calc(700ms + var(--i) * 20ms); }
 .kc-intro.is-short .kc-sub { animation-delay: 800ms; }
 .kc-intro.is-still * { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
 .kc-intro.is-still .kc-strike, .kc-intro.is-still .kc-flash { display: none; }
@@ -172,7 +173,8 @@
 @keyframes kcFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
 @keyframes kcMark { 60% { filter: drop-shadow(0 0 30px rgba(54,214,255,.9)) blur(0) brightness(1.6); } to { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 22px rgba(54,214,255,.55)) blur(0) brightness(1); } }
 @keyframes kcSheen { to { background-position: 0 0; } }
-@keyframes kcLetter { to { opacity: 1; transform: none; } }
+@keyframes kcLetter { to { opacity: 1; transform: skewX(-6deg); } }
+@keyframes kcFlicker { 0%, 30%, 60% { filter: brightness(2.4); } 15%, 45%, 100% { filter: brightness(1); } }
 @keyframes kcSub { to { opacity: .95; } }
 
 /* The game on its own page (/play): the whole screen, hub controls tucked into the corners */

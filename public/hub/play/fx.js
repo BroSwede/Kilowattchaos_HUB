@@ -19,7 +19,9 @@ export function createFx(stage, camera) {
   const g = cv.getContext('2d');
   let W = 1, H = 1, dpr = 1;
   const list = [];
-  const tmp = { x: 0, y: 0, ok: false };
+  // Everything is drawn big: 1.7 times on a laptop, a little less on a small phone screen.
+  const K = () => (Math.min(W, H) < 500 ? 1.35 : 1.7);
+  const zoom = (p) => { const k = K(); g.translate(p.x, p.y); g.scale(k, k); g.translate(-p.x, -p.y); };
   let shake = 0;
 
   function resize() {
@@ -29,9 +31,7 @@ export function createFx(stage, camera) {
   }
   function screen(v) {
     const p = v.clone().project(camera);
-    tmp.ok = p.z < 1 && Math.abs(p.x) < 1.4 && Math.abs(p.y) < 1.4;
-    tmp.x = (p.x + 1) / 2 * W; tmp.y = (1 - p.y) / 2 * H;
-    return tmp;
+    return { ok: p.z < 1 && Math.abs(p.x) < 1.4 && Math.abs(p.y) < 1.4, x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
   }
 
   // A wobbly line through points, drawn twice a hair apart like a quick pen sketch.
@@ -89,7 +89,7 @@ export function createFx(stage, camera) {
   const KINDS = {
     // Launch: a bolt kicks out of the launcher in the direction of the shot.
     launch(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       const q = screen(e.to); const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1;
       const len = 40 + 50 * ease(k), ux = dx / L, uy = dy / L;
       g.globalAlpha = 1 - k;
@@ -99,14 +99,14 @@ export function createFx(stage, camera) {
     },
     // A ball lands in our CELL.
     score(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       burst(p.x, p.y, 14 + 10 * ease(k), 30 + 26 * ease(k), 10, e.seed + b);
       word(e.text, p.x, p.y - 30 - 40 * ease(k), 30 * pop(k), -0.12, KC[0], e.seed + b);
     },
     // HIVE TIP: the big one. Burst, shout, and a shower of sketchy paper bits in team colours.
     tip(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       g.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
       burst(p.x, p.y, 30 + 30 * ease(k), 80 + 70 * ease(k), 16, e.seed + b);
       for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + e.seed; bolt(p.x, p.y, p.x + Math.cos(a) * (70 + 60 * ease(k)), p.y + Math.sin(a) * (70 + 60 * ease(k)), e.seed + b + i * 9, 1.1); }
@@ -124,7 +124,7 @@ export function createFx(stage, camera) {
     },
     // Drift: ink streaks trail behind the robot and lime sparks fly off the wheels.
     drift(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       const q = screen(e.to); const dx = q.x - p.x, dy = q.y - p.y;
       g.globalAlpha = (1 - k) * 0.9;
       const r = rnd(e.seed);
@@ -140,13 +140,13 @@ export function createFx(stage, camera) {
     },
     // Picked up a ball: a quick lime tick at the intake.
     pick(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       g.globalAlpha = 1 - k;
       ring(p.x, p.y, 8 + 22 * ease(k), e.seed + b, e.color || KC[3], 2.5);
     },
     // Emote: a swirl of motion lines around the robot and a shout.
     emote(e, k, b) {
-      const p = screen(e.at); if (!p.ok) return;
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
       g.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
       const R = e.big || 70;
       if (e.text === 'SPIN!') {
@@ -162,6 +162,40 @@ export function createFx(stage, camera) {
       }
       word(e.text, p.x, p.y - R * 0.95, 34 * pop(k), -0.1, KC[(e.seed % 3) + 1], e.seed + b);
     },
+    // Speed lines: ink and lightning streaks stream off the robot when it is really moving.
+    speed(e, k, b) {
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
+      const q = screen(e.to); let dx = q.x - p.x, dy = q.y - p.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      const nx = -dy, ny = dx, r = rnd(e.seed);
+      g.globalAlpha = (1 - k) * 0.95;
+      for (let i = 0; i < 5; i++) {
+        const o = (r() - 0.5) * 60, s0 = 18 + r() * 20 + 60 * k, len = 30 + r() * 60;
+        const x0 = p.x + nx * o + dx * s0, y0 = p.y + ny * o + dy * s0;
+        sketch([[x0, y0], [x0 + dx * len, y0 + dy * len]], { color: i % 2 ? INK : KC[i % 4], width: i % 2 ? 2.2 : 3.4, rough: 1.2, seed: e.seed + i + b, passes: 1 });
+      }
+      if (e.hot) bolt(p.x + dx * 16, p.y + dy * 16, p.x + dx * (60 + 40 * k) + nx * 10, p.y + dy * (60 + 40 * k) + ny * 10, e.seed + b, 0.7);
+    },
+    // Peel out: bolts and a dust ring kick out from under the robot when it takes off from a stop.
+    peel(e, k, b) {
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
+      const q = screen(e.to); let dx = q.x - p.x, dy = q.y - p.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      g.globalAlpha = 1 - k;
+      for (const a of [-0.6, 0, 0.6]) { const c = Math.cos(a), s2 = Math.sin(a), ux = dx * c - dy * s2, uy = dx * s2 + dy * c; bolt(p.x, p.y, p.x + ux * (40 + 50 * ease(k)), p.y + uy * (40 + 50 * ease(k)), e.seed + b + a * 10, 0.9); }
+      ring(p.x, p.y, 16 + 40 * ease(k), e.seed + b, '#ffffff', 3);
+      ring(p.x, p.y, 8 + 26 * ease(k), e.seed + b + 2, KC[1], 2.5);
+    },
+    // Bonk: stars and a shout when the robot runs into a wall or a rail at speed.
+    bonk(e, k, b) {
+      const p = screen(e.at); if (!p.ok) return; zoom(p);
+      g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      burst(p.x, p.y, 10 + 8 * ease(k), 26 + 22 * ease(k), 9, e.seed + b, KC[3]);
+      for (let i = 0; i < 3; i++) {
+        const a = e.seed + i * 2.1 + k * 3, R = 30 + 14 * ease(k), x = p.x + Math.cos(a) * R, y = p.y - 26 + Math.sin(a) * R * 0.4, pts = [];
+        for (let j = 0; j <= 10; j++) { const t = (j / 10) * TAU, rr = j % 2 ? 3 : 8; pts.push([x + Math.cos(t) * rr, y + Math.sin(t) * rr]); }
+        sketch(pts, { color: INK, width: 4, rough: 0.6, seed: e.seed + i, passes: 1 }); sketch(pts, { color: KC[3], width: 2, rough: 0.6, seed: e.seed + i, passes: 1 });
+      }
+      word('BONK!', p.x, p.y - 44 - 10 * ease(k), 26 * pop(k), 0.08, KC[3], e.seed + b);
+    },
     // A plain shout in the middle of the screen (match start, time).
     shout(e, k, b) {
       g.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
@@ -171,8 +205,8 @@ export function createFx(stage, camera) {
   };
 
   function add(type, o = {}) {
-    if (list.length > 40) list.shift();
-    const e = { type, age: 0, life: o.life || ({ launch: 0.45, score: 1.1, tip: 2.2, drift: 0.35, pick: 0.4, emote: 1.2, shout: 1.4 }[type]), seed: (Math.random() * 1e6) | 0, ...o };
+    if (list.length > 60) list.shift();
+    const e = { type, age: 0, life: o.life || ({ launch: 0.5, score: 1.2, tip: 2.4, drift: 0.4, pick: 0.45, emote: 1.25, shout: 1.4, speed: 0.28, peel: 0.5, bonk: 0.9 }[type]), seed: (Math.random() * 1e6) | 0, ...o };
     if (type === 'tip') {
       e.bits = Array.from({ length: 46 }, (_, i) => ({ vx: (Math.random() - 0.5) * 900, vy: -200 - Math.random() * 520, a: Math.random() * TAU, w: (Math.random() - 0.5) * 14, s: 5 + Math.random() * 7, col: KC[i % 4] }));
       shake = 0.35;
