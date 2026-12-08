@@ -154,9 +154,13 @@ async function loadLiteRobot(onProgress) {
   onProgress('build', 1);
   return { gltf };
 }
-// Black rubber for the intake's rollers and gecko wheels, as on the real robot.
-const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel']);
+// Real materials the CAD colours miss (shared with Play, public/hub/play/game.js):
+// black rubber for the intake rollers, the gecko wheels and the launcher's Hogback traction wheel (3626-0014-0096),
+// and clear polycarbonate for the goBILDA 1117 grid plates (hopper and ramp panels). The frame stays silver aluminium.
+const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel', 'Flywheel']);
+const CLEAR_PARTS = new Set(['Hopper Panel', 'Ramp Panel']);
 const rubberMat = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.92, metalness: 0 });
+const clearMat = new THREE.MeshStandardMaterial({ color: '#dce4e8', roughness: 0.12, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
 
 function makeContactShadow(size) {
   const c = document.createElement('canvas');
@@ -236,6 +240,7 @@ export async function createViewer(opts) {
     node.traverse((o) => {
       if (o.isMesh) {
         if (rubber && info && RUBBER_PARTS.has(info[2])) o.material = rubberMat;
+        else if (rubber && info && CLEAR_PARTS.has(info[2])) { o.material = clearMat; o.renderOrder = 1; }
         o.userData.part = p; o.userData.orig = o.material; p.meshes.push(o);
       }
     });
