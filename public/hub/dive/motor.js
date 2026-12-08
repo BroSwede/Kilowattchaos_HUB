@@ -293,20 +293,21 @@ export default function motor(ctx) {
     },
   };
 
-  // ------------------------------------------------------------ 2. Cut it in half
+  // ------------------------------------------------------------ 3. Wind a stator
+  // This chapter also holds two sawn-in-half views (our brushed motor, and a brushless one). They are switched off:
+  // the cutaway confused more than it showed. The code stays so they can come back (set MK below to 'dc' or 'bl').
+  const MK = 'wind';
   const cut = {
-    id: 'cut', tab: 'Cut it in half',
-    title: 'Saw it in half',
-    big: 'Every motor has a part that stands still, the <b>stator</b>, and a part that spins, the <b>rotor</b>. One of the two is always wrapped in copper.',
-    lead: 'Engineers really do saw motors in half to see how they are built. Push the saw in and see what turns up: steel, magnets, copper wire, and a gap about as thin as a fingernail. Then saw a <b>brushless</b> motor, which is ours turned inside out.',
+    id: 'wind', tab: 'Wind a stator',
+    title: 'Winding the copper',
+    big: 'A motor pulls because of copper wire wound round steel teeth. A machine winds it on, one turn at a time.',
+    lead: 'In our motor the copper sits on the part that spins. In a <b>brushless</b> motor, the kind in drones and e-bikes, it sits on the part that stands still: the <b>stator</b>. This is how a stator winder fills one. A hollow needle carries the wire round a tooth, lap after lap, then the stator turns to bring up the next tooth.',
     real: 'Our Yellow Jackets are <b>brushed</b>: the magnets stand still and the copper spins. Drone and e-bike motors are <b>brushless</b>: the copper stands still and the magnets spin.',
-    try: 'Push the saw in, then drag the model to look into the cut.',
+    try: 'Change the turns per tooth and watch the slots fill up.',
     controls: [
-      { type: 'seg', id: 'mk', label: 'Pick one', value: 'dc', options: [['dc', 'Our motor'], ['bl', 'Brushless'], ['wind', 'Wind a stator']] },
-      { type: 'range', id: 'saw', label: 'Saw depth', min: 0, max: 100, value: 72, unit: '%', when: (S) => S.mk !== 'wind' },
-      { type: 'range', id: 'turns', label: 'Turns of wire per tooth', min: 2, max: MAX_TURNS, value: 8, when: (S) => S.mk === 'wind' },
+      { type: 'range', id: 'turns', label: 'Turns of wire per tooth', min: 2, max: MAX_TURNS, value: 8 },
     ],
-    readouts: [['cs', 'Stands still (stator)'], ['cr', 'Spins (rotor)']],
+    readouts: [['cs', 'Winding'], ['cr', 'Each slot']],
     moreMax: 3,
     more: [
       ['Which part is the stator?', 'Whichever part <b>stays</b> put. In our motor that is the steel can with two magnets glued inside, and the spinning rotor carries the copper. That is why it needs brushes: something has to pass current into a part that is spinning. A brushless motor swaps the jobs. The copper is the stator, so the wires can be soldered straight on, and a small computer switches the coils instead of brushes.'],
@@ -418,7 +419,7 @@ export default function motor(ctx) {
       const up = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
       const nCol = new THREE.Color(C.red), sCol = new THREE.Color(C.blue), cu = new THREE.Color(C.copper);
       function apply(id) {
-        const mk = S.mk, k = S.saw / 100;
+        const mk = MK, k = 0;
         if (mk !== mode) {
           mode = mk;
           A.visible = mk === 'dc'; B.visible = mk !== 'dc'; bell.visible = leads.visible = mk === 'bl'; W.visible = mk === 'wind';
@@ -487,7 +488,7 @@ export default function motor(ctx) {
             wire.scale.set(1, len, 1);
             spool.rotation.z -= finished || laps <= 0 ? 0 : dt * 2.5;
             ui.out('cs', finished ? '12 of 12 teeth' : `Tooth ${tooth + 1} of 12`, `${N} turns each, ${N * SLOTS} in all`);
-            ui.out('cr', 'Lifted off', 'so the needle can reach');
+            ui.out('cr', `${Math.round(N / MAX_TURNS * 100)}% full`, 'the gap between two teeth');
             ui.tone('cs', N >= MAX_TURNS ? 'warn' : '');
             ui.note(N >= MAX_TURNS ? `<b>${N} turns: the slot is full.</b> Not one more lap of this wire fits between the teeth. Pull is × ${(N / 8).toFixed(1)}, top speed × ${(8 / N).toFixed(1)}.`
               : N === 8 ? '<b>8 turns per tooth.</b> The needle laps each tooth eight times, then the stator turns to bring up the next one. Add turns for more pull, or take some away for more speed.'
@@ -881,5 +882,5 @@ export default function motor(ctx) {
     },
   };
 
-  return { title: `${myRatio === '50.9' ? 'Intake' : job === 'launcher' ? 'Launcher' : 'Drive'} motor`, chapters: [openUp, cut, why, gears, made, onRobot] };
+  return { title: `${myRatio === '50.9' ? 'Intake' : job === 'launcher' ? 'Launcher' : 'Drive'} motor`, chapters: [openUp, why, cut, gears, made, onRobot] };
 }

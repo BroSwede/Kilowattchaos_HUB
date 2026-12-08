@@ -11,7 +11,7 @@ export const LEVELS = [
   ['code', 'Code and math', 'The loop, the math that steers the robot, and how the code runs a match'],
 ];
 const TOPICS = {
-  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'made', icon: 'sliders', tabs: [['open', 'Open it up'], ['cut', 'Cut it in half'], ['spin', 'Why it spins'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
+  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'made', icon: 'sliders', tabs: [['open', 'Open it up'], ['spin', 'Why it spins'], ['wind', 'Wind a stator'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
   battery: { load: () => import('./battery.js'), name: 'Battery', sys: 'power', blurb: 'Ten small cells, and what volts and amps mean', kind: 'made', level: 'made', icon: 'bulb', tabs: [['open', 'Open it up'], ['cell', 'Inside a cell'], ['lab', 'Volts, amps, watts'], ['made', 'How it\u2019s made']] },
   wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'made', icon: 'focus', tabs: [['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
   gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'made', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['drive', 'Why 19.2 to 1?']] },
@@ -46,7 +46,7 @@ const PART_DIVE = {
 const MOVED = {
   'code': ['math', 'names'], 'code:clock': ['math', 'loop'], 'code:names': ['math', 'names'], 'code:plan': ['math', 'plan'],
   'battery:robot': ['power', 'budget'], 'wheels:size': ['sensors', 'enc'], 'gears:planet': ['motor', 'gears'],
-  'hubs:two': ['hubs', 'signal'], 'hubs:power': ['hubs', 'ports'], 'frame:stamp': ['frame', 'extrude'], 'fix:safe': ['fix', 'swap'],
+  'hubs:two': ['hubs', 'signal'], 'motor:cut': ['motor', 'wind'], 'hubs:power': ['hubs', 'ports'], 'frame:stamp': ['frame', 'extrude'], 'fix:safe': ['fix', 'swap'],
 };
 /** Where a dive key (and chapter) lives now: [key, chapter] or null when there is no such dive. */
 export function resolveDive(key, chapter) {

@@ -21,7 +21,7 @@ const HOOK = {
   launcher: 'A wheel spinning thousands of times a minute flings a ball across the field. Change the speed and the angle and watch the arc.',
   intake: 'Soft wheels squeeze a ball just enough to grab it. Too loose it slips, too tight it jams. Find the sweet spot.',
   wheels: 'Little angled rollers let the robot slide sideways. Spin each wheel yourself and see the forces add up.',
-  motor: 'Saw a motor in half, see why it spins, and watch a machine wind copper wire onto a stator, turn by turn.',
+  motor: 'Pull a motor apart, see why it spins, and watch a machine wind copper wire onto a stator, turn by turn.',
   gears: 'A small gear driving a big one trades speed for muscle. Mesh them and feel the trade.',
   battery: 'Ten small cells stacked in a pack. Open it up, then push volts and amps around and see what changes.',
   power: 'Every motor drinks current. Add them up against the 20 amp fuse and find out if the battery lasts a match.',
