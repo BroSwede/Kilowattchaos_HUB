@@ -419,8 +419,30 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
     const parts = vis.filter((L) => !L.el.classList.contains('is-hand'));
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sum = 0, maxW = 0;
     for (const L of parts) { minX = Math.min(minX, L.ax); maxX = Math.max(maxX, L.ax); minY = Math.min(minY, L.ay); maxY = Math.max(maxY, L.ay); sum += L.ax; maxW = Math.max(maxW, L.w); }
-    const gap = w < 520 ? 18 : 34;
+    const gap = w < 520 ? 14 : 34;
     const midX = parts.length > 1 ? (minX + maxX) / 2 : w / 2, midY = parts.length > 1 ? (minY + maxY) / 2 : h / 2;
+    // Callouts should clear the whole model, not only the points they name. The model's outline on screen comes from
+    // the box the floor was fitted to. It is used when that still leaves room for labels (a small model on a big
+    // stage); a scene that fills the stage, like a field, keeps the old rule.
+    let boxBot = -1;
+    if (floor.visible && !bb.isEmpty()) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ok = true;
+      for (let c = 0; c < 8 && ok; c++) {
+        v.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z).project(camera);
+        if (v.z > 1) { ok = false; break; }
+        const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+      if (ok) {
+        // The box is a loose fit (it is square to the world, not to the view), so pull it in a little.
+        const px = (x1 - x0) * 0.08, py = (y1 - y0) * 0.1;
+        x0 = Math.max(6, Math.min(x0 + px, minX)); x1 = Math.min(w - 6, Math.max(x1 - px, maxX));
+        y0 = Math.max(padTop, Math.min(y0 + py, minY)); y1 = Math.min(padBot, Math.max(y1 - py, maxY));
+        boxBot = y1;
+        const side = Math.min(x0 - gap - 6, w - 6 - x1 - gap), upDown = Math.min(y0 - gap - padTop, padBot - y1 - gap);
+        if (parts.length && (side >= maxW * 0.8 || upDown >= 24)) { minX = x0; maxX = x1; minY = y0; maxY = y1; }
+      }
+    }
     // Beside the model when there is room at the sides, otherwise above and below it (long models like the motor).
     const roomSide = Math.min(minX - gap - 6, w - 6 - maxX - gap), roomUpDown = Math.min(minY - gap - padTop, padBot - maxY - gap);
     const sideways = parts.length < 2 || roomSide >= maxW * 0.8 || roomUpDown < 22;
@@ -436,8 +458,10 @@ export function createStage({ canvas, wrap, labels, reduced = false, onTip = nul
         if (up) { L.hi = Math.max(padTop + L.h, minY - gap); L.y = L.hi - L.h; } else { L.lo = Math.min(padBot - L.h, maxY + gap); L.y = L.lo; }
         L.x = L.ax - L.w / 2;
       } else {
+        // "Drag here" hints: under the model when its outline is known and there is room, so they never cover the part
+        // they point at. Otherwise just above their spot.
         L.x = L.ax - L.w / 2;
-        L.y = L.ay - 12 - L.h;
+        L.y = boxBot > 0 && boxBot + 10 + L.h <= padBot ? Math.max(L.ay + 16, boxBot + 10) : L.ay - 12 - L.h;
       }
       L.x = clamp(L.x, 6, Math.max(6, w - L.w - 6));
       L.y = clamp(L.y, L.lo, Math.max(L.lo, L.hi - L.h));

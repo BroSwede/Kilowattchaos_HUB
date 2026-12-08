@@ -410,3 +410,13 @@
   .dd-label.is-tip > span::before { width: 14px; height: 14px; font-size: 12px; }
   .dd-label.is-hand { padding: 4px 10px 4px 7px; }
 }
+
+/* ---- Easier to see (2026-12-08). Dark theme: the 3D stage becomes a mid-grey studio, because black motor cans and
+   black wires vanished on a near-black stage. "Drag here" hints step back after a few seconds. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dd-stage { --stage-hi: #8A9290; --stage-lo: #474E4D; } }
+:root[data-theme="dark"] .dd-stage { --stage-hi: #8A9290; --stage-lo: #474E4D; }
+@keyframes dd-hint-rest { to { opacity: 0.38; box-shadow: none; } }
+.dd-label.is-hand.is-on { animation: dd-halo 1.8s var(--ease) 3, dd-hint-rest 0.6s var(--ease) 6s forwards; }
+@media (max-width: 900px) {
+  .dd-stage { height: 52vh; }
+}
