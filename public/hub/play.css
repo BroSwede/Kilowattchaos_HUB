@@ -199,7 +199,35 @@
 .play-score b .pl-red, .play-end .pl-red { color: #ff6b5c; }
 .play-score b .pl-blue, .play-end .pl-blue { color: #6f9bff; }
 .play-score b .pl-blue::before { content: '\00b7'; color: var(--muted); margin: 0 7px; }
-.play-tl [data-act="skipAuto"] { align-self: center; }
+/* Before a match: a card that waits for Start. During autonomous: a bar that says the robot drives itself. */
+.play-pre { width: min(440px, calc(100% - 28px)); }
+.pp-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; counter-reset: pp; }
+.pp-steps li { counter-increment: pp; display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--ring-track); color: var(--text-2, var(--text)); font-size: 14px; line-height: 20px; }
+.pp-steps li::before { content: counter(pp); grid-row: 1 / span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2, rgba(127,127,127,.16)); color: var(--text); font: 700 13px/1 Outfit, sans-serif; }
+.pp-steps li b { color: var(--text); font-weight: 600; }
+.pp-steps li span { grid-column: 2; }
+.play-pre .pe-btns { flex-wrap: wrap; }
+.play-count { position: absolute; z-index: 6; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: var(--solid); color: var(--on-solid); font: 800 76px/1 Outfit, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+.play-count[hidden] { display: none; }
+.play-auto { position: absolute; z-index: 4; left: 50%; top: 74px; transform: translateX(-50%); width: min(560px, calc(100% - 28px)); display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; column-gap: 12px; padding: 10px 14px 13px 16px; border-radius: 18px; overflow: hidden; }
+.play-auto[hidden] { display: none; }
+.pa-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--volt, #c8d62f); animation: pa-pulse 1.1s ease-in-out infinite; }
+.play-auto.is-ready .pa-dot { animation: none; background: var(--muted); }
+.pa-text { display: flex; flex-direction: column; min-width: 0; }
+.pa-text b { font: 700 15px/20px Outfit, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+.pa-text span { font-size: 13px; line-height: 18px; color: var(--muted); }
+.pa-clock { font: 700 22px/1 Outfit, sans-serif; font-variant-numeric: tabular-nums; color: var(--text); }
+.pa-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ring-track); }
+.pa-bar i { display: block; height: 100%; background: var(--volt, #c8d62f); transform-origin: left center; transition: transform 1s linear; }
+.play-stage.is-auto .play-msg { top: 146px; }
+.play-stage.is-parts .play-auto, .play-stage.is-parts .play-pre, .play-stage.is-parts .play-count { display: none; }
+@keyframes pa-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .pa-dot { animation: none; } .pa-bar i { transition: none; } }
+@media (max-width: 640px) {
+  .play-auto { top: 118px; grid-template-columns: auto 1fr auto; row-gap: 8px; }
+  .play-auto [data-act="skipAuto"] { grid-column: 1 / -1; justify-self: start; }
+  .play-stage.is-auto .play-msg { top: 224px; }
+}
 .play-end { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 16px 20px 18px; border-radius: 22px; display: flex; flex-direction: column; gap: 10px; animation: pe-in 420ms var(--ease) both; }
 .play-end[hidden] { display: none; }
 .play-end h3 { margin: 0; font: 700 26px/30px Outfit, sans-serif; color: var(--text); }

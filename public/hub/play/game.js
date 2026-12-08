@@ -30,9 +30,14 @@ import { buildVenue } from './venue.js';
 // ---------------------------------------------------------------- Field and robot numbers (metres, seconds)
 const IN = 0.0254;
 const F = 72 * IN;           // half of the 12 ft (144 in) field
+const WALL = 70.5 * IN;      // where the inside face of the field wall really is (measured on the field CAD)
 const POLLEN_R = 1.4 * IN, NECTAR_R = 1.8 * IN;
 const POLLEN_M = 0.0249, NECTAR_M = 0.0413, TIP_MASS = 0.195; // kg; a HIVE tips once its up side holds 195 g
 const HALF = 0.226;          // half the robot's footprint (45.2 cm square)
+const GUARD_BACK = 0.242;    // our robot's rear dash guard sticks out a little further than the kit frame
+// A FLOWER is a cluster of tubes bolted to the wall, 23.4 in along from the middle (field CAD). It is solid to a
+// robot. The intake reaches a little way into the opening at its foot, so the solid part is slightly shallower.
+const FLOWER_AT = 0.5945, FLOWER_HALF_W = 0.076, FLOWER_DEEP = 0.105;
 const HOLD = 3;              // balls the robot can carry
 const VMAX = 1.6;            // top speed: 312 rpm drive motors on 104 mm wheels
 const WMAX = 2.6;            // top turn rate, rad/s
@@ -40,7 +45,7 @@ const FLY_D = 0.096;         // flywheel diameter
 const LAUNCH_ANG = THREE.MathUtils.degToRad(58);
 const LAUNCH_AT = new THREE.Vector3(0, 0.3, -0.11); // where a ball leaves, robot frame (+z is the intake side)
 const MAX_BALLS = 64;
-const START = { x: 30 * IN, z: 63 * IN, th: Math.PI }; // on our alliance wall, facing the field
+const START = { x: 40 * IN, z: 60.5 * IN, th: Math.PI }; // by our alliance wall, clear of the FLOWER, facing the field
 const MATCH_S = 150;
 const RAIL_Z = 24.7 * IN, RAIL_X = 19.5 * IN; // the HIVE frame's two foot rails: along x at z = +-24.7 in
 const ZONE = { x0: -48 * IN, x1: -25 * IN, z0: 61 * IN, z1: 72 * IN }; // our LOADING ZONE (PARK here at the end)
@@ -61,9 +66,9 @@ const TIER_ORDER = ['solo', 'easy', 'medium', 'hard'];
 const TIER_KEY = 'kwc-play-tier';
 // A match is two against two: a partner on our red alliance and two robots on blue. Their number signs carry made-up team numbers.
 const BOT_STARTS = [
-  { id: 'partner', alliance: 'red', label: 'ALLY', number: '52110', x: -30 * IN, z: 63 * IN, th: Math.PI },
-  { id: 'opp1', alliance: 'blue', label: 'CPU 1', number: '58342', x: -30 * IN, z: -63 * IN, th: 0 },
-  { id: 'opp2', alliance: 'blue', label: 'CPU 2', number: '61007', x: 30 * IN, z: -63 * IN, th: 0 },
+  { id: 'partner', alliance: 'red', label: 'ALLY', number: '52110', x: -30 * IN, z: 61 * IN, th: Math.PI },
+  { id: 'opp1', alliance: 'blue', label: 'CPU 1', number: '58342', x: -40 * IN, z: -61 * IN, th: 0 },
+  { id: 'opp2', alliance: 'blue', label: 'CPU 2', number: '61007', x: 30 * IN, z: -61 * IN, th: 0 },
 ];
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 const G = 9.81;
@@ -91,8 +96,13 @@ function loadGlbGz(url) {
   })());
   return glbCache.get(url);
 }
-const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel']);
+// Parts the kit's STEP file paints in the wrong material. The launcher wheel is goBILDA's Hogback Traction Wheel
+// (3626-0014-0096): a black plastic core with a black silicone tread, not bare metal. The hopper and ramp sheets
+// are goBILDA's Clear Polycarbonate Grid Plates (1117 series): see-through, not white.
+const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel', 'Flywheel']);
+const CLEAR_PARTS = new Set(['Hopper Panel', 'Ramp Panel']);
 const rubberMat = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.92, metalness: 0 });
+const clearMat = new THREE.MeshStandardMaterial({ name: 'clear', color: '#dce4e8', roughness: 0.12, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
 // Put a wheel on a pivot at its own centre so it can roll about the axle (the robot's x axis).
 function pivotWheel(root, w) {
   const box = new THREE.Box3().setFromObject(w), c = box.getCenter(new THREE.Vector3());
@@ -111,6 +121,7 @@ function orderWheels(pivs, root) {
 }
 function makeBot(gltf) {
   const root = gltf.scene.clone(true);
+  root.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'clear') o.material = clearMat; });
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), ctr = box.getCenter(new THREE.Vector3());
   root.position.set(-ctr.x, -box.min.y, -ctr.z);
@@ -184,8 +195,15 @@ export function mountGame(host, opts = {}) {
       <div class="play-score glass"><span class="cap" data-o="scoreCap">Score</span><b data-o="score">0</b></div>
       <div class="play-score glass" data-o="clockBox" hidden><span class="cap" data-o="clockCap">Time</span><b data-o="clock">2:30</b></div>
       <div class="play-score glass"><span class="cap">Holding</span><b data-o="held">0/${HOLD}</b></div>
-      <button class="btn soft pill sm" type="button" data-act="skipAuto" hidden>Skip to driving</button>
     </div>
+    <div class="play-auto glass" data-o="autoBar" hidden role="status">
+      <span class="pa-dot" aria-hidden="true"></span>
+      <div class="pa-text"><b data-o="autoTitle">Autonomous</b><span data-o="autoSub">The robot is driving itself. Hands off.</span></div>
+      <b class="pa-clock" data-o="autoClock">30 s</b>
+      <button class="btn soft pill sm" type="button" data-act="skipAuto">Skip to driving</button>
+      <i class="pa-bar" aria-hidden="true"><i data-o="autoFill"></i></i>
+    </div>
+    <div class="play-count" data-o="count" hidden aria-live="assertive"></div>
     <div class="play-hud play-tr">
       <div class="seg glass" role="radiogroup" aria-label="Camera">
         <button type="button" role="radio" data-cam="driver" aria-checked="true">Driver</button>
@@ -214,6 +232,15 @@ export function mountGame(host, opts = {}) {
       <p class="cap tour-help">${coarse ? 'Tap a dot at the top or any part to jump there.' : 'Click a dot or any part to jump there. <b>Arrow keys</b> or <b>LB RB</b> move, <b>Enter</b> or <b>A</b> goes deeper, <b>Esc</b> or <b>B</b> drives again.'}</p>
     </aside>
     <div class="play-goto" data-o="gotoHint" hidden></div>
+    <div class="play-end play-pre glass" data-o="pre" hidden role="dialog" aria-label="Match ready">
+      <div class="cap" data-o="preKick">Match</div>
+      <h3>Ready to start?</h3>
+      <ol class="pp-steps">
+        <li><b>Autonomous, 30 seconds.</b> <span data-o="preAuto">The robot drives itself. Hands off.</span></li>
+        <li><b>TeleOp, 2 minutes.</b> You drive. Score in the raised end of the red HIVE.</li>
+      </ol>
+      <div class="pe-btns"><button class="btn primary pill sm" type="button" data-act="go">Start match</button><button class="btn ghost pill sm" type="button" data-act="goTele">Skip autonomous</button><button class="btn ghost pill sm" type="button" data-act="freeDrive">Free drive</button></div>
+    </div>
     <div class="play-end glass" data-o="end" hidden role="dialog" aria-label="Match result">
       <div class="cap" data-o="endKick">Final score</div>
       <h3 data-o="endTitle"></h3>
@@ -362,22 +389,22 @@ export function mountGame(host, opts = {}) {
   // each part's original position so it does not matter what the 3D Explorer has done to its copy.
   function copyRobot({ gltf, base }) {
     const root = new THREE.Group();
-    const copy = (src, top, rubber) => {
+    const copy = (src, top, swap) => {
       let o;
       if (src.isMesh) {
-        o = new THREE.Mesh(src.geometry, rubber ? rubberMat : (src.userData.orig || src.material));
+        o = new THREE.Mesh(src.geometry, swap || src.userData.orig || src.material);
         meshes.push(o);
       } else o = new THREE.Group();
       const b = top && base ? base.get(src) : null;
       if (b) { o.position.copy(b.p); o.quaternion.copy(b.q); o.scale.copy(b.s); }
       else { o.position.copy(src.position); o.quaternion.copy(src.quaternion); o.scale.copy(src.scale); }
-      for (const c of src.children) o.add(copy(c, false, rubber));
+      for (const c of src.children) o.add(copy(c, false, swap));
       return o;
     };
     const wheelNodes = [];
     for (const n of gltf.scene.children) {
       const name = partsData && partsData.parts[n.name] ? partsData.parts[n.name][2] : '';
-      const c = copy(n, true, RUBBER_PARTS.has(name));
+      const c = copy(n, true, RUBBER_PARTS.has(name) ? rubberMat : CLEAR_PARTS.has(name) ? clearMat : null);
       c.userData.partId = n.name;
       c.traverse((m) => { if (m.isMesh) { m.userData.partId = n.name; m.userData.mat = m.material; } });
       root.add(c);
@@ -458,6 +485,7 @@ export function mountGame(host, opts = {}) {
       loadBar.style.transform = 'scaleX(1)';
       loadLbl.textContent = 'Robot ready';
       host.querySelector('.play-load').classList.add('is-done');
+      warmBoxes();
       buildBvh();
     }).catch((err) => {
       console.error(err);
@@ -470,9 +498,23 @@ export function mountGame(host, opts = {}) {
     host.querySelector('[data-act="loadNow"]').addEventListener('click', startLoad, { once: true });
   } else startLoad();
 
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 300 }) : setTimeout(fn, 16));
+  // The tour frames the parts of each stop, which needs every part's bounding box. Measuring a part means a pass
+  // over all its points, far too slow to do inside a click on the full-detail robot (it made the tour's buttons
+  // freeze for a moment), so the boxes are measured ahead of time, a few milliseconds at a time while idle.
+  function warmBoxes() {
+    const geos = [...new Set(meshes.map((m) => m.geometry))].filter((g) => !g.boundingBox);
+    let i = 0;
+    const step = () => {
+      if (destroyed) return;
+      const t0 = performance.now();
+      while (i < geos.length && performance.now() - t0 < 6) { const g = geos[i++]; if (!g.boundingBox) g.computeBoundingBox(); }
+      if (i < geos.length) idle(step);
+    };
+    idle(step);
+  }
   // Faster part picking: one BVH per geometry, built in idle time (shared with the 3D Explorer if it ran first).
   function buildBvh() {
-    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 300 }) : setTimeout(fn, 16));
     import('three-mesh-bvh').then(({ computeBoundsTree, acceleratedRaycast }) => {
       THREE.Mesh.prototype.raycast = acceleratedRaycast;
       const geos = [...new Set(meshes.map((m) => m.geometry))].filter((g) => !g.boundsTree);
@@ -627,7 +669,7 @@ export function mountGame(host, opts = {}) {
     S.garden = { red: 0, blue: 0 }; S.leave = S.autoPark = S.telePark = false; S.t = 0; S.auto = null; S.emote = null;
     S.endSaid = false; S.lastSec = -1;
     const match = S.mode === 'match', vs = match && S.tier !== 'solo';
-    S.phase = match ? 'auto' : 'idle';
+    S.phase = match ? 'pre' : 'idle';
     S.ai = match ? makeAi('auto') : null;
     live.length = 0; live.push(S);
     for (const b of bots) {
@@ -645,7 +687,7 @@ export function mountGame(host, opts = {}) {
     FLOWERS.forEach((_, i) => stockFlower(i));
     // POLLEN scattered over the floor, so there is always something to chase.
     for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
-      const x = (Math.random() * 2 - 1) * (F - 0.2), z = (Math.random() * 2 - 1) * (F - 0.2);
+      const x = (Math.random() * 2 - 1) * (WALL - 0.2), z = (Math.random() * 2 - 1) * (WALL - 0.2);
       if (Math.abs(x) < RAIL_X + 0.25 && Math.abs(z) < RAIL_Z + 0.25) continue;          // not under the HIVE
       if (Math.hypot(Math.abs(x) - START.x, Math.abs(z) - START.z) < 0.5) continue;                 // not on a robot's start square
       if (FLOWERS.some((a) => Math.hypot(x - a.x, z - a.z) < 0.25)) continue;
@@ -763,7 +805,8 @@ export function mountGame(host, opts = {}) {
     // Sticks get a squared curve, like most FTC TeleOp code: small pushes stay gentle, a full push is full power.
     const curve = (v) => Math.sign(v) * v * v;
     const out = { x: curve(dz(p.axes[0] || 0)), y: -curve(dz(p.axes[1] || 0)), r: curve(dz(p.axes[2] || 0)), slow: b(4), aim: b(6) || b(2) };
-    if (edge(3)) setParts(!S.parts);
+    if (S.mode === 'match' && S.phase === 'pre') { if (edge(0) || edge(9)) beginMatch(false); }
+    else if (edge(3)) setParts(!S.parts);
     else if (S.parts) {
       if (edge(5) || edge(15) || edge(7)) goStop(S.stop + 1);
       if (edge(4) || edge(14) || edge(6)) goStop(S.stop - 1);
@@ -784,9 +827,36 @@ export function mountGame(host, opts = {}) {
   const fwd = (o = S) => [Math.sin(o.th), Math.cos(o.th)];
   const right = (o = S) => [-Math.cos(o.th), Math.sin(o.th)];
   function toLocal(x, z, o = S) { const dx = x - o.x, dz = z - o.z, [fx, fz] = fwd(o), [rx, rz] = right(o); return [dx * rx + dz * rz, dx * fx + dz * fz]; }
+  const backOf = (o) => (o === S ? GUARD_BACK : HALF);   // how far the robot reaches behind its middle
   function corners(o = S) {
-    const [fx, fz] = fwd(o), [rx, rz] = right(o);
-    return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [o.x + (a * rx + b * fx) * HALF, o.z + (a * rz + b * fz) * HALF]);
+    const [fx, fz] = fwd(o), [rx, rz] = right(o), back = backOf(o);
+    return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => { const l = b > 0 ? HALF : -back; return [o.x + a * rx * HALF + l * fx, o.z + a * rz * HALF + l * fz]; });
+  }
+  // The four FLOWERS as boxes standing against the walls: [x0, x1, z0, z1].
+  const FLOWER_BOX = FLOWERS.map((ax) => {
+    const onZ = Math.abs(ax.z) > Math.abs(ax.x), sw = Math.sign(onZ ? ax.z : ax.x), al = Math.sign(onZ ? ax.x : ax.z) * FLOWER_AT;
+    const a0 = al - FLOWER_HALF_W, a1 = al + FLOWER_HALF_W, d0 = Math.min(sw * (WALL - FLOWER_DEEP), sw * (WALL + 0.05)), d1 = Math.max(sw * (WALL - FLOWER_DEEP), sw * (WALL + 0.05));
+    return onZ ? [a0, a1, d0, d1] : [d0, d1, a0, a1];
+  });
+  // Push a robot out of a FLOWER along the shortest way (box against turned box: four axes to try).
+  function pushOffFlowers(o) {
+    const [fx, fz] = fwd(o), [rx, rz] = right(o), back = backOf(o), hl = (HALF + back) / 2, off = (HALF - back) / 2;
+    for (const [x0, x1, z0, z1] of FLOWER_BOX) {
+      const bx = (x0 + x1) / 2, bz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
+      const dx = o.x + fx * off - bx, dz = o.z + fz * off - bz;
+      if (Math.abs(dx) > hx + 0.36 || Math.abs(dz) > hz + 0.36) continue;
+      let best = 1e9, nx = 0, nz = 0;
+      for (const [ux, uz] of [[1, 0], [0, 1], [fx, fz], [rx, rz]]) {
+        const ra = HALF * Math.abs(rx * ux + rz * uz) + hl * Math.abs(fx * ux + fz * uz), rb = hx * Math.abs(ux) + hz * Math.abs(uz);
+        const d = dx * ux + dz * uz, pen = ra + rb - Math.abs(d);
+        if (pen <= 0) { best = -1; break; }
+        if (pen < best) { best = pen; const sg = d < 0 ? -1 : 1; nx = ux * sg; nz = uz * sg; }
+      }
+      if (best <= 0) continue;
+      o.x += nx * best; o.z += nz * best;
+      const [vx, vz] = [fx * o.vy + rx * o.vx, fz * o.vy + rz * o.vx], into = vx * nx + vz * nz;
+      if (into < 0) { o.bonk = Math.max(o.bonk || 0, -into); o.vx *= 0.7; o.vy *= 0.7; }
+    }
   }
 
   function stepDrive(dt, inp, o = S) {
@@ -812,11 +882,12 @@ export function mountGame(host, opts = {}) {
     // Walls: push the footprint back inside.
     let ox = 0, oz = 0;
     for (const [cx, cz] of corners(o)) {
-      if (cx > F) ox = Math.min(ox, F - cx); if (cx < -F) ox = Math.max(ox, -F - cx);
-      if (cz > F) oz = Math.min(oz, F - cz); if (cz < -F) oz = Math.max(oz, -F - cz);
+      if (cx > WALL) ox = Math.min(ox, WALL - cx); if (cx < -WALL) ox = Math.max(ox, -WALL - cx);
+      if (cz > WALL) oz = Math.min(oz, WALL - cz); if (cz < -WALL) oz = Math.max(oz, -WALL - cz);
     }
     o.x += ox; o.z += oz;
     if (ox || oz) { o.bonk = Math.max(o.bonk || 0, Math.hypot(o.vx, o.vy)); o.vx *= 0.7; o.vy *= 0.7; }
+    pushOffFlowers(o);
     // The HIVE frame's two foot rails are solid: slide along them instead of driving through.
     pushOffRails(o, HALF * 1.12);
   }
@@ -905,7 +976,7 @@ export function mountGame(host, opts = {}) {
         if (b.slot === 0) for (const o of live) {
           if (!o.intake || o.held >= HOLD || (o === S && S.parts)) continue;
           const qx = b.p.x - o.x, qz = b.p.z - o.z, lx = qx * o.rx + qz * o.rz, lz = qx * o.fx + qz * o.fz;
-          if (lz > HALF - 0.12 && lz < HALF + b.r + 0.03 && Math.abs(lx) < 0.16) { take(b, o); break; }
+          if (lz > HALF - 0.12 && lz < HALF + b.r + 0.09 && Math.abs(lx) < 0.16) { take(b, o); break; }
         }
         continue;
       }
@@ -919,10 +990,10 @@ export function mountGame(host, opts = {}) {
         if (b.st === 'air' && Math.abs(b.v.y) < 0.05) b.st = 'floor';
       }
       // perimeter walls (balls that clear the wall bounce back in, so none are lost)
-      if (b.p.x > F - b.r) { b.p.x = F - b.r; b.v.x = -Math.abs(b.v.x) * 0.45; }
-      if (b.p.x < -F + b.r) { b.p.x = -F + b.r; b.v.x = Math.abs(b.v.x) * 0.45; }
-      if (b.p.z > F - b.r) { b.p.z = F - b.r; b.v.z = -Math.abs(b.v.z) * 0.45; }
-      if (b.p.z < -F + b.r) { b.p.z = -F + b.r; b.v.z = Math.abs(b.v.z) * 0.45; }
+      if (b.p.x > WALL - b.r) { b.p.x = WALL - b.r; b.v.x = -Math.abs(b.v.x) * 0.45; }
+      if (b.p.x < -WALL + b.r) { b.p.x = -WALL + b.r; b.v.x = Math.abs(b.v.x) * 0.45; }
+      if (b.p.z > WALL - b.r) { b.p.z = WALL - b.r; b.v.z = -Math.abs(b.v.z) * 0.45; }
+      if (b.p.z < -WALL + b.r) { b.p.z = -WALL + b.r; b.v.z = Math.abs(b.v.z) * 0.45; }
       // FLOWER tubes: loose balls bounce off the outside above the opening at the foot
       for (const ax of FLOWERS) {
         const dx = b.p.x - ax.x, dz = b.p.z - ax.z, d = Math.hypot(dx, dz), need = 0.058 + b.r;
@@ -989,7 +1060,7 @@ export function mountGame(host, opts = {}) {
     return n;
   }
   const inZone = (o = S) => { const k = side(o.alliance), x = o.x * k, z = o.z * k; return x + HALF > ZONE.x0 && x - HALF < ZONE.x1 && z + HALF > ZONE.z0; };
-  const touchingWall = (o) => Math.abs(o.x) > F - HALF - 0.03 || Math.abs(o.z) > F - HALF - 0.03;
+  const touchingWall = (o) => Math.abs(o.x) > WALL - HALF - 0.03 || Math.abs(o.z) > WALL - backOf(o) - 0.03;
   // An alliance's score, the way the Unity match counts it: HIVE TIPS, balls in the raised CELL right now, POLLEN
   // in the GARDEN, and for each of its robots LEAVE and PARK in autonomous and PARK at the end.
   function breakdown(a) {
@@ -1166,6 +1237,7 @@ export function mountGame(host, opts = {}) {
         tourWheels = wheelPivots; wheelPivots = keep;
         model.visible = S.parts; driveModel.visible = !S.parts;
         robot.add(model);
+        warmBoxes();
         if (S.parts) goStop(S.stop);
       }).catch(() => {});
     }
@@ -1264,7 +1336,7 @@ export function mountGame(host, opts = {}) {
       }
     }
     if (S.parts || !S.running || !hands()) return;
-    if (raycaster.ray.intersectPlane(floorPlane, hitPt) && Math.abs(hitPt.x) < F - HALF && Math.abs(hitPt.z) < F - HALF) {
+    if (raycaster.ray.intersectPlane(floorPlane, hitPt) && Math.abs(hitPt.x) < WALL - HALF && Math.abs(hitPt.z) < WALL - HALF) {
       S.auto = { type: 'goto', x: hitPt.x, z: hitPt.z, t: 0 };
       ring.position.set(hitPt.x, 0.005, hitPt.z); ring.visible = true;
     }
@@ -1286,14 +1358,30 @@ export function mountGame(host, opts = {}) {
     $o('scoreCap').textContent = vs ? 'Red \u00b7 Blue' : 'Score';
     $o('held').textContent = `${S.held}/${HOLD}`;
     $o('clockBox').hidden = !match;
-    $a('skipAuto').hidden = !(match && S.phase === 'auto' && S.running);
-    $o('clockCap').textContent = { auto: 'Autonomous', ready: 'Get ready', teleop: 'TeleOp', over: 'Final' }[S.phase] || 'Time';
-    const c = Math.max(0, Math.ceil(S.phase === 'ready' ? S.trans : S.clock));
+    $o('clockCap').textContent = { pre: 'Match', count: 'Starting', auto: 'Autonomous', ready: 'Get ready', teleop: 'TeleOp', over: 'Final' }[S.phase] || 'Time';
+    const c = Math.max(0, Math.ceil(S.phase === 'ready' || S.phase === 'count' ? S.trans : S.clock));
+    // Before a match: a card that waits for Start. During autonomous: a bar that says so, counts down and offers a skip.
+    $o('pre').hidden = !(match && S.phase === 'pre');
+    const cnt = $o('count');
+    cnt.hidden = !(match && S.phase === 'count');
+    if (!cnt.hidden) cnt.textContent = String(Math.max(1, Math.ceil(S.trans)));
+    const bar = match && S.running && (S.phase === 'auto' || S.phase === 'ready'), isAuto = S.phase === 'auto';
+    $o('autoBar').hidden = !bar;
+    stage.classList.toggle('is-auto', bar);
+    if (bar) {
+      const left = isAuto ? S.clock - (MATCH_S - AUTO_S) : S.trans;
+      $o('autoBar').classList.toggle('is-ready', !isAuto);
+      $o('autoTitle').textContent = isAuto ? 'Autonomous' : 'Get ready';
+      $o('autoSub').textContent = isAuto ? (coder ? 'Your code is driving the robot. Hands off.' : 'The robot is driving itself. Hands off.') : 'Pick up your controller. You drive next.';
+      $o('autoClock').textContent = `${Math.max(0, Math.ceil(left))} s`;
+      $a('skipAuto').hidden = !isAuto;
+      $o('autoFill').style.transform = `scaleX(${clamp((left - 1) / ((isAuto ? AUTO_S : TRANS_S) - 1), 0, 1)})`;
+    }
     $o('clock').textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`;
     $a('tier').textContent = `Robots: ${S.tier === 'solo' ? 'none' : TIERS[S.tier].name}`;
     const b = best();
     $o('best').textContent = b ? `Best match on this device: ${b}` : '';
-    venue.board({ mode: match ? 'match' : 'free', red: S.score, blue: vs ? S.blue : null, clock: $o('clock').textContent, phase: { auto: 'AUTONOMOUS', ready: 'GET READY', teleop: 'TELEOP', over: 'FINAL' }[S.phase] || '' });
+    venue.board({ mode: match ? 'match' : 'free', red: S.score, blue: vs ? S.blue : null, clock: $o('clock').textContent, phase: { pre: 'MATCH READY', count: 'STARTING', auto: 'AUTONOMOUS', ready: 'GET READY', teleop: 'TELEOP', over: 'FINAL' }[S.phase] || '' });
     opts.onHud && opts.onHud(S);
   }
   // A small live panel over the game: wheel powers, flywheel and how full our up CELL is.
@@ -1326,14 +1414,31 @@ export function mountGame(host, opts = {}) {
   // (every 16 cm) finds the way round or through, and the robot heads for the furthest point it can see.
   const KEEP = HALF * 1.12;
   const railDist = (x, z) => { const cx = clamp(x, -RAIL_X, RAIL_X); return Math.min(Math.hypot(x - cx, z - RAIL_Z), Math.hypot(x - cx, z + RAIL_Z)); };
+  // Which FLOWER a robot's middle would be too close to at this spot (-1 for none).
+  function nearFlower(x, z, m = KEEP + 0.02) {
+    for (let i = 0; i < FLOWER_BOX.length; i++) { const b = FLOWER_BOX[i]; if (x > b[0] - m && x < b[1] + m && z > b[2] - m && z < b[3] + m) return i; }
+    return -1;
+  }
   function clear(x0, z0, x1, z1) {
     const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.06));
-    for (let i = 0; i <= n; i++) { const t = i / n; if (railDist(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) < KEEP + 0.02) return false; }
+    const from = nearFlower(x0, z0), to = nearFlower(x1, z1);   // leaving one or heading into one is allowed
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      if (railDist(x, z) < KEEP + 0.02) return false;
+      const f = nearFlower(x, z);
+      if (f >= 0 && f !== from && f !== to) return false;
+    }
     return true;
   }
+  // Where to line up before driving the intake into a FLOWER: straight in front of it, a robot's length out.
+  const flowerLane = (fi) => {
+    const b = FLOWER_BOX[fi], onZ = Math.abs(FLOWERS[fi].z) > Math.abs(FLOWERS[fi].x), sw = Math.sign(onZ ? FLOWERS[fi].z : FLOWERS[fi].x);
+    const al = onZ ? (b[0] + b[1]) / 2 : (b[2] + b[3]) / 2, out = sw * (WALL - FLOWER_DEEP - HALF - 0.24);
+    return onZ ? { x: al, z: out, onZ } : { x: out, z: al, onZ };
+  };
   const GN = 21, GS = 0.16, G0 = -1.6;
   const gFree = new Uint8Array(GN * GN), gCost = new Float32Array(GN * GN), gFrom = new Int16Array(GN * GN);
-  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) gFree[j * GN + i] = railDist(G0 + i * GS, G0 + j * GS) > KEEP + 0.05 ? 1 : 0;
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) gFree[j * GN + i] = railDist(G0 + i * GS, G0 + j * GS) > KEEP + 0.05 && nearFlower(G0 + i * GS, G0 + j * GS, KEEP + 0.03) < 0 ? 1 : 0;
   function nearNode(x, z) {
     const ci = clamp(Math.round((x - G0) / GS), 0, GN - 1), cj = clamp(Math.round((z - G0) / GS), 0, GN - 1);
     let at = -1, bd = 1e9;
@@ -1403,7 +1508,7 @@ export function mountGame(host, opts = {}) {
       ai.standA = THREE.MathUtils.degToRad((Math.random() * 2 - 1) * ai.k.standAng);
       ai.standD = ai.k.stand[0] + Math.random() * (ai.k.stand[1] - ai.k.stand[0]);
     }
-    const a = Math.atan2(n.x, n.z) + ai.standA, lim = F - HALF - 0.06;
+    const a = Math.atan2(n.x, n.z) + ai.standA, lim = WALL - HALF - 0.06;
     return [clamp(c.x + Math.sin(a) * ai.standD, -lim, lim), clamp(c.z + Math.cos(a) * ai.standD, -lim, lim)];
   }
   // Half in the LOADING ZONE but a hand's width off the wall, so autonomous earns both PARK and LEAVE.
@@ -1440,8 +1545,14 @@ export function mountGame(host, opts = {}) {
       if (o === S && AUTO_SAY[mode]) say(AUTO_SAY[mode], 4500);
     }
     let g = [o.x, o.z];
-    if (mode === 'seek') g = [ai.target.p.x, ai.target.p.z];
-    else if (mode === 'shoot') g = standSpot(o);
+    if (mode === 'seek') {
+      const t = ai.target, lim = WALL - HALF - 0.02;
+      if (t.st === 'flower') {
+        // Line up in front of the FLOWER first, then drive the intake straight into the opening at its foot.
+        const lane = flowerLane(t.fl), off = lane.onZ ? Math.abs(o.x - lane.x) : Math.abs(o.z - lane.z);
+        g = off > 0.09 ? [lane.x, lane.z] : [t.p.x, t.p.z];
+      } else g = [clamp(t.p.x, -lim, lim), clamp(t.p.z, -lim, lim)];   // a ball on the wall is reached without ramming the wall
+    } else if (mode === 'shoot') g = standSpot(o);
     else if (mode === 'park') g = parkSpot(o);
     else if (k.defends) { const { c, n } = hives[o.alliance === 'red' ? 'blue' : 'red'].cellAt; g = [clamp(c.x + Math.sign(n.x) * 1.0, -1.5, 1.5), c.z]; }   // nothing to collect: stand where the other alliance shoots from
     else g = [(o.id === 'opp1' ? -0.45 : 0.45) * side(o.alliance), 1.3 * side(o.alliance)];                                                                // or wait near its own wall, out of the way
@@ -1530,8 +1641,13 @@ export function mountGame(host, opts = {}) {
   function setPhase(p) {
     S.phase = p; autoHold = false;
     if (lab) lab.phase(p);
-    if (p === 'auto') {
-      fx.add('shout', { text: 'AUTO!' });
+    if (p === 'pre') {
+      say('');
+      requestAnimationFrame(() => { if (S.phase === 'pre' && !destroyed) $a('go').focus({ preventScroll: true }); });
+    } else if (p === 'count') {
+      S.trans = 3; S.lastSec = -1;
+      stage.focus({ preventScroll: true }); stageActive = true;
+    } else if (p === 'auto') {
       say(S.tier === 'solo' ? 'Autonomous: 30 seconds, hands off. The robot runs its own program.' : 'Autonomous: 30 seconds, hands off. You are 37690 with the yellow ring, ALLY is your partner, CPU 1 and CPU 2 play for blue.', 5200);
     } else if (p === 'ready') {
       S.trans = TRANS_S; S.clock = MATCH_S - AUTO_S; S.auto = null;
@@ -1550,15 +1666,16 @@ export function mountGame(host, opts = {}) {
   }
   function stepMatch(dt) {
     S.t += dt;
-    if (S.mode !== 'match' || !S.running || S.phase === 'over' || S.phase === 'idle') return;
-    if (S.phase === 'ready') { S.trans -= dt; if (S.trans <= 0) setPhase('teleop'); }
+    if (S.mode !== 'match' || !S.running || S.phase === 'over' || S.phase === 'idle' || S.phase === 'pre') return;
+    if (S.phase === 'count') { S.trans -= dt; if (S.trans <= 0) setPhase('auto'); }
+    else if (S.phase === 'ready') { S.trans -= dt; if (S.trans <= 0) setPhase('teleop'); }
     else {
       S.clock = Math.max(0, S.clock - dt);
       if (S.phase === 'auto') { if (S.clock <= MATCH_S - AUTO_S) setPhase('ready'); }
       else if (S.clock <= 0) setPhase('over');
       else if (S.clock < 20 && !S.endSaid) { S.endSaid = true; say('20 seconds left: finish your shots, then park in the LOADING ZONE for +5.', 5000); }
     }
-    const sec = Math.ceil(S.phase === 'ready' ? S.trans : S.clock);
+    const sec = Math.ceil(S.phase === 'ready' || S.phase === 'count' ? S.trans : S.clock);
     if (sec !== S.lastSec) { S.lastSec = sec; hud(); }
   }
   function endMatch() {
@@ -1577,19 +1694,22 @@ export function mountGame(host, opts = {}) {
     if (won || !vs) { fx.add('tip', { at: V(0, 1.2, 0) }); }
     hud();
   }
-  let matchNo = 0;
-  function startMatch(intro) {
-    const no = ++matchNo;
+  // Pressing Match sets the field and waits: nothing moves until the player presses Start (or skips autonomous).
+  function startMatch() {
     resetGame();
-    if (!intro) { setPhase('auto'); return; }
-    S.running = false;
+    setPhase('pre');
+  }
+  function beginMatch(skipAuto) {
+    if (S.mode !== 'match' || S.phase !== 'pre') return;
+    if (!skipAuto) { setPhase('count'); return; }
+    setPhase('ready'); S.trans = 3;
+    say('Autonomous skipped. Get ready to drive.', 3000);
     hud();
-    playIntro(stage, { short: true, sub: 'MATCH \u00b7 30 s AUTO + 2:00 TELEOP' }).then(() => { if (destroyed || S.mode !== 'match' || no !== matchNo) return; S.running = true; setPhase('auto'); });
   }
   function setTier(t) {
     S.tier = TIER_ORDER.includes(t) ? t : 'easy';
     try { localStorage.setItem(TIER_KEY, S.tier); } catch (e) { /* fine */ }
-    if (S.mode === 'match') startMatch(false); else { hud(); say(S.tier === 'solo' ? 'Matches are now just you against the clock.' : `Matches now have ${TIERS[S.tier].name.toLowerCase()} robots: a partner with you and two against you.`); }
+    if (S.mode === 'match') startMatch(); else { hud(); say(S.tier === 'solo' ? 'Matches are now just you against the clock.' : `Matches now have ${TIERS[S.tier].name.toLowerCase()} robots: a partner with you and two against you.`); }
   }
   function setIntake(on) {
     S.intake = on;
@@ -1667,7 +1787,7 @@ export function mountGame(host, opts = {}) {
   function setMode(m) {
     S.mode = m;
     host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
-    if (m === 'match') startMatch(true); else resetGame();
+    if (m === 'match') startMatch(); else resetGame();
   }
 
   host.addEventListener('click', (e) => {
@@ -1677,7 +1797,10 @@ export function mountGame(host, opts = {}) {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const k = a.dataset.act;
     if (k === 'parts') setParts(!S.parts);
-    else if (k === 'reset' || k === 'again') { if (S.mode === 'match') startMatch(false); else resetGame(); }
+    else if (k === 'reset' || k === 'again') { if (S.mode === 'match') startMatch(); else resetGame(); }
+    else if (k === 'go') beginMatch(false);
+    else if (k === 'goTele') beginMatch(true);
+    else if (k === 'freeDrive') setMode('free');
     else if (k === 'closeEnd') $o('end').hidden = true;
     else if (k === 'code') openLab();
     else if (k === 'tier') setTier(TIER_ORDER[(TIER_ORDER.indexOf(S.tier) + 1) % TIER_ORDER.length]);
@@ -1744,7 +1867,7 @@ export function mountGame(host, opts = {}) {
   // One slice of game time: the match clock, then fixed 120 Hz steps of every robot and ball.
   function advance(dt, inp) {
     stepMatch(dt);
-    const go = S.running && S.phase !== 'ready' && S.phase !== 'over';   // robots may move
+    const go = S.running && S.phase !== 'ready' && S.phase !== 'over' && S.phase !== 'pre' && S.phase !== 'count';   // robots may move
     acc += dt;
     while (acc >= 1 / 120) {
       if (coder) {
@@ -1787,7 +1910,7 @@ export function mountGame(host, opts = {}) {
         speedT = 0.09;
         fx.add('speed', { at: V(S.x - ux * 0.32, 0.1, S.z - uz * 0.32), to: V(S.x - ux * 0.8, 0.1, S.z - uz * 0.8) });
       }
-      if (S.bonk > 0.8 && bonkT <= 0) { bonkT = 1.1; fx.add('bonk', { at: V(S.x + ux * 0.3, 0.16, S.z + uz * 0.3), to: V(S.x + ux * 0.8, 0.16, S.z + uz * 0.8) }); }
+      if (S.bonk > 0.8 && bonkT <= 0 && (hands() || coder)) { bonkT = 1.1; fx.add('bonk', { at: V(S.x + ux * 0.3, 0.16, S.z + uz * 0.3), to: V(S.x + ux * 0.8, 0.16, S.z + uz * 0.8) }); }
       S.bonk = 0;
     }
     const hop = S.emote && S.emote.type === 'hop' ? Math.abs(Math.sin((S.emote.t / 0.45) * Math.PI)) * 0.16 : 0;
