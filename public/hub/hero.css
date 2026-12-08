@@ -1,0 +1,56 @@
+/* The opener at the top of the one page: the sizzle loop of the team's robot (rendered in Blender from the CAD).
+   A dark rounded panel on every theme. The tour starts under it. Styles live here, not in tour.css.
+   Three shapes, picked by the shape of the window (hero.js uses the same rule to pick the film):
+   wide windows fill the panel with the wide cut; upright ones stack the tall cut over the words;
+   very wide ones show the whole frame and let its edges melt into the panel. */
+.hero { position: relative; z-index: 20; padding: 16px; background: var(--app); }
+.hero-panel { position: relative; height: calc(100svh - 32px); min-height: 300px; border-radius: 32px; overflow: hidden; isolation: isolate; color: #fff;
+  background: #07090c url(/hub/assets/hero/sizzle-wide.jpg) 50% 58% / cover no-repeat; }
+.hero-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; opacity: 0; transition: opacity 500ms ease; }
+.hero-vid.is-on { opacity: 1; }
+.hero-panel::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top right, rgba(4, 6, 9, 0.62), rgba(4, 6, 9, 0) 38%); }
+.hero-copy { position: absolute; z-index: 2; left: clamp(18px, 3.2vw, 56px); bottom: clamp(18px, 4.5vh, 52px); width: min(30ch, 23vw); display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.hero-eye { margin: 0; font: 600 13px/1 Outfit, Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: var(--volt); }
+.hero-line { margin: 0; font: 500 clamp(17px, 1.5vw, 24px)/1.3 Outfit, Inter, sans-serif; color: rgba(255, 255, 255, 0.92); text-wrap: balance; }
+.hero-go.btn { height: 52px; padding: 0 24px; background: var(--volt); color: var(--ink); font-size: 16px; font-weight: 600; }
+.hero-go.btn:hover { background: var(--volt-bright); }
+.hero-go .i { transform: rotate(135deg); }
+@media (max-width: 899px) {
+  .hero { padding: 8px; }
+  .hero-panel { height: calc(100svh - 16px); border-radius: 24px; }
+  .hero-copy { gap: 10px; }
+  .hero-go.btn { height: 44px; padding: 0 18px; font-size: 15px; }
+}
+/* Nearly square windows: crop more from the right than the left, so the words stay clear of the robot. */
+@media (max-aspect-ratio: 3/2) {
+  .hero-panel { background-position: 30% 58%; }
+  .hero-vid { object-position: 30% 58%; }
+}
+
+/* Upright windows (a phone, a tablet held upright): the tall cut of the loop on top, the words under it. */
+@media (max-aspect-ratio: 6/5) {
+  .hero-panel { height: auto; min-height: calc(100svh - 16px); display: flex; flex-direction: column; background: #07090c; }
+  .hero-panel::after { display: none; }
+  .hero-vid { position: relative; inset: auto; flex: none; width: 100%; height: auto; aspect-ratio: 5 / 6; margin-top: 22px; object-position: 50% 50%; opacity: 1;
+    background: url(/hub/assets/hero/sizzle-tall.jpg) 50% 50% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 26px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 26px, #000 calc(100% - 44px), transparent); }
+  .hero-copy { position: static; flex: 1; width: auto; padding: 4px 22px 28px; justify-content: center; align-items: center; text-align: center; gap: 16px; }
+  .hero-line { font-size: clamp(20px, 3vw, 30px); max-width: 24ch; }
+  .hero-go.btn { height: 52px; padding: 0 24px; font-size: 16px; }
+}
+
+/* Windows much wider than the film (a phone on its side, an ultrawide monitor): show the whole frame instead of
+   cropping the mark or the wheels. */
+@media (min-aspect-ratio: 2/1) {
+  .hero-panel { background: #07090c; }
+  .hero-panel::after { display: none; }
+  .hero-vid { object-fit: contain; object-position: 50% 50%; opacity: 1; background: url(/hub/assets/hero/sizzle-wide.jpg) 50% 50% / contain no-repeat;
+    -webkit-mask-image: linear-gradient(to right, transparent 12%, #000 26%, #000 74%, transparent 88%); mask-image: linear-gradient(to right, transparent 12%, #000 26%, #000 74%, transparent 88%); }
+}
+@media (min-aspect-ratio: 2/1) and (max-height: 520px) {
+  /* A phone on its side: the film sits to the right, the words in the dark to the left of it. */
+  .hero-vid { object-position: 100% 50%; background-position: 100% 50%;
+    -webkit-mask-image: linear-gradient(to right, transparent 12%, #000 30%); mask-image: linear-gradient(to right, transparent 12%, #000 30%); }
+  .hero-copy { width: 25vw; }
+  .hero-line { font-size: 15px; }
+}
