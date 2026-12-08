@@ -63,13 +63,13 @@ const stepHtml = (s, i) => {
     <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
     <h1>Open up a robot</h1>
     <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
-    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a></div>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a></div>
   </section>`;
   if (s.key === 'play') return `<section class="tour-step tour-play" data-i="${i}">
     <div class="eyebrow">The last stop</div>
     <h2>Now drive it</h2>
     <p class="lead">Take the same robot onto the BIOBUZZ field. Scoop POLLEN, back up to the HIVE and launch. Play a full match with an autonomous start, a partner and robots to beat.</p>
-    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a></div>
+    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a><a class="btn soft pill" href="/shot-lab">Try the pollen shot lab</a></div>
     <p class="cap">Keyboard, gamepad or touch.</p>
   </section>`;
   if (s.key === 'next') return `<section class="tour-step tour-next" data-i="${i}" id="stop-next">
