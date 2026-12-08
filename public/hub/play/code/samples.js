@@ -1,5 +1,5 @@
 // Sample OpModes for the code panel. Each one is written with the names from "My robot", so it runs as it is.
-// Field numbers assume the robot starts where Free drive puts it: Pedro (102, 9, 90 deg), Road Runner (30, -63, 90 deg).
+// Field numbers assume the robot starts where Free drive puts it: Pedro (112, 11.5, 90 deg), Road Runner (40, -60.5, 90 deg).
 const q = (s) => JSON.stringify(s);
 const WHEELS = [['fl', 'frontLeft'], ['fr', 'frontRight'], ['bl', 'backLeft'], ['br', 'backRight']];
 
@@ -132,8 +132,9 @@ ${feedSetup(c)}
         waitForStart();
 
         launcher.setVelocity(1070);   // start spinning early, it takes a moment
-        turnTo(-50);                  // angles count from where the robot started; right is negative
-        driveInches(23.5, 0.6);
+        driveInches(5.5, 0.6);        // come off the wall first, so the corners have room to turn
+        turnTo(-51);                  // angles count from where the robot started; right is negative
+        driveInches(9.3, 0.6);
         turnTo(-135);                 // the launcher throws over the back, so the back points at the HIVE
         for (int i = 0; i < 3 && opModeIsActive(); i++) {
             feedOne();
@@ -335,7 +336,7 @@ public class PedroAuto extends OpMode {
 ${feedFields(c)}
 
     // x, y in inches from the bottom left corner of the field, heading in radians (90 degrees faces away from you).
-    Pose startPose = new Pose(102, 9, Math.toRadians(90));
+    Pose startPose = new Pose(112, 11.5, Math.toRadians(90));
     // At the launch spot the back of the robot points at the open end of the red HIVE.
     Pose launchPose = new Pose(120, 24, Math.toRadians(315));
     Pose parkPose = new Pose(50, 16, Math.toRadians(180));   // in our LOADING ZONE
@@ -427,7 +428,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 @TeleOp(name = "Pedro TeleOp")
 public class PedroTeleOp extends OpMode {
     Follower follower;
-    Pose startPose = new Pose(102, 9, Math.toRadians(90));
+    Pose startPose = new Pose(112, 11.5, Math.toRadians(90));
     Pose launchPose = new Pose(120, 24, Math.toRadians(315));
     boolean automated = false;
 
@@ -492,7 +493,7 @@ ${feedFields(c)}
     @Override
     public void runOpMode() {
         // x, y in inches from the middle of the field, heading in radians (90 degrees faces away from you).
-        Pose2d startPose = new Pose2d(30, -63, Math.toRadians(90));
+        Pose2d startPose = new Pose2d(40, -60.5, Math.toRadians(90));
         MecanumDrive drive = new MecanumDrive(hardwareMap, startPose);
         launcher = hardwareMap.get(DcMotorEx.class, ${q(c.launcher)});
 ${feedSetup(c)}
