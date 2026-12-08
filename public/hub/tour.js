@@ -155,13 +155,22 @@ function aim(s) {
   if (a.sys) viewer.focusSystem(a.sys);
   else { viewer.focusSystem(null); viewer.resetView(); }
 }
-// Clicking a part on the robot jumps to the stop that explains it.
+// Clicking a part on the robot offers a button to its stop. It never jumps by itself: on a phone a tap to stop
+// a fling often lands on the robot, and a jump there threw readers back to the top of the page.
+const pickBtn = document.createElement('button');
+pickBtn.type = 'button'; pickBtn.className = 'btn soft pill sm tour-pick'; pickBtn.hidden = true;
+$('viewport').appendChild(pickBtn);
+let pickT = 0;
+pickBtn.addEventListener('click', () => { const i = +pickBtn.dataset.i; pickBtn.hidden = true; if (i >= 0) go(i); });
 function onPick(info) {
-  if (!info) return;
-  const hit = chapterFor(info);
-  if (!hit) return;
-  const i = STOPS.findIndex((s) => s.d && s.d.key === hit[0]);
-  if (i >= 0 && i !== current) go(i);
+  clearTimeout(pickT);
+  const hit = info && chapterFor(info);
+  const i = hit ? STOPS.findIndex((s) => s.d && s.d.key === hit[0]) : -1;
+  if (i < 0 || i === current) { pickBtn.hidden = true; return; }
+  pickBtn.dataset.i = String(i);
+  pickBtn.textContent = `Go to ${STOPS[i].d.name}`;
+  pickBtn.hidden = false;
+  pickT = setTimeout(() => { pickBtn.hidden = true; }, 5000);
 }
 async function startViewer() {
   const bar = $('loadBar'), lbl = $('loadLbl');
