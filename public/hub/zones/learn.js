@@ -1,10 +1,11 @@
-// Learn zone, in four pages:
+// Learn zone, in five pages:
+//   Play      drive the full robot on a practice field, pick up and launch balls, click parts to learn (play/game.js)
 //   Trails    the course: five trails of missions that run through the 3D explainers and end at the real robot
 //   Skills    hands-on paths that end in a badge (safety, CAD, code, wiring, driving, printing, portfolio)
 //   Explore   every 3D explainer, to open in any order
 //   Handbook  FIRST and BIOBUZZ, Setup and FAQ, Build tips, AI agents and the Glossary
 // FIRST facts, lessons and links are real content. Progress, badges and glossary suggestions are saved team data.
-import { $, $$, esc, clamp, icon, tag, strip, av, avStack, bar, seg, wireSeg, acc, copyText, codeBlock, drawer, closeDrawer, gl, GLOSSARY } from './common.js';
+import { $, $$, esc, clamp, icon, tag, strip, av, avStack, bar, seg, wireSeg, acc, copyText, codeBlock, drawer, closeDrawer, gl, GLOSSARY, sw } from './common.js';
 import { api, session, isMentor, me } from '../api.js';
 import { CORE, LINKS, COMP_FAQ, SAFETY } from '../rules-data.js';
 import { DIVES, LEVELS } from '../dive/index.js';
@@ -846,6 +847,159 @@ function trails(view) {
   return off;
 }
 
+// ================================================================= Play
+// The game sits on top of Learn so students can play with the robot first. Under it, three live cards
+// show what is going on inside the robot while they drive, each with a link to the explainer that goes deeper.
+const WHEEL_NAMES = [['fl', 'Front left'], ['fr', 'Front right'], ['bl', 'Back left'], ['br', 'Back right']];
+function play(view) {
+  view.innerHTML = `<div class="zv">
+    ${strip('Drive the real StarterBot, all 418 parts, on a practice field. Scoop up balls with the intake, then turn around and launch them into the goal. Press <b>Explore parts</b> to stop and click any part to learn what it does.', [tag('Keyboard, gamepad or touch'), tag('Practice field, not the official one')])}
+    <div class="pl-pick">
+      <div class="seg" role="radiogroup" aria-label="Which game">
+        <button type="button" role="radio" data-game="field" aria-checked="true">Practice field</button>
+        <button type="button" role="radio" data-game="match" aria-checked="false">Full match</button>
+      </div>
+      <span class="cap" data-pl="pickSay">Our StarterBot, every part clickable. Pick up balls and launch them.</span>
+    </div>
+    <div class="play" id="playHost"></div>
+    <div class="pl-match" id="matchHost" hidden></div>
+
+    <article class="card c4 stretch pl-card">
+      <div class="card-head"><span class="oc2 volt">${icon('sliders', 'i sm')}</span><h3 class="card-title">What the wheels are doing</h3></div>
+      <div class="pl-wheels">${WHEEL_NAMES.map(([k, n]) => `<div class="pl-wheel"><span>${n}<output data-w="${k}">0%</output></span><div class="pl-meter"><i data-wb="${k}"></i></div></div>`).join('')}</div>
+      <p class="pl-say" data-pl="say">Drive the robot and watch the four wheels.</p>
+      <details class="acc"><summary><span>The code that does this</span></summary><div class="body"><pre class="pl-code">double y = -gamepad1.left_stick_y;  // forward
+double x = gamepad1.left_stick_x;   // slide
+double r = gamepad1.right_stick_x;  // turn
+frontLeft.setPower(y + x + r);
+frontRight.setPower(y - x - r);
+backLeft.setPower(y - x + r);
+backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four lines every frame. If a sum goes past 100%, all four are scaled down together so the robot still drives straight.</p></div></details>
+      <div class="card-foot"><span class="cap">Mecanum wheels</span><button class="btn soft pill sm" type="button" data-opendive="wheels" data-chapter="four">${icon('play', 'i sm')}Open the explainer</button></div>
+    </article>
+
+    <article class="card c4 stretch pl-card">
+      <div class="card-head"><span class="oc2 volt">${icon('zap', 'i sm')}</span><h3 class="card-title">Tune the launcher</h3></div>
+      <div class="ctrl"><label for="plRpm">Flywheel speed <output id="plRpmOut">2,200 rpm</output></label><input type="range" id="plRpm" min="1200" max="3600" step="100" value="2200"></div>
+      <div class="pl-reads">
+        <div class="pl-read"><span class="cap">Wheel now</span><b data-pl="rpm">0</b></div>
+        <div class="pl-read"><span class="cap">Ball leaves at</span><b data-pl="v">0</b></div>
+        <div class="pl-read"><span class="cap">Reaches goal height</span><b data-pl="reach">-</b></div>
+      </div>
+      <p>The ball rolls between the spinning wheel and the curved hood, so it leaves at about <b>half</b> the speed of the wheel's rim. Faster wheel, longer shot. Launch three in a row and watch the wheel slow down: each ball takes some of its speed.</p>
+      <div class="card-foot"><span class="cap">Launcher</span><button class="btn soft pill sm" type="button" data-opendive="launcher" data-chapter="arc">${icon('play', 'i sm')}Open the explainer</button></div>
+    </article>
+
+    <article class="card c4 stretch pl-card">
+      <div class="card-head"><span class="oc2 volt">${icon('gamepad', 'i sm')}</span><h3 class="card-title">Driver settings</h3></div>
+      <div class="pl-row"><span>Field-centric driving</span>${sw('plField', false, 'Field-centric driving')}</div>
+      <p data-pl="fieldSay">Off: pushing the stick up drives the robot forward, toward its intake, whichever way it faces. Turn it around and "up" now drives toward you.</p>
+      <div class="ctrl"><label for="plSpeed">Top speed <output id="plSpeedOut">100%</output></label><input type="range" id="plSpeed" min="30" max="100" step="5" value="100"></div>
+      <div class="pl-row"><span>Show where the shot lands</span>${sw('plArc', true, 'Show the shot arc')}</div>
+      <div class="card-foot"><span class="cap">Hold Shift or the left bumper to drive slowly</span></div>
+    </article>
+
+    <article class="card pl-card">
+      <div class="card-head"><span class="oc2 volt">${icon('trophy', 'i sm')}</span><h3 class="card-title">Want the whole match?</h3></div>
+      <p>The practice field is about the robot: driving, picking up and launching. For a whole BIOBUZZ match with the field, the alliance and the clock, switch to <b>Full match</b> at the top. Driver Academy has short timed drills.</p>
+      <div class="pl-more">
+        <button class="btn primary pill sm" type="button" data-game="match">${icon('play', 'i sm')}Play the full match</button>
+        <a class="btn soft pill sm" href="/biobuzz-xr/academy.html" target="_blank" rel="noopener">${icon('gamepad', 'i sm')}Driver Academy</a>
+        <button class="btn ghost pill sm" type="button" data-opendive="intake">${icon('book', 'i sm')}How the intake works</button>
+        <button class="btn ghost pill sm" type="button" data-opendive="code" data-chapter="clock">${icon('clock', 'i sm')}The match clock</button>
+      </div>
+    </article>
+  </div>`;
+
+  let game = null, dead = false, n = 0;
+  const q = (k) => view.querySelector(`[data-pl="${k}"]`);
+  const fill = (el) => { el.style.setProperty('--fill', `${((el.value - el.min) / (el.max - el.min)) * 100}%`); };
+  view.querySelectorAll('input[type="range"]').forEach(fill);
+  // Where the shot comes down through goal height (0.98 m), from the launch speed and the 58 degree hood.
+  const reach = (v) => {
+    const a = (58 * Math.PI) / 180, vy = v * Math.sin(a), vh = v * Math.cos(a), dy = 0.98 - 0.3, disc = vy * vy - 2 * 9.81 * dy;
+    return disc < 0 ? null : vh * ((vy + Math.sqrt(disc)) / 9.81);
+  };
+  const say = (w) => {
+    const [fl, fr, bl, br] = w, mag = Math.max(...w.map(Math.abs));
+    if (mag < 0.05) return 'Drive the robot and watch the four wheels.';
+    const same = (a, b) => Math.sign(a) === Math.sign(b) && Math.abs(a) > 0.05 && Math.abs(b) > 0.05;
+    if (same(fl, fr) && same(bl, br) && same(fl, bl)) return fl > 0 ? 'All four wheels forward: the robot drives straight ahead.' : 'All four wheels backward: the robot backs up.';
+    if (same(fl, br) && same(fr, bl) && !same(fl, fr)) return 'Front left and back right spin one way, the other two the other way. The angled rollers push sideways, so the robot slides.';
+    if (same(fl, bl) && same(fr, br) && !same(fl, fr)) return 'Left side forward, right side backward (or the other way round): the robot spins on the spot.';
+    return 'A mix: each wheel gets its own power, so the robot can drive, slide and turn at the same time.';
+  };
+  // Two games behind one switch. Only one runs at a time, so a laptop never draws two 3D scenes at once.
+  const MATCH_SRC = '/biobuzz-xr/game.html';
+  const pick = (which) => {
+    $('.pl-pick', view).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    view.querySelectorAll('[data-game]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.game === which)));
+    const mh = $('#matchHost', view), ph = $('#playHost', view);
+    if (which === 'match') {
+      if (game) { game.destroy(); game = null; window.__play = null; }
+      ph.hidden = true; ph.innerHTML = '';
+      mh.hidden = false;
+      mh.innerHTML = `<iframe class="pl-frame" src="${MATCH_SRC}" title="BIOBUZZ full match" allow="fullscreen; gamepad; xr-spatial-tracking" allowfullscreen></iframe>
+        <div class="play-bar"><span class="cap">Match Day from BioBuzz XR: a full match on the whole field, with its own controls shown in the game.</span><span class="play-spacer"></span><a class="btn ghost pill sm" href="${MATCH_SRC}" target="_blank" rel="noopener">${icon('max', 'i sm')}Open in its own tab</a></div>`;
+      q('pickSay').textContent = 'The whole BIOBUZZ match: field, alliance and clock. Click inside the game to start.';
+    } else {
+      mh.hidden = true; mh.innerHTML = '';
+      ph.hidden = false;
+      q('pickSay').textContent = 'Our StarterBot, every part clickable. Pick up balls and launch them.';
+      startField();
+    }
+  };
+  view.addEventListener('click', (e) => { const b = e.target.closest('[data-game]'); if (b && b.getAttribute('aria-checked') !== 'true') pick(b.dataset.game); });
+  const startField = () => import('../play/game.js').then(({ mountGame }) => {
+    if (dead || game || $('#playHost', view).hidden) return;
+    game = mountGame($('#playHost', view), {
+      onFrame(S) {
+        if (++n % 6) return;
+        S.wheels.forEach((v, i) => {
+          const k = WHEEL_NAMES[i][0], bar = view.querySelector(`[data-wb="${k}"]`);
+          view.querySelector(`[data-w="${k}"]`).textContent = `${Math.round(v * 100)}%`;
+          bar.style.width = `${Math.abs(v) * 50}%`;
+          bar.style.left = v < 0 ? `${50 - Math.abs(v) * 50}%` : '50%';
+          bar.classList.toggle('neg', v < 0);
+        });
+        q('say').textContent = say(S.wheels);
+        const v = game.ballSpeed(), r = reach(v);
+        q('rpm').textContent = Math.round(S.rpm).toLocaleString();
+        q('v').textContent = `${v.toFixed(1)} m/s`;
+        q('reach').textContent = r ? `${r.toFixed(1)} m` : 'too slow';
+      },
+    });
+    // Settings carry over when someone switches games and comes back.
+    game.setRpm(+$('#plRpm', view).value);
+    game.setSpeed($('#plSpeed', view).value / 100);
+    game.setArc($('#plArc', view).getAttribute('aria-checked') === 'true');
+    game.setFieldCentric($('#plField', view).getAttribute('aria-checked') === 'true');
+    window.__play = game;
+  }).catch((err) => { console.error(err); $('#playHost', view).innerHTML = '<p class="cap">The game could not start here. Check your connection and try again.</p>'; });
+  startField();
+
+  view.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.type === 'range') fill(t);
+    if (t.id === 'plRpm') { $('#plRpmOut', view).textContent = `${(+t.value).toLocaleString()} rpm`; game && game.setRpm(+t.value); }
+    if (t.id === 'plSpeed') { $('#plSpeedOut', view).textContent = `${t.value}%`; game && game.setSpeed(t.value / 100); }
+  });
+  view.addEventListener('click', (e) => {
+    const b = e.target.closest('.switch');
+    if (!b) return;
+    const on = b.getAttribute('aria-checked') !== 'true';
+    b.setAttribute('aria-checked', String(on));
+    if (b.id === 'plArc') game && game.setArc(on);
+    if (b.id === 'plField') {
+      game && game.setFieldCentric(on);
+      q('fieldSay').textContent = on
+        ? 'On: pushing the stick up always drives away from you, whichever way the robot faces. The code uses the robot\'s heading (from its IMU sensor) to turn your stick into the robot\'s own directions.'
+        : 'Off: pushing the stick up drives the robot forward, toward its intake, whichever way it faces. Turn it around and "up" now drives toward you.';
+    }
+  });
+  return () => { dead = true; if (game) game.destroy(); if (window.__play === game) window.__play = null; };
+}
+
 // ================================================================= Handbook
 // The reference pages, one at a time, under a row of section buttons.
 const BOOK = [['first', 'FIRST and BIOBUZZ', 'trophy', first], ['setup', 'Setup and FAQ', 'help', setup], ['tips', 'Build tips', 'wrench', buildtips], ['agents', 'AI agents', 'sparkle', agents], ['glossary', 'Glossary', 'book', glossary]];
@@ -874,4 +1028,4 @@ function handbook(view, ctx) {
   return () => { if (typeof off === 'function') off(); };
 }
 
-export const LEARN = { Trails: trails, Skills: skills, Explore: howItWorks, Handbook: handbook };
+export const LEARN = { Play: play, Trails: trails, Skills: skills, Explore: howItWorks, Handbook: handbook };

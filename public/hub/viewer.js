@@ -114,6 +114,28 @@ async function loadModel(onProgress) {
   return gunzipSync(all);
 }
 
+// One download and one parse per page: the hub's 3D Explorer and Learn > Play share the same robot.
+// `base` keeps each part's original place, so Play can copy the robot even after the explorer moved parts.
+let robotLoad = null;
+const loadListeners = new Set();
+export function loadRobot(onProgress) {
+  if (onProgress) loadListeners.add(onProgress);
+  if (!robotLoad) {
+    const emit = (phase, f) => loadListeners.forEach((l) => { try { l(phase, f); } catch (e) { /* a page that went away */ } });
+    robotLoad = (async () => {
+      const glb = await loadModel(emit);
+      emit('build', 1);
+      await nextFrame();
+      const glbBuf = glb.byteOffset === 0 && glb.byteLength === glb.buffer.byteLength ? glb.buffer : glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+      const gltf = await new GLTFLoader().parseAsync(glbBuf, '');
+      const base = new Map(gltf.scene.children.map((n) => [n, { p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone() }]));
+      return { gltf, base };
+    })();
+    robotLoad.catch(() => { robotLoad = null; }).finally(() => loadListeners.clear());
+  }
+  return robotLoad;
+}
+
 function makeContactShadow(size) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -154,11 +176,7 @@ export async function createViewer(opts) {
   renderer.toneMappingExposure = LOOK.exposure;
 
   onProgress('download', 0);
-  const glb = await loadModel(onProgress);
-  onProgress('build', 1);
-  await nextFrame();
-  const glbBuf = glb.byteOffset === 0 && glb.byteLength === glb.buffer.byteLength ? glb.buffer : glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
-  const gltf = await new GLTFLoader().parseAsync(glbBuf, '');
+  const { gltf } = await loadRobot(onProgress);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
