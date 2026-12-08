@@ -3,7 +3,8 @@
 // Kilowatt Chaos colours: lime, cyan, blue and yellow with a dark ink outline. It is cheap enough for phones:
 // a few hundred line segments a frame at most, nothing in the 3D scene.
 const INK = '#141817';
-const KC = ['#E8F542', '#36D6FF', '#2F6BFF', '#FFD21F'];
+// The hub's own colours: volt lime, paper, soft volt and concrete. Nothing louder than the rest of the site.
+const KC = ['#E8F542', '#FAFAF8', '#EBF974', '#DFDFD7'];
 const TAU = Math.PI * 2;
 
 // Small, stable pseudo-random numbers, so a stroke keeps its shape between boil ticks.

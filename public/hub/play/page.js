@@ -4,7 +4,7 @@ import { mountGame } from './game.js';
 const app = document.getElementById('playApp');
 const touch = matchMedia('(pointer: coarse)').matches;
 app.classList.toggle('is-touch', touch);
-document.documentElement.style.background = '#1C2120';
+document.documentElement.style.background = 'var(--stage-lo)';
 const game = mountGame(document.getElementById('playHost'), {
   standalone: true,
   info: !touch,
