@@ -21,8 +21,10 @@ export default function sensors() {
       { id: 'se_turn', label: 'Turn the wheel', min: 0, max: 2, step: 0.01, value: 0.5, fmt: (v) => `${v.toFixed(2)} turns` },
     ],
     readouts: [['se_t', 'Ticks counted'], ['se_d', 'Distance rolled', 'turns × π × 104 mm']],
+    moreMax: 3,
     more: [
-      ['Show me the distance math', 'One wheel turn rolls π × 104 mm = 327 mm. So one tick is 327 ÷ 537.7 = <b>0.61 mm</b>. To drive 1 metre you need 1000 ÷ 0.61 = about <b>1,646 ticks</b>.'],
+      ['Show me the distance math', 'One wheel turn rolls π × 104 mm = 327 mm. So one tick is 327 ÷ 537.7 = <b>0.61 mm</b>. To drive 1 metre you need 1000 ÷ 0.61 = about <b>1,646 ticks</b>. Speed works the same way: our drive motors turn the wheel 5.2 times a second, and 5.2 × 327 mm is about <b>1.7 metres a second</b> flat out.'],
+      ['What if the wheel were bigger?', 'One turn would roll further: a 140 mm wheel covers 440 mm a turn, not 327. So the same motor gives a faster robot, and each tick is worth more floor. Nothing is free though. A bigger wheel is a longer lever for the floor to push back on, so the robot gets going more slowly and loses pushing matches. Change the wheels and the code’s “millimetres per tick” number has to change too.'],
       ['Can the encoder be wrong?', 'The count is exact, but the wheel is not. If a wheel slips on the floor or the robot is bumped sideways, the wheel turned without the robot moving that far. Mecanum wheels slip a lot when strafing, which is why teams add other sensors.'],
     ],
     build(st, S, ui) {

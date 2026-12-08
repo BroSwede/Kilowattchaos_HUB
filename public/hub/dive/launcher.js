@@ -116,8 +116,9 @@ function range(st) {
       honey.emissiveIntensity = hit ? 0.9 : 0.05;
       dots.forEach((d, i) => { const [x, y] = f.at((i / 43) * tEnd); d.position.set(x * M, Math.max(0.08, y * M), 0); });
       lg.text(hit ? 'In the goal' : 'Sample goal');
-      const tf = far / f.vx, yFar = tf < f.T ? f.at(tf)[1] : 0; // how high the ball is when it gets to the goal
-      return { hit, range: f.range, apex: f.apex, yFar, short: yFar < 1.05 };
+      // How high the ball is when it gets to the goal: where it dropped in, or its height at the front edge when it missed.
+      const tf = (far - 0.25) / f.vx, yFar = hit ? f.at(tEnd)[1] : tf < f.T ? f.at(tf)[1] : 0;
+      return { hit, range: f.range, apex: f.apex, yFar, short: !hit && yFar < 0.9 };
     },
     tick(dt, rimTurnsPerSec) {
       if (!f) return;

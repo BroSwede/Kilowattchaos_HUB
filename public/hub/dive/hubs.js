@@ -92,77 +92,6 @@ const GROUPS = {
 };
 
 export default function hubs() {
-  // ------------------------------------------------------------ 1. Two boxes
-  const two = {
-    id: 'two', tab: 'Two boxes',
-    title: 'One in your hands, one on the robot',
-    big: 'Two boxes run the robot: one in the drivers’ hands and one on the robot, joined by Wi-Fi.',
-    lead: 'The touchscreen the drivers hold is the <b>Driver Hub</b>. The box on the robot is the <b>Control Hub</b>: it runs your code and feeds every motor. They talk by <b>Wi-Fi</b>, so no wire joins the drivers and the robot.',
-    real: 'To begin a match, a driver taps <b>Init</b>, then <b>Start</b>, on the Driver Hub.',
-    try: 'Turn the stick knob and watch the message cross the gap.',
-    fixed: { hb_look: 'both', hb_run: 'start' },
-    controls: [
-      { type: 'knob', id: 'hb_stick', label: 'Push the stick', min: -1, max: 1, step: 0.05, value: 0.5, fmt: (v) => fmt(v) },
-    ],
-    readouts: [['hb_s', 'Stick says', 'a number from -1 to 1'], ['hb_p', 'Motor power', 'set by your code']],
-    more: [
-      ['Why two boxes and not one?', 'Rules and safety. Nobody may touch the robot during a match, so the drivers need something in their hands that is not on the robot. The Driver Hub also has the big Start and Stop buttons that the field crew trusts.'],
-      ['What do Init, Start and Stop do?', '<b>Init</b> gets the robot ready without moving. <b>Start</b> begins the loop: from now on the gamepads drive the robot. <b>Stop</b> ends the program and cuts motor power. At a competition the field crew calls each one.'],
-    ],
-    build(st, S, ui) {
-      const K = 0.05;
-      const dh = driverHub(K);
-      dh.rotation.x = 1.0;
-      dh.position.set(-4.8, 2.3, -0.6);
-      const stand = box(1.2, 0.2, 2.6, metal(C.alu, 0.4), { r: 0.05, pos: [-4.8, 0.1, -1.6] });
-      const prop = box(0.9, 3.2, 0.16, metal(C.alu, 0.4), { r: 0.05, pos: [-4.8, 1.5, -1.75] });
-      prop.rotation.x = -0.55;
-      const pad = gamepad(1.05);
-      pad.g.position.set(-4.8, 0.45, 3.4);
-      pad.g.rotation.x = 0.12;
-      const usb = tube([[-4.8, 0.6, 2.5], [-6.6, 0.3, 1.6], [-6.4, 0.5, 0.8], [-4.8, 0.9, 0.55]], 0.05, C.black, { rough: 0.6 });
-      const ch = hub(CH, K);
-      ch.position.set(3.6, 0.42, 0);
-      ch.rotation.y = Math.PI / 2;
-      const rails = group(box(8.4, 0.42, 0.7, metal(C.alu, 0.38), { r: 0.05, pos: [3.6, 0.21, -1.6] }), box(8.4, 0.42, 0.7, metal(C.alu, 0.38), { r: 0.05, pos: [3.6, 0.21, 1.6] }));
-      const mw = motorWheel(0.4);
-      mw.g.position.set(1.4, 1.3, 5.2);
-      const wire = curveOf([[7.1, 1.1, 0.2], [8.0, 0.6, 2.2], [1.2, 0.5, 3.4], [-0.6, 1.0, 4.6], [0.4, 1.3, 5.2]]);
-      const flow = new Flow(wire, 8, { size: 0.085 });
-      const air = waves(5, 4.4);
-      air.position.set(-2.8, 2.6, 0);
-      st.add(dh, stand, prop, pad.g, usb, ch, rails, mw.g, tube(wire, 0.07, C.red, { rough: 0.6 }), flow.object, air);
-      st.label('Driver Hub', dh, { dy: -96, tip: 'A tough Android touchscreen made by REV. It runs the <b>Driver Station</b> app: pick an OpMode, press INIT, press Start. It sends the gamepad readings to the robot.' });
-      st.label('Gamepad', pad.g, { dy: 44, tip: 'Plugged into the Driver Hub by USB. Two gamepads fit, so one person can drive while the other runs the intake and launcher.' });
-      st.label('Control Hub', ch, { dy: -64, tip: 'The robot’s brain, also made by REV. It makes its own Wi-Fi network, runs your code, and has ports for motors, servos and sensors.' });
-      const lw = st.label('Wi-Fi', air, { dy: -40, tone: 'volt' });
-      const lm = st.label('Motor', mw.g, { dy: 54 });
-      const views = { both: [[0, 9.5, 27], [0.2, 1.3, 1.6]], dh: [[-8, 6, 13], [-4.8, 1.6, 1]], ch: [[9, 8, 14], [3.2, 0.9, 2]] };
-      let shown = 0, t = 0;
-      return {
-        view: { pos: views[S.hb_look][0], target: views[S.hb_look][1] },
-        change(id) { if (id === 'hb_look') st.setView(...views[S.hb_look]); },
-        tick(dt) {
-          t += dt;
-          const s = S.hb_stick, live = S.hb_run === 'start';
-          shown = lerp(shown, live ? s : 0, 1 - Math.exp(-dt * 6)); // the wheel answers a moment after the stick
-          pad.setStick(0, 0, s);
-          air.step(t * 0.7, 0.35 + Math.abs(s) * 0.65);
-          flow.advance(dt * shown * 0.9);
-          flow.object.visible = Math.abs(shown) > 0.03;
-          mw.spin(-dt * shown * 9);
-          dh.draw(S.hb_run === 'init' ? ['Status: INIT', 'Robot is ready.', 'Waiting for Start…', `battery       12.6 V`] : S.hb_run === 'stop' ? ['Status: STOPPED', 'Motors off.', 'Press INIT to go again', `battery       12.6 V`] : [`left_stick_y  ${fmt(-s)}`, `drive power   ${fmt(s)}`, `loop time     20 ms`, `battery       12.6 V`], live);
-          if (!live) ui.note(S.hb_run === 'init' ? '<b>INIT</b> runs the set-up part of your OpMode: it finds the motors and gets ready. Nothing may move yet. The stick is ignored until Start.' : '<b>STOP</b> ends the OpMode and the Control Hub cuts power to every motor. The big red button is the one the field crew trusts.', ''); else ui.note('<b>Start</b> pressed: the loop is running, so the stick now reaches the wheel.');
-          lw.show(S.hb_look === 'both');
-          lm.text(`Motor: power ${fmt(shown)}`);
-          ui.out('hb_s', fmt(s), s === 0 ? 'stick is centred' : s > 0 ? 'pushed forward' : 'pulled back');
-          ui.out('hb_m', '~50');
-          ui.out('hb_p', `${Math.round(shown * 100)}%`, Math.abs(shown) < 0.02 ? 'stopped' : shown > 0 ? 'forwards' : 'backwards');
-        },
-      };
-    },
-  };
-
   // ------------------------------------------------------------ 2. Ports tour
   const ports = {
     id: 'ports', tab: 'Ports tour',
@@ -176,9 +105,11 @@ export default function hubs() {
       { type: 'seg', id: 'hp_grp', label: 'Show me the ports for', value: 'all', options: Object.entries(GROUPS).map(([k, g]) => [k, g.label]) },
     ],
     readouts: [['hp_n', 'Ports in this group'], ['hp_w', 'What plugs in']],
+    moreMax: 3,
     more: [
       ['What is the IMU, and where is it?', 'IMU means inertial measurement unit. It is a tiny chip soldered inside the hub that feels which way the hub is turned, like the sensor that rotates your phone screen. There is no plug for it because it is already inside. The Sensors dive shows how to use it.'],
       ['Only 4 motor ports. We have more motors.', 'Add a REV Expansion Hub. It links to the Control Hub through an RS485 port and brings 4 more motor ports, 6 more servo ports and more sensor ports.'],
+      ['What does the hub light mean?', 'Green: running and talking to the Driver Hub. Blue: powered up and waiting. Blinking orange: the battery is under 7 volts, which is far too low. Check REV’s guide for the full list.'],
     ],
     build(st, S, ui) {
       const K = 0.1;
@@ -229,7 +160,7 @@ export default function hubs() {
           ui.out('hp_n', String(n), S.hp_grp === 'all' ? 'plus the IMU and Wi-Fi inside' : G.label);
           ui.out('hp_w', S.hp_grp === 'all' ? 'Everything' : G.label, G.what);
           ui.out('hp_c', G.wire.split(',')[0], G.wire.split(',')[1] || '');
-          ui.note(G.plug && k > 0.97 ? 'Plugged in. On the real robot, do this only with the <b>power switch off</b>.' : S.hp_grp === 'all' ? 'Four sides, four jobs: motors and battery on one end, sensors on the other, servos down one side, USB down the other.' : `${G.what}. Tap a glowing label to see what each port is for.`);
+          ui.note(G.plug && k > 0.97 ? 'Plugged in. On the real robot, do this only with the <b>power switch off</b>: a plug sliding in crooked can put 12 volts on a pin built for 3.3. From here the hub hands out full battery voltage to motors, 5 volts to servos and 3.3 volts to sensors.' : S.hp_grp === 'all' ? 'Four sides, four jobs: motors and battery on one end, sensors on the other, servos down one side, USB down the other.' : `${G.what}. Tap a glowing label to see what each port is for.`);
         },
       };
     },
@@ -641,7 +572,7 @@ export default function hubs() {
     id: 'signal', tab: 'Stick to wheel',
     title: 'How a push on the stick reaches a wheel',
     big: 'A stick push makes a short trip with several stops, and every stop adds a little delay.',
-    lead: 'A stick push makes a trip: <b>gamepad</b>, <b>Driver Hub</b>, <b>Wi-Fi</b>, <b>Control Hub</b>, then your code’s <b>loop</b> picks a motor power. Each stop takes a few thousandths of a second. Added up, that delay is called <b>lag</b>.',
+    lead: 'Two boxes run the robot. The touchscreen in the drivers’ hands is the <b>Driver Hub</b>. The box on the robot is the <b>Control Hub</b>: it runs your code and feeds every motor. A stick push makes a trip: <b>gamepad</b>, Driver Hub, <b>Wi-Fi</b>, Control Hub, then your code’s <b>loop</b> picks a motor power. Each stop takes a few thousandths of a second. Added up, that delay is called <b>lag</b>.',
     real: 'At a busy event the air is full of Wi-Fi, so lag can grow.',
     try: 'Make the Wi-Fi slow and watch the wheel fall behind the stick.',
     fixed: { hs_stick: 0.8, hs_loop: 20 },
@@ -650,7 +581,7 @@ export default function hubs() {
     ],
     readouts: [['hs_lag', 'Lag, worst case', 'stick to wheel'], ['hs_far', 'Robot rolls on', 'at 1.5 m/s before it reacts']],
     more: [
-      ['What makes a loop slow?', 'Reading lots of sensors one at a time, using <code>sleep()</code>, or running camera vision in the same loop. A good TeleOp loop takes 10 to 30 ms.'],
+      ['Why two boxes and not one?', 'Rules and safety. Nobody may touch the robot during a match, so the drivers need something in their hands that is not on the robot. The Driver Hub also shows the battery voltage and any error from your code, and its <b>Stop</b> button ends the program at once.'],
       ['Can a human even feel 50 ms?', 'Barely. Under 50 ms feels instant. At 150 ms the robot feels like it is on ice, because it keeps doing the old command while you already changed your mind.'],
     ],
     build(st, S, ui) {
@@ -733,104 +664,5 @@ export default function hubs() {
     },
   };
 
-  // ------------------------------------------------------------ 4. Power
-  const power = {
-    id: 'power', tab: 'Power',
-    title: 'Twelve volts in, and one big rule',
-    big: 'The hub takes 12 volts from the battery and hands each part the voltage it can safely use.',
-    lead: 'The battery plugs into the hub’s yellow <b>XT30</b> port, through the main <b>power switch</b>. The hub then shares the power out: full battery voltage to the motors, a gentle 5 volts to servos and 3.3 volts to sensors. The rule: <b>switch off before you plug or unplug anything</b>.',
-    real: 'Before every match, check the battery is charged and strapped in. A tired battery makes every motor weaker, and the launcher starts to shoot short.',
-    try: 'Flip the switch on, drain the battery with the knob, then try to pull a wire.',
-    controls: [
-      { type: 'seg', id: 'hw_sw', label: 'Power switch', value: 'on', options: [['off', 'Off'], ['on', 'On']] },
-      { type: 'knob', id: 'hw_v', label: 'Battery voltage', min: 6, max: 14, step: 0.1, value: 12.8, fmt: (v) => `${v.toFixed(1)} V` },
-      { type: 'seg', id: 'hw_pull', label: 'Sensor wire', value: 'in', options: [['in', 'Plugged in'], ['out', 'Pull it out']] },
-    ],
-    readouts: [['hw_hub', 'Volts at the hub'], ['hw_led', 'Hub light'], ['hw_top', 'Motor top speed', 'compared with a full battery']],
-    more: [
-      ['Why never unplug while it is on?', 'For a split second the pins touch the wrong neighbours as the plug slides out. That can send 12 volts into a part built for 3.3 volts and kill it for good. It can also make a tiny spark that wears the metal pins.'],
-      ['What does the hub light mean?', 'Green: running and talking to the Driver Hub. Blue: powered up and waiting. Blinking orange: the battery is under 7 volts, which is far too low. Check REV’s guide for the full list.'],
-      ['Why does a low battery make the robot slow?', 'A motor’s top speed follows voltage. At 11 volts instead of 13, the same code gives a robot that is about 15% slower. Start every match on a fresh pack.'],
-      ['What is an XT30?', 'A small yellow plug with two round gold pins, rated for 30 amps. It is shaped so it only fits one way, so plus and minus can never be swapped.'],
-    ],
-    build(st, S, ui) {
-      const K = 0.07;
-      const ch = hub(CH, K);
-      ch.rotation.y = Math.PI / 2;
-      ch.position.set(3.4, 0, 0);
-      const batt = group(part('B_wrap', { scale: 0.75 }), part('B_label', { scale: 0.75 }));
-      batt.position.set(-7.6, 0.95, 0.4);
-      const sw = group(box(1.3, 0.7, 1.0, plastic(C.dark), { r: 0.1 }), cyl(0.27, 0.16, metal(C.steel, 0.3), { pos: [0, 0.4, 0] }));
-      const lever = cyl([0.09, 0.13], 0.7, plastic(C.red), { pos: [0, 0.3, 0], seg: 14 });
-      const pivot = group(lever); pivot.position.y = 0.42;
-      sw.add(pivot);
-      sw.position.set(-3.4, 0.35, 0.4);
-      // In this pose the XT30 sits at hub (x -28, z 60) mm, which is world x = 3.4 + 60K, z = 28K.
-      const xt = [3.4 + 60 * K, 18 * K, 28 * K];
-      const plug = group(part('B_xt30', { scale: 0.8 }));
-      plug.position.set(xt[0], xt[1] + 0.75, xt[2]);
-      const feedA = curveOf([[-5.4, 1.0, 0.4], [-4.6, 0.9, 0.4], [-4.0, 0.5, 0.4]]);
-      const feedB = curveOf([[-2.8, 0.5, 0.4], [-1.6, 0.6, 2.6], [1.5, 0.5, 5.6], [5.8, 1.6, 5.6], [xt[0], 3.6, xt[2] + 0.4], [xt[0], xt[1] + 1.2, xt[2]]]);
-      const fA = new Flow(feedA, 4, { size: 0.1 }), fB = new Flow(feedB, 16, { size: 0.1 });
-      const led = ball(0.16, mat(C.green, { glow: true, glowPower: 2 }));
-      led.userData.noShadow = true;
-      const ledAt = ch.at(2, 23.5, -37);
-      ledAt.add(led);
-      const mw = motorWheel(0.36);
-      mw.g.position.set(4.6, 1.2, -6.4);
-      const mwire = curveOf([[3.4 + 66 * K, 1.2, -0.3], [9.4, 0.6, -2], [8, 0.9, -5.6], [3.6, 1.2, -6.4]]);
-      const fM = new Flow(mwire, 8, { size: 0.085 });
-      // A sensor on a thin cable into an I2C port.
-      const sens = group(box(0.9, 0.3, 0.7, plastic(C.blue, 0.4), { r: 0.06 }), cyl(0.14, 0.12, C.black, { pos: [0, 0.2, 0], seg: 14 }));
-      sens.position.set(-4.6, 0.2, -3.4);
-      const port = [3.4 - 56 * K, 14 * K, 5 * K];
-      const sPlug = box(0.34, 0.34, 0.5, plastic(C.white, 0.5), { r: 0.05 });
-      const sWire = group();
-      st.add(ch, batt, sw, plug, tube(feedA, 0.09, C.red, { rough: 0.6 }), tube(feedB, 0.09, C.red, { rough: 0.6 }), fA.object, fB.object, mw.g, tube(mwire, 0.06, C.copper, { metal: 0.5, rough: 0.5 }), fM.object, sens, sPlug, sWire);
-      st.label('12 V battery', batt, { dy: -50, tip: 'Ten rechargeable cells in a row. Full is about 13.5 volts, empty is about 11. The Battery dive opens it up.' });
-      st.label('Power switch', sw, { dy: -44, tip: 'Breaks the red wire. Off means nothing downstream has power, so it is the first thing to hit when something goes wrong.' });
-      st.label('XT30 plug', plug, { dy: -30, tone: 'volt', tip: 'Yellow, two gold pins, only fits one way. 12 volts enters the hub here.' });
-      st.label('Hub light', ledAt, { dy: -16 });
-      const zap = st.label('Zap! Wrong pins touched', sPlug, { dy: -30, tone: 'warn' });
-      const ls = st.label('Colour sensor', sens, { dy: 30 });
-      let pull = S.hw_pull === 'out' ? 1 : 0, lastPull = -1, spark = 0, t = 0;
-      const drawWire = (k) => {
-        st.disposeTree(sWire); sWire.clear();
-        sPlug.position.set(port[0] - k * 1.5, port[1] + 0.25 + k * 1.1, port[2] - k * 0.4);
-        sWire.add(tube([[sPlug.position.x - 0.1, sPlug.position.y, sPlug.position.z], [-1.8, 1.3 - k * 0.3, -1.0], [-3.6, 0.5, -2.7], [-4.3, 0.3, -3.3]], 0.045, C.black, { rough: 0.6, steps: 30 }));
-      };
-      return {
-        view: { pos: [0.2, 13, 26], target: [0.2, 0.8, -0.4] },
-        change(id) { if (id === 'hw_pull' && S.hw_pull === 'out' && S.hw_sw === 'on') spark = 1.6; },
-        tick(dt) {
-          t += dt;
-          const on = S.hw_sw === 'on', v = S.hw_v, alive = on && v >= 7;
-          pivot.rotation.z = lerp(pivot.rotation.z, on ? -0.5 : 0.5, 1 - Math.exp(-dt * 14));
-          pull = lerp(pull, S.hw_pull === 'out' ? 1 : 0, 1 - Math.exp(-dt * 7));
-          if (Math.abs(pull - lastPull) > 0.004) { drawWire(pull); lastPull = pull; }
-          spark = Math.max(0, spark - dt);
-          const amps = on ? clamp((v - 6) / 6, 0.15, 1.2) : 0;
-          fA.object.visible = fB.object.visible = on;
-          fM.object.visible = alive;
-          fA.advance(dt * amps * 0.9); fB.advance(dt * amps * 0.35); fM.advance(dt * amps * 0.5);
-          mw.spin(alive ? -dt * (v / 12) * 8 : 0);
-          const col = !on ? '#3A3F40' : v < 7 ? C.orange : C.green;
-          led.material.color.set(col); led.material.emissive.set(col);
-          led.material.emissiveIntensity = !on ? 0 : v < 7 ? (Math.sin(t * 9) > 0 ? 2.5 : 0.1) : 2;
-          zap.show(spark > 0);
-          ls.text(S.hw_pull === 'out' ? 'Colour sensor: unplugged' : 'Colour sensor');
-          ui.out('hw_hub', on ? `${v.toFixed(1)} V` : '0 V', on ? (v >= 12.4 ? 'fresh battery' : v >= 11.5 ? 'getting tired' : 'swap it') : 'switch is off');
-          ui.tone('hw_hub', on && v < 11.5 ? 'warn' : on && v >= 12.4 ? 'good' : '');
-          ui.out('hw_led', !on ? 'Dark' : v < 7 ? 'Blinking orange' : 'Green', !on ? 'no power' : v < 7 ? 'battery too low' : 'running');
-          ui.out('hw_top', alive ? `${Math.round((v / 13.5) * 100)}%` : '0%');
-          ui.note(spark > 0 ? '<b>That is the mistake.</b> You pulled a wire with the power on. For an instant the pins touched the wrong neighbours. Switch off first, every time.'
-            : !on ? (S.hw_pull === 'out' ? 'Switch off, wire out. That is the safe order. Plug it back in before you switch on.' : 'Switch off: the red wire is broken, so nothing flows. Now it is safe to plug and unplug.')
-              : v < 7 ? 'Under 7 volts the hub cannot run. It blinks orange and the motors stop. In a match this is called a <b>brownout</b>.'
-                : v < 11.5 ? `At ${v.toFixed(1)} volts the robot still drives, but everything is slower and weaker. Time for a fresh pack.` : 'Power flows from the battery, through the switch, into the yellow XT30 plug and out to the motor.', spark > 0 || (on && v < 7) ? 'warn' : '');
-        },
-      };
-    },
-  };
-
-  return { title: 'Control Hub and Driver Hub', chapters: [two, ports, inside, motorPort, servoPort, sensorPorts, signal, power] };
+  return { title: 'Control Hub and Driver Hub', chapters: [signal, ports, inside, motorPort, servoPort, sensorPorts] };
 }

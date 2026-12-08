@@ -1,7 +1,7 @@
 // The learning site's one page (src/app/page.tsx): the real StarterBot in 3D, and a numbered tour of every
 // explainer. Each stop flies the camera to the part it is about; "Open it up" runs that explainer in 3D.
 // Move with the scroll wheel, the rail, arrow keys or a gamepad (D-pad or stick, A opens, B closes).
-import { DIVES, LEVELS, openDive, closeDive, isDiveOpen, chapterFor } from './dive/index.js';
+import { DIVES, LEVELS, openDive, closeDive, isDiveOpen, chapterFor, resolveDive } from './dive/index.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,23 +14,22 @@ const AIM = {
   launcher: { sys: 'launcher' }, intake: { sys: 'intake' }, wheels: { part: 'Mecanum Wheel' },
   motor: { part: 'Drive Motor' }, gears: { part: '100-Tooth Gear' }, battery: { part: '12V Battery' },
   power: { sys: 'power' }, frame: { sys: 'structure' }, hubs: { addons: 'hubs' }, sensors: { part: 'Launcher Motor' },
-  fix: {}, code: {}, math: {},
+  fix: {}, math: {},
 };
 // One line that makes you want to open it.
 const HOOK = {
   launcher: 'A wheel spinning thousands of times a minute flings a ball across the field. Change the speed and the angle and watch the arc.',
   intake: 'Soft wheels squeeze a ball just enough to grab it. Too loose it slips, too tight it jams. Find the sweet spot.',
   wheels: 'Little angled rollers let the robot slide sideways. Spin each wheel yourself and see the forces add up.',
-  motor: 'Take a motor apart, magnet by magnet, and see why it spins and how the gearbox inside multiplies its strength.',
+  motor: 'Saw a motor in half, see why it spins, and watch a machine wind copper wire onto a stator, turn by turn.',
   gears: 'A small gear driving a big one trades speed for muscle. Mesh them and feel the trade.',
   battery: 'Ten small cells stacked in a pack. Open it up, then push volts and amps around and see what changes.',
   power: 'Every motor drinks current. Add them up against the 20 amp fuse and find out if the battery lasts a match.',
   frame: 'From red rock to a drilled aluminium channel: follow the metal through the factory.',
   hubs: 'The robot’s brain. Open the Control Hub and follow a stick push all the way to a spinning wheel.',
   sensors: 'Encoders count turns, the gyro feels rotation, colour sensors see. Watch each one read the world.',
-  fix: 'The robot won’t move. What do you check first? Walk through it with the power off.',
-  code: 'Autonomous, then TeleOp. See what the code does each moment of a match.',
-  math: 'The loop that runs fifty times a second, and the math that turns the robot to exactly 90 degrees.',
+  fix: 'One wheel is dead. Is it the motor, the cable or the port? Swap one thing and find out.',
+  math: 'The loop that runs fifty times a second, the math that turns the robot to exactly 90 degrees, and why one wrong letter stops the robot.',
 };
 
 // ---------------------------------------------------------------- Stops
@@ -200,7 +199,7 @@ if (c && c.saveData && !phone) {
 function fromHash(first) {
   const h = decodeURIComponent(location.hash.slice(1));
   if (/^learn\/play/.test(h)) { location.replace('/play'); return; }
-  const [k, ch] = h.split(':'), i = STOPS.findIndex((s) => s.d && s.d.key === k);
+  const [k0, ch0] = h.split(':'), [k, ch] = (k0 && resolveDive(k0, ch0 || undefined)) || [k0, ch0], i = STOPS.findIndex((s) => s.d && s.d.key === k);
   if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch) open(k, ch); } else if (first) activate(0);
 }
 addEventListener('hashchange', () => fromHash(false));

@@ -82,74 +82,6 @@ export default function gears() {
     },
   };
 
-  // ------------------------------------------------------------ 2. Spur or planetary
-  const planet = {
-    id: 'planet', tab: 'Inside the gearbox',
-    title: 'Same ratio, a third of the size',
-    big: 'A planetary gearbox gets a big ratio in a small space by stacking small stages and sharing the load between three gears.',
-    lead: 'To slow a motor 19 times with two plain gears, one would need 19 times more teeth: wider than your hand. A <b>planetary</b> gearbox does it inside the motor’s own tube, with small stages stacked up.',
-    real: 'Our drive motors stack two stages: 3.7 × 5.2 = 19.2.',
-    try: 'Switch between one stage and both, and compare with the plain gear.',
-    fixed: { gp_rpm: 6000 },
-    controls: [
-      { type: 'seg', id: 'gp_st', label: 'Planetary stages', value: 'both', options: [['a', 'One stage: 3.7'], ['b', 'One stage: 5.2'], ['both', 'Both: 19.2 (ours)']] },
-    ],
-    readouts: [['gp_r', 'Ratio'], ['gp_s', 'Plain gears are', 'across']],
-    more: [
-      ['Why does stacking multiply?', 'The slow output of the first stage is the input of the second. Slow something 3.7 times, then slow that 5.2 times, and you have slowed it 3.7 × 5.2 = 19.2 times in total.'],
-      ['Why three planets?', 'They share the push, so each tooth carries a third of the load and the teeth can be small. Two plain gears only ever touch at one tooth.'],
-    ],
-    build(st, S, ui) {
-      const M = 0.1, MM = 6; // one scene unit is about 6 mm
-      const floor = box(40, 0.3, 12, mat('#8D9391', { rough: 0.9 }), { r: 0.05, pos: [6, -10.2, -1] });
-      st.add(floor);
-      let box0 = null, pin = null, bigG = null, key = '', th = 0, markP = null, markS = null;
-      const lp = st.label('Planetary', new THREE.Vector3(-8.5, 4.4, 1.5), { tone: 'volt' }), ls = st.label('Two plain gears', new THREE.Vector3(1, 4.2, 0));
-      return {
-        view: { pos: [-7, 6, 47], target: [4.5, 0.4, 0] },
-        groundY: -10.3,
-        tick(dt) {
-          const sel = S.gp_st, suns = sel === 'a' ? [17] : sel === 'b' ? [11] : [17, 11], rpm = S.gp_rpm;
-          const r = suns.reduce((k, s) => k * (1 + 46 / s), 1), big = Math.round(r * 10);
-          if (key !== sel) {
-            key = sel;
-            for (const o of [box0 && box0.g, pin, bigG]) if (o) kill(o);
-            box0 = gearbox(suns, M, 0.55, 2.4);
-            box0.g.position.set(-8.5, 0, 1.5);
-            box0.g.rotation.y = Math.PI - 0.75; // turned so you look in from the motor side and see the planets
-            markP = group(cyl(0.22, 1.6, metal(C.steel, 0.3), { axis: 'z', seg: 6, pos: [0, 0, 1.3] }), box(1.9, 0.2, 0.12, C.white, { r: 0, pos: [0.95, 0, 2.0] }));
-            box0.stages[box0.stages.length - 1].carrier.add(markP);
-            const R = (big * M) / 2;
-            pin = mesh(gearGeo({ teeth: 10, pitchR: 0.5, m: M, width: 0.55, bore: 0.15, hex: true }), metal(C.volt, 0.4));
-            pin.material.metalness = 0.4;
-            pin.position.set(0, 0, 0);
-            bigG = mesh(gearGeo({ teeth: big, pitchR: R, m: M, width: 0.55, bore: 0.2, hex: true }), metal('#C3C8CA', 0.32));
-            bigG.position.set(0.5 + R, 0, 0);
-            markS = box(R * 0.5, 0.16, 0.1, C.white, { r: 0, pos: [R * 0.6, 0, 0.3] });
-            bigG.add(markS);
-            st.add(box0.g, pin, bigG);
-          }
-          th += (rpm / FREE_RPM) * 9 * dt;
-          const out = box0.update(th);
-          pin.rotation.z = th;
-          bigG.rotation.z = (big % 2 ? 0 : Math.PI / big) - th * (10 / big);
-          void out;
-          const across = (big * M + 1.0 + 0.3) * MM;
-          lp.text(`Planetary: ${suns.length} stage${suns.length > 1 ? 's' : ''}`);
-          ls.text(`Plain gears: 10 and ${big} teeth`);
-          ui.hud('<span class="chip">Slowed right down so you can see the teeth</span><span class="chip">The white stripes turn at the same speed</span>');
-          ui.out('gp_r', `${r.toFixed(1)} to 1`, suns.map((s) => (1 + 46 / s).toFixed(1)).join(' × '));
-          ui.out('gp_o', `${Math.round(rpm / r)} rpm`, `${rpm} ÷ ${r.toFixed(1)}`);
-          ui.out('gp_p', '38 mm', `and ${suns.length > 1 ? 'two stages' : 'one stage'} long`);
-          ui.out('gp_s', `${Math.round(across)} mm`);
-          ui.tone('gp_s', across > 60 ? 'warn' : '');
-          ui.note(sel === 'both' ? `<b>19.2 to 1.</b> The planetary gearbox is still 38 mm across, just a little longer. Two plain gears would need about ${Math.round(across)} mm. That would not fit beside a wheel.` : `<b>One stage.</b> A small ratio is easy either way. Now pick both stages and watch the plain gear grow.`);
-        },
-        dispose() { for (const o of [box0 && box0.g, pin, bigG]) if (o) kill(o); },
-      };
-    },
-  };
-
   // ------------------------------------------------------------ 3. Why 19.2 to 1
   const RATIOS = ['3.7', '5.2', '13.7', '19.2', '26.9', '50.9'];
   const drive = {
@@ -182,7 +114,7 @@ export default function gears() {
       const lc = st.label('Box', crate, { dy: -50 });
       let scroll = 0, shake = 0;
       return {
-        view: { pos: [3, 6, 15.5], target: [0.2, 0.9, 0] },
+        view: { pos: [1.6, 6, 18], target: [-1.1, 0.9, 0] },
         groundY: -0.2,
         tick(dt) {
           const r = +S.gd_r, kg = S.gd_box;
@@ -225,5 +157,5 @@ export default function gears() {
     },
   };
 
-  return { title: 'Gears', chapters: [ratio, planet, drive] };
+  return { title: 'Gears', chapters: [ratio, drive] };
 }

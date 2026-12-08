@@ -23,74 +23,6 @@ function codeOn(scr, title, lines, lit, tone = '#E8F542') {
 }
 
 export default function code() {
-  // ------------------------------------------------------------ 1. The match clock
-  const LINES = ['// Autonomous OpMode', '  init      get the motors ready', '  start     the buzzer goes', '  run       follow the plan, 30 s', '  stop', '// TeleOp OpMode', '  init      drivers pick up gamepads', '  start     the buzzer goes', '  loop      read sticks, set motors', '  stop      time is up'];
-  const clock = {
-    id: 'clock', tab: 'The match clock',
-    title: 'Two programs, one match',
-    big: 'A match runs two programs in a row: one where the robot drives itself for 30 seconds, then one where the drivers take over for 2 minutes.',
-    lead: 'A program for the robot is called an <b>OpMode</b>. Each match uses two. First <b>Autonomous</b>: 30 seconds, hands off, the robot follows a plan. Then <b>TeleOp</b>: 2 minutes with drivers on the sticks.',
-    real: 'On our Driver Hub you pick the OpMode, tap <b>Init</b>, then <b>Start</b> at the buzzer.',
-    try: 'Drag the match clock and watch which program is running.',
-    fixed: { cc_play: 'play' },
-    controls: [
-      { id: 'cc_t', label: 'Match clock', min: -6, max: TOTAL + 4, step: 1, value: -6, fmt: (v) => (v < 0 ? 'before the match' : v >= TOTAL ? 'match over' : mmss(v)) },
-    ],
-    readouts: [['cc_p', 'Period'], ['cc_s', 'Step']],
-    more: [
-      ['What happens in init?', 'The code finds every motor, servo and sensor by name and sets them up, but nothing is allowed to move yet. The robot then waits, sometimes for a minute or more, until Start.'],
-      ['Why is TeleOp a loop and Autonomous a list?', 'In TeleOp the robot must keep asking “what are the sticks doing now?”, so the same few lines run again and again, about 50 times a second. Autonomous knows its plan in advance, so it can be written as steps in order. (Inside, those steps are loops too: “keep driving until the encoder says stop”.)'],
-    ],
-    build(st, S, ui) {
-      const X = (t) => -12 + (clamp(t, 0, TOTAL) / TOTAL) * 24;
-      const seg = (a, b, color) => box(X(b) - X(a) - 0.08, 0.3, 1.1, mat(color, { rough: 0.5 }), { r: 0.06, pos: [(X(a) + X(b)) / 2, 0.15, 6] });
-      const f = field(11, 4);
-      f.position.set(-1, 0, -1);
-      const bot = miniBot({ k: 0.8 });
-      const pad = gamepad(1.1);
-      pad.g.position.set(-9.5, 0.6, 2.2); pad.g.rotation.x = 0.35;
-      const padStand = box(4, 0.3, 2.6, mat('#2B2F30', { rough: 0.6 }), { r: 0.08, pos: [-9.5, 0.05, 2.2] });
-      const scr = screen(9.5, 8.2, 760);
-      scr.g.position.set(10.5, 4.8, -2.5); scr.g.rotation.y = -0.45;
-      const mark = group(mesh(new THREE.ConeGeometry(0.42, 0.9, 4), mat(C.white, { glow: C.white, glowPower: 0.3 }), [0, 1.0, 0], [Math.PI, 0, 0]), box(0.08, 0.5, 1.2, C.white, { r: 0, pos: [0, 0.25, 0] }));
-      st.add(f, bot.g, pad.g, padStand, scr.g, seg(0, AUTO, C.teal), seg(AUTO, AUTO + GAP, '#6E7577'), seg(AUTO + GAP, TOTAL, C.volt), mark);
-      st.label('Autonomous 0:30', new THREE.Vector3((X(0) + X(AUTO)) / 2, 0.3, 7.2));
-      st.label('TeleOp 2:00', new THREE.Vector3((X(AUTO + GAP) + X(TOTAL)) / 2, 0.3, 7.2), { tone: 'volt' });
-      const lp = st.label('Hands off', pad.g, { dy: -40 });
-      let acc = 0, lit = -2;
-      return {
-        view: { pos: [0, 17, 31], target: [0, 1.8, 1.6] },
-        groundY: -0.16,
-        tick(dt, time) {
-          if (S.cc_play === 'play') { acc += dt * 6; if (acc >= 1) { const n = Math.floor(acc); acc -= n; ui.set('cc_t', S.cc_t >= TOTAL + 4 ? -6 : S.cc_t + n); } }
-          const t = S.cc_t, auto = t >= 0 && t < AUTO, tele = t >= AUTO + GAP && t < TOTAL, tt = t - AUTO - GAP;
-          mark.position.set(X(t), 0.3, 6);
-          // Autonomous: a fixed plan. TeleOp: wherever the drivers steer.
-          const a = clamp(t, 0, AUTO) / AUTO, d = tele ? tt + (S.cc_play === 'play' ? acc : 0) : t >= TOTAL ? TELE : 0;
-          const ax = -1 + smooth(clamp(a * 2.2 - 1.1, 0, 1)) * 2.4, az = 2.6 - smooth(clamp(a * 2, 0, 1)) * 3.6;
-          const px = ax + Math.sin(d * 0.33) * 2.2 * Math.min(1, d / 6), pz = az - 1 + Math.cos(d * 0.21) * 2.4 * Math.min(1, d / 6) + Math.min(1, d / 6);
-          bot.g.position.set(px, 0, pz);
-          bot.g.rotation.y = -smooth(clamp(a * 2.2 - 1.1, 0, 1)) * 0.9 + Math.sin(d * 0.17) * 1.3 * Math.min(1, d / 6);
-          const moving = auto || tele;
-          for (const w of bot.wheels) w.spin.rotation.x -= moving ? dt * 6 : 0;
-          pad.setStick(0, tele ? Math.sin(d * 0.33) : 0, tele ? Math.cos(d * 0.21) : 0);
-          pad.setStick(1, tele ? Math.sin(d * 0.17) : 0, 0);
-          pad.led.material.emissiveIntensity = tele ? 1.4 : 0.1;
-          lp.text(tele ? 'Drivers in control' : auto ? 'Hands off' : t < 0 ? 'Waiting' : t < AUTO + GAP ? 'Pick up the gamepads' : 'Match over');
-          const now = t < -3 ? 1 : t < 0 ? 1 : t < 1 ? 2 : t < AUTO - 1 ? 3 : t < AUTO ? 4 : t < AUTO + GAP - 1 ? 6 : t < AUTO + GAP + 1 ? 7 : t < TOTAL ? 8 : 9;
-          if (now !== lit) { lit = now; codeOn(scr, 'What the Control Hub is running', LINES, now, now <= 4 ? '#5CC8D3' : '#E8F542'); }
-          const loops = tele ? Math.round(tt * 50) : t >= TOTAL ? TELE * 50 : 0;
-          ui.out('cc_p', t < 0 ? 'Before the match' : auto ? 'Autonomous' : t < AUTO + GAP ? 'Changeover' : tele ? 'Driver controlled' : 'Finished', auto ? `${AUTO - t} s left` : tele ? `${mmss(TOTAL - t)} left` : '');
-          ui.out('cc_o', now <= 4 ? 'Autonomous' : 'TeleOp');
-          ui.out('cc_s', LINES[now].trim().split(' ')[0]);
-          ui.out('cc_l', loops.toLocaleString('en-US'));
-          ui.note(t < 0 ? '<b>Init.</b> The Autonomous OpMode is loaded and has found all its motors. Nothing may move until the buzzer.' : auto ? '<b>Autonomous.</b> Nobody touches a gamepad. The robot follows the steps it was given, using its sensors to stay on course.' : t < AUTO + GAP ? '<b>Changeover.</b> The Autonomous OpMode has stopped. The TeleOp OpMode is in init and the drivers pick up the gamepads.' : tele ? `<b>TeleOp.</b> The loop has run about ${loops.toLocaleString('en-US')} times so far. Each lap reads the sticks and sets the motors.` : '<b>Stop.</b> Time is up. Every motor is set to zero, whatever the sticks are doing.');
-          void time;
-        },
-      };
-    },
-  };
-
   // ------------------------------------------------------------ 2. Names must match
   const WN = ['frontLeft', 'frontRight', 'backLeft', 'backRight'];
   const names = {
@@ -236,14 +168,14 @@ export default function code() {
           lg.text(S.cp_s === 'on' ? 'Target (sensors on)' : 'Target');
           ui.hud(`<span class="chip">White line: the plan</span><span class="chip">Orange dots: where shots really landed</span>`);
           ui.out('cp_n', String(runs));
-          ui.out('cp_m', runs ? `${Math.round(miss)} cm` : '–');
+          ui.out('cp_m', runs ? `${Math.round(miss)} cm` : 'First run…');
           ui.tone('cp_m', !runs ? '' : miss <= 15 ? 'good' : 'warn');
-          ui.out('cp_h', runs ? `${hits} of ${runs}` : '–');
+          ui.out('cp_h', runs ? `${hits} of ${runs}` : '0 of 0');
           ui.note(S.cp_e === 0 ? '<b>A perfect robot.</b> With no slop every run is identical. Real robots are never this tidy.' : S.cp_s === 'on' ? '<b>Sensors on.</b> Each step is measured and corrected, so the shots bunch up tightly around the target.' : '<b>Timing only.</b> Every run ends somewhere different, and the turn error matters most because the shot carries it furthest.', S.cp_s === 'on' || S.cp_e === 0 ? 'good' : '');
         },
       };
     },
   };
 
-  return { title: 'How the code flows', chapters: [clock, names, plan] };
+  return { title: 'How the code flows', chapters: [names, plan] };
 }

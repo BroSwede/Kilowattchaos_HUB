@@ -1,6 +1,6 @@
 // Robot Lab: the public page at /robot-lab. Lists every deep dive the hub has (same registry), no sign-in.
 // Share a single dive with /robot-lab#motor, or one chapter with /robot-lab#hubs:servo.
-import { DIVES, LEVELS, openDive, chapterFor } from './dive/index.js';
+import { DIVES, LEVELS, openDive, chapterFor, resolveDive } from './dive/index.js';
 import { MATCH, GAME_BASICS, ROBOT_RULES, SAFETY, CORE, LINKS, INSPECT, PRE_MATCH, PACK } from './rules-data.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,7 +22,7 @@ document.addEventListener('click', (e) => {
   history.replaceState(null, '', `#${b.dataset.dive}${ch ? `:${ch}` : ''}`);
   start(b.dataset.dive, ch || undefined);
 });
-const fromHash = () => { const [k, ch] = decodeURIComponent(location.hash.slice(1)).split(':'); if (DIVES.some((d) => d.key === k)) start(k, ch || undefined); };
+const fromHash = () => { const [k, ch] = decodeURIComponent(location.hash.slice(1)).split(':'); const now = k && resolveDive(k, ch || undefined); if (now) start(now[0], now[1]); };
 window.addEventListener('hashchange', fromHash);
 fromHash();
 

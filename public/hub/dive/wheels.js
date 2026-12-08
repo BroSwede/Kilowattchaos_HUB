@@ -11,75 +11,6 @@ export function mix(f, s, t) {
 }
 
 export default function wheels() {
-  // ------------------------------------------------------------ 1. Wheel size
-  const size = {
-    id: 'size', tab: 'Wheel size',
-    title: 'One turn of the wheel, one trip round its edge',
-    big: 'Every turn moves a wheel forward by the distance around its edge, so speed is turns times that distance.',
-    lead: 'Roll a wheel one full turn and it moves forward by the distance around its edge: <b>π × diameter</b> (π is about 3.14). A bigger wheel goes further per turn, so the robot is faster.',
-    real: 'Our 104 mm wheels on 312 rpm motors give about 1.7 metres a second.',
-    try: 'Drag the wheel bigger and smaller.',
-    fixed: { wz_rpm: 312 },
-    controls: [
-      { id: 'wz_d', label: 'Wheel diameter', min: 48, max: 140, step: 1, value: 104, unit: ' mm' },
-    ],
-    readouts: [['wz_c', 'One turn moves it', 'π × diameter'], ['wz_v', 'Robot speed', 'turns a second × one turn']],
-    more: [
-      ['Show me the math for our robot', 'Our wheels are 104 mm across. One turn = 3.14 × 104 = <b>327 mm</b>. Our drive motors spin 312 times a minute, which is 5.2 turns a second. 5.2 × 327 mm = 1,700 mm, so about <b>1.7 metres a second</b>. That is top speed with no load. A real robot with weight on it reaches about three quarters of that.'],
-      ['So why not use huge wheels?', 'Because nothing is free. A bigger wheel is a longer lever for the floor to push back on, so the motor has less shove. The robot gets a higher top speed but takes longer to get going, and it loses pushing matches.'],
-    ],
-    build(st, S, ui) {
-      const U = 1 / 35; // scene units per millimetre
-      const w = mecanumWheel(104 * U / 2, 0.8, 1);
-      const car = group(w.g);
-      w.g.rotation.y = Math.PI / 2;
-      const mark = cyl(0.09, 0.9, mat(C.volt, { glow: true, glowPower: 0.8 }), { axis: 'x', seg: 10 });
-      w.spin.add(mark);
-      const floor = box(23, 0.2, 6, mat('#8D9391', { rough: 0.9 }), { r: 0.04, pos: [0, -0.1, 0] });
-      const ruler = group();
-      for (let i = 0; i <= 14; i++) {
-        ruler.add(box(i % 10 === 0 ? 0.1 : 0.05, 0.02, i % 10 === 0 ? 1.3 : i % 2 ? 0.45 : 0.8, C.white, { r: 0, pos: [-10 + i * 50 * U, 0.012, 2.0] }));
-      }
-      const tape = box(1, 0.05, 0.5, mat(C.volt, { glow: true, glowPower: 0.35 }), { r: 0, pos: [0, 0.03, 0] });
-      const end = box(0.08, 0.5, 0.7, C.ink, { r: 0, pos: [0, 0.25, 0] });
-      st.add(floor, ruler, tape, end, car);
-      st.label('0', new THREE.Vector3(-10, 0, 3.1));
-      st.label('0.5 m', new THREE.Vector3(-10 + 500 * U, 0, 3.1));
-      const lt = st.label('One turn', tape, { dy: 26, tone: 'volt' });
-      const ld = st.label('104 mm', w.g, { dy: -84 });
-      let x = 0;
-      return {
-        view: { pos: [0, 8, 29], target: [0, 1.2, 0] },
-        groundY: -0.2,
-        handles: [{ id: 'wz_d', obj: w.g, hint: 'Drag to resize', dy: -20, span: 200 }],
-        tick(dt) {
-          const d = S.wz_d, rpm = S.wz_rpm, c = Math.PI * d, v = (rpm / 60) * c / 1000;
-          const k = d / 104, R = (d / 2) * U, cu = c * U;
-          w.g.scale.setScalar(k);
-          mark.position.set(0, -52 * U + 0.06, 0);
-          // Shown 4 times slower than real life, so the eye can follow one turn.
-          x += (v * 1000 * U * dt) / 4;
-          if (x > 21.5) x = 0;
-          car.position.set(-10 + x, R, 0);
-          w.spin.rotation.x = x / R;
-          const turns = Math.floor(x / cu);
-          const x0 = -10 + turns * cu;
-          tape.scale.x = cu; tape.position.x = clamp(x0 + cu / 2, -30, 30);
-          tape.visible = end.visible = x0 + cu < 11.4;
-          end.position.x = x0 + cu;
-          lt.text(`One turn = ${Math.round(c)} mm`);
-          ld.text(`${d} mm across`);
-          ui.hud(`<span class="chip">Shown <b>4×</b> slower than real life</span><span class="chip"><b>${(rpm / 60).toFixed(1)}</b> turns a second</span>`);
-          ui.out('wz_c', `${Math.round(c)} mm`, `3.14 × ${d} mm`);
-          ui.out('wz_v', `${v.toFixed(2)} m/s`, `${(rpm / 60).toFixed(1)} × ${Math.round(c)} mm`);
-          ui.out('wz_f', `${(v * 3.281).toFixed(1)} ft/s`);
-          ui.out('wz_x', v > 0.01 ? `${(3.66 / v).toFixed(1)} s` : 'never');
-          ui.note(d === 104 && rpm === 312 ? 'These are <b>our robot’s numbers</b>: 104 mm goBILDA mecanum wheels on 312 rpm Yellow Jacket motors. About 1.7 m/s flat out.' : rpm === 0 ? 'Motor stopped. No turns, no distance.' : `Each turn lays down ${Math.round(c)} mm of floor. ${(rpm / 60).toFixed(1)} turns every second makes ${v.toFixed(2)} metres a second.`);
-        },
-      };
-    },
-  };
-
   // ------------------------------------------------------------ 2. One mecanum wheel
   const roller = {
     id: 'roller', tab: 'The rollers',
@@ -195,7 +126,7 @@ export default function wheels() {
       let yaw = 0;
       const pos = new THREE.Vector3(), dir = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
       return {
-        view: { pos: [0, 16, 13.5], target: [0, 0, 1.2] },
+        view: { pos: [0, 12.5, 10.5], target: [0, 0, 0.5] },
         groundY: -0.16,
         change(id) {
           if (id === 'wf_move') { pos.set(0, 0, 0); yaw = 0; }
@@ -207,8 +138,9 @@ export default function wheels() {
           dir.set(vs * 0.75, 0, -vf).applyAxisAngle(Y, yaw);
           pos.addScaledVector(dir, dt * 3.4);
           // Off one edge, back on at the other: the field here is only a patch.
-          if (pos.x > 7.2) pos.x = -7.2; if (pos.x < -7.2) pos.x = 7.2;
-          if (pos.z > 4.6) pos.z = -7; if (pos.z < -7) pos.z = 4.6;
+          // Kept close to the middle, so the robot is always in the picture.
+          if (pos.x > 3.6) pos.x = -3.6; if (pos.x < -3.6) pos.x = 3.6;
+          if (pos.z > 2.2) pos.z = -2.6; if (pos.z < -2.6) pos.z = 2.2;
           bot.g.position.copy(pos); bot.g.rotation.y = yaw;
           p.forEach((v, i) => {
             bot.wheels[i].spin.rotation.x -= v * dt * 5.5;
@@ -286,5 +218,5 @@ export default function wheels() {
     },
   };
 
-  return { title: 'Mecanum wheels', chapters: [size, roller, four, tank] };
+  return { title: 'Mecanum wheels', chapters: [roller, four, tank] };
 }

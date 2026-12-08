@@ -3,6 +3,7 @@
 import { THREE, C, mat, metal, plastic, mesh, cyl, box, ball, group, clamp, lerp, TAU } from './kit.js';
 import { miniMotor } from './motor.js';
 import { mecanumWheel, miniBot, field, gamepad, screen, graph, flatArrow, fmt } from './works.js';
+import code from './code.js';
 
 // Joystick shaping: ignore tiny values (deadzone), then bend the rest (power 1, 2 or 3) keeping the sign.
 export function shape(x, dead, pow) {
@@ -124,9 +125,11 @@ export default function math() {
       { id: 'ml_ms', label: 'One lap of the loop takes', min: 10, max: 300, step: 10, value: 20, unit: ' ms' },
     ],
     readouts: [['ml_hz', 'Laps per second'], ['ml_over', 'Stopped past the line by', 'this run']],
+    moreMax: 3,
     more: [
       ['What makes a loop slow?', 'Anything that waits. <code>sleep(500)</code> freezes the whole loop for half a second. Reading many sensors one by one, or doing camera vision every lap, adds up too.'],
       ['Where is the loop in our code?', 'In a LinearOpMode it is <code>while (opModeIsActive()) { ... }</code>. Everything inside the curly brackets is one lap.'],
+      ['What do Init, Start and Stop do to it?', '<b>Init</b> runs the lines above the loop once: the code finds every motor and sensor by name, and nothing may move yet. <b>Start</b> lets the loop begin. <b>Stop</b> ends it, and the hub cuts power to every motor. TeleOp is a loop because it must keep asking what the sticks are doing. Autonomous is more like a list: do this, then this, then stop.'],
     ],
     build(st, S, ui) {
       const U = 0.1; // scene units per centimetre
@@ -333,7 +336,7 @@ export default function math() {
           let u = 0;
           if (state === 'go') {
             if (S.md_how === 'bang') u = left > 0 ? S.md_pow : 0;
-            else u = left > 4 ? clamp(left / 420, 0.07, S.md_pow) : 0;
+            else u = left > 4 ? clamp(left / 1500, 0.06, S.md_pow) : 0; // starts easing off about 70 cm out
             if (u === 0) { state = 'coast'; }
           }
           // Motors in BRAKE mode: the robot loses speed quickly, but not instantly.
@@ -355,11 +358,12 @@ export default function math() {
           ui.out('md_n', Math.round(ticks).toLocaleString('en-US'), `${(x * 100).toFixed(0)} cm so far`);
           ui.out('md_e', state === 'go' ? '…' : `${Math.abs(miss).toFixed(1)} cm`, state === 'go' ? '' : miss >= 0 ? 'too far' : 'short');
           ui.tone('md_e', state === 'go' ? '' : Math.abs(miss) > 4 ? 'warn' : 'good');
-          ui.note(S.md_how === 'bang' ? (state === 'go' ? 'Full power until the encoder reaches the target count, then power 0.' : `The count was reached on the line, but the robot was still doing ${fmt(S.md_pow * 1.7, 1)} m/s. It <b>coasted ${Math.max(0, miss).toFixed(0)} cm</b> past. The orange strip shows the miss.`) : (state === 'go' ? 'Power = kP × ticks left. Watch the power number fall as the robot nears the flag.' : `By slowing down over the last 25 cm it arrived with almost no speed left: <b>${Math.abs(miss).toFixed(1)} cm</b> off.`), state !== 'go' && Math.abs(miss) > 4 ? 'warn' : '');
+          ui.note(S.md_how === 'bang' ? (state === 'go' ? 'Full power until the encoder reaches the target count, then power 0.' : `The count was reached on the line, but the robot was still doing ${fmt(S.md_pow * 1.7, 1)} m/s. It <b>coasted ${Math.max(0, miss).toFixed(0)} cm</b> past. The orange strip shows the miss.`) : (state === 'go' ? 'Power = kP × ticks left. Watch the power number fall as the robot nears the flag.' : `By easing off over the last 70 cm it arrived with almost no speed left: <b>${Math.abs(miss).toFixed(1)} cm</b> off.`), state !== 'go' && Math.abs(miss) > 4 ? 'warn' : '');
         },
       };
     },
   };
 
-  return { title: 'Algorithms and math', chapters: [stick, loopCh, pid, drive] };
+  // The two code chapters (names that must match, planning an autonomous) close this explainer.
+  return { title: 'Code and math', chapters: [stick, loopCh, pid, drive, ...code().chapters] };
 }
