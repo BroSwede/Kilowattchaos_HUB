@@ -8,6 +8,9 @@ const config: NextConfig = {
     return [
       { source: '/biobuzz-xr', destination: '/biobuzz-xr/index.html' },
       { source: '/biobuzz-xr/', destination: '/biobuzz-xr/index.html' },
+      // Flower scoop options for the team: a static page in public/flower-scoop, open without sign-in.
+      { source: '/flower-scoop', destination: '/flower-scoop/index.html' },
+      { source: '/flower-scoop/', destination: '/flower-scoop/index.html' },
     ];
   },
   // The short link to hand to another team: straight to the trails on the public Robot Lab page.
