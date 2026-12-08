@@ -24,6 +24,8 @@ import { createFx } from './fx.js';
 import { playIntro } from './intro.js';
 import { cellFrames, hivePivot } from './field/hive.js';
 import { FLOWER, BALL as BALLS_SPEC, HIVE as HIVE_SPEC } from './field/fieldSpec.js';
+import { readFtcPads, PAD_KEYS } from './code/pads.js';
+import { buildVenue } from './venue.js';
 
 // ---------------------------------------------------------------- Field and robot numbers (metres, seconds)
 const IN = 0.0254;
@@ -57,11 +59,11 @@ const TIERS = {
 };
 const TIER_ORDER = ['solo', 'easy', 'medium', 'hard'];
 const TIER_KEY = 'kwc-play-tier';
-// A match is two against two: a partner on our red alliance and two robots on blue. Signs carry made-up labels.
+// A match is two against two: a partner on our red alliance and two robots on blue. Their number signs carry made-up team numbers.
 const BOT_STARTS = [
-  { id: 'partner', alliance: 'red', label: 'ALLY', x: -30 * IN, z: 63 * IN, th: Math.PI },
-  { id: 'opp1', alliance: 'blue', label: 'CPU 1', x: -30 * IN, z: -63 * IN, th: 0 },
-  { id: 'opp2', alliance: 'blue', label: 'CPU 2', x: 30 * IN, z: -63 * IN, th: 0 },
+  { id: 'partner', alliance: 'red', label: 'ALLY', number: '52110', x: -30 * IN, z: 63 * IN, th: Math.PI },
+  { id: 'opp1', alliance: 'blue', label: 'CPU 1', number: '58342', x: -30 * IN, z: -63 * IN, th: 0 },
+  { id: 'opp2', alliance: 'blue', label: 'CPU 2', number: '61007', x: 30 * IN, z: -63 * IN, th: 0 },
 ];
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 const G = 9.81;
@@ -120,15 +122,29 @@ function makeBot(gltf) {
 // the wrap-around dash guards, the sign cradles with their slotted protectors, the 37690 number signs, the REV
 // Control Hub and Expansion Hub standing inside the cradles, and the wiring. Nothing here is drawn by hand:
 // scripts bake the exported bodies into the robot's frame, within 0.03 mm for laptops and 0.3 mm for phones
-// and the computer-driven robots. Those robots carry a blank plate in their alliance colour.
-const bluePlate = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.03, 0.09, 0.4), roughness: 0.6 });
-function addAddons(parent, { full = false, alliance = 'red', own = true } = {}) {
-  loadGlbGz(`/hub/play/model/${full ? 'addons-full' : 'addons'}.glb.gz.bin`).then((gl) => {
-    const g = gl.scene.clone(true);
-    g.traverse((o) => { if (o.isMesh && alliance === 'blue' && o.material.name === 'plate') o.material = bluePlate; });
-    if (!own) for (const n of ['digits', 'wires']) { const d = g.getObjectByName(n); if (d) d.visible = false; }
-    parent.add(g);
-  }).catch((err) => console.error(err));
+// for phones. Only our robot wears them. The computer-driven robots are plain kit robots with a number sign on
+// each side, the way most teams run a StarterBot.
+function addAddons(parent, { full = false } = {}) {
+  loadGlbGz(`/hub/play/model/${full ? 'addons-full' : 'addons'}.glb.gz.bin`).then((gl) => { parent.add(gl.scene.clone(true)); }).catch((err) => console.error(err));
+}
+// A team number sign for the other robots: a thin plate in the alliance colour standing on each side rail, white
+// digits, the size the rules ask for (at least 6.5 by 2.5 inches).
+function numberSigns(number, alliance) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 192;
+  const g = c.getContext('2d');
+  g.fillStyle = alliance === 'red' ? '#8f2418' : '#1d3a8c'; g.fillRect(0, 0, 512, 192);
+  g.fillStyle = '#f1f0ea'; g.font = '800 150px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(number, 256, 104, 470);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62 }), edge = new THREE.MeshStandardMaterial({ color: alliance === 'red' ? '#8f2418' : '#1d3a8c', roughness: 0.62 });
+  const geo = new THREE.BoxGeometry(0.19, 0.072, 0.004);
+  const out = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const m = new THREE.Mesh(geo, [edge, edge, edge, edge, face, edge]);
+    m.position.set(side * 0.186, 0.142 + 0.036, 0); m.rotation.y = side * Math.PI / 2;
+    out.add(m);
+  }
+  return out;
 }
 
 // Mecanum mixing, the same lines that sit in most FTC TeleOp code.
@@ -229,6 +245,7 @@ export function mountGame(host, opts = {}) {
     </div>
     <button class="btn ghost pill sm" type="button" data-act="tier" title="Who else is on the field in a match">Robots: Easy</button>
     <button class="btn ghost pill sm" type="button" data-act="reset">${ic('reset')}Start over</button>
+    <button class="btn ghost pill sm" type="button" data-act="code" aria-pressed="false" title="Run your own FTC Java on this robot">${ic('code')}Your code</button>
     <span class="cap" data-o="best"></span>
     <span class="play-spacer"></span>
     <button class="btn ghost pill sm" type="button" data-act="intake2" aria-pressed="true">${ic('zap')}Intake on</button>
@@ -304,23 +321,12 @@ export function mountGame(host, opts = {}) {
     for (const h of Object.values(hives)) setTilt(h.alliance, h.tilt);
   }).catch((err) => console.error(err));
   // ---------------------------------------------------------------- Around the field
-  // Kept as quiet as the rest of the hub: the field stands on a soft pool of floor that fades into the page
-  // behind it, in the theme's own warm gray. Nothing else: no crowd, no light show.
-  const fc = document.createElement('canvas'); fc.width = fc.height = 256;
-  const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace;
-  const apron = new THREE.Mesh(new THREE.CircleGeometry(10, 64), new THREE.MeshBasicMaterial({ map: ftex, transparent: true, depthWrite: false, toneMapped: false }));
-  apron.rotation.x = -Math.PI / 2; apron.position.y = -0.016; apron.renderOrder = -1;
-  field.add(apron);
-  function paintArena() {
-    const g = fc.getContext('2d');
-    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 256, 256);
-    g.fillStyle = getComputedStyle(stage).getPropertyValue('--divider').trim() || '#CFCFC6'; g.fillRect(0, 0, 256, 256);
-    const fade = g.createRadialGradient(128, 128, 50, 128, 128, 128);
-    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.35, 'rgba(0,0,0,.8)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, 256, 256);
-    ftex.needsUpdate = true;
-  }
-  paintArena();
+  // A league meet hall in the hub's own muted colours (venue.js): sealed concrete with taped alliance stations,
+  // pipe and drape, a lighting truss, belt barriers, the scoring table and a score screen. No crowd, no light show.
+  const venue = buildVenue(stage, { F });
+  field.add(venue.group);
+  scene.fog = new THREE.Fog(venue.haze, 11, 40);
+  function paintArena() { venue.paint(); scene.fog.color.set(venue.haze); }
   const themeWatch = new MutationObserver(paintArena);
   themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
   const themeMq = matchMedia('(prefers-color-scheme: dark)');
@@ -403,7 +409,7 @@ export function mountGame(host, opts = {}) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(2 * HALF, 0.3, 2 * HALF), new THREE.MeshStandardMaterial({ color: d.alliance === 'red' ? '#c2352b' : '#24408f', transparent: true, opacity: 0.5, roughness: 0.6 }));
     box.position.y = 0.15;
     g.add(box, shadow.clone(), ringOf(d.alliance === 'red' ? '#C2391F' : '#2F55C4'));
-    addAddons(g, { alliance: d.alliance, own: false });
+    g.add(numberSigns(d.number, d.alliance));
     return { ...d, def: d, g, box, piv: [], on: false, vx: 0, vy: 0, w: 0, wheels: [0, 0, 0, 0], wheelV: [0, 0, 0, 0], speed: 1, held: 0, load: [], intake: true, bonk: 0, leave: false, autoPark: false, telePark: false, ai: null };
   });
   const live = [];   // the robots on the field right now, ours first
@@ -614,6 +620,8 @@ export function mountGame(host, opts = {}) {
   try { const tv = localStorage.getItem(TIER_KEY); if (TIER_ORDER.includes(tv)) S.tier = tv; } catch (e) { /* fine */ }
   const ballSpeed = () => 0.5 * (S.rpm / 60) * Math.PI * FLY_D; // the ball rolls along the hood at half the rim speed
   function resetGame() {
+    if (lab) lab.reset();
+    autoHold = false;
     S.x = START.x; S.z = START.z; S.th = START.th; S.vx = S.vy = S.w = 0;
     S.score = 0; S.shots = 0; S.cooldown = 0; S.clock = MATCH_S; S.running = true;
     S.garden = { red: 0, blue: 0 }; S.leave = S.autoPark = S.telePark = false; S.t = 0; S.auto = null; S.emote = null;
@@ -652,10 +660,7 @@ export function mountGame(host, opts = {}) {
   // Big moments: a message, the HUD, and a sketch effect.
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   function event(type, b) {
-    if (type === 'launch') {
-      const [fx2, fz2] = fwd();
-      fx.add('launch', { at: V(S.x - fx2 * 0.15, 0.35, S.z - fz2 * 0.15), to: V(S.x - fx2 * 0.6, 0.6, S.z - fz2 * 0.6) });
-    } else if (type === 'score') {
+    if (type === 'score') {
       fx.add('score', { at: b.p.clone(), text: '+2' });
       const h = hives.red, need = Math.max(0, TIP_MASS - h.mass - h.staged * NECTAR_M);
       say(need > 0 ? `In the CELL, +2. About ${Math.ceil(need / POLLEN_M)} more POLLEN and the HIVE tips.` : 'In the CELL, +2.');
@@ -665,9 +670,6 @@ export function mountGame(host, opts = {}) {
     } else if (type === 'tipBlue') {
       fx.add('score', { at: hives.blue.cellAt.c.clone(), text: '+20' });
       say('The blue alliance tipped their HIVE: +20 for them.');
-    } else if (type === 'pick') {
-      const [fx2, fz2] = fwd();
-      fx.add('pick', { at: V(S.x + fx2 * 0.26, 0.08, S.z + fz2 * 0.26), color: b && b !== 'pollen' ? (b === 'red' ? '#D9573F' : '#5C7FE0') : undefined });
     }
     hud();
   }
@@ -679,8 +681,13 @@ export function mountGame(host, opts = {}) {
   const typing = () => { const a = document.activeElement; return a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyF']);
   let stageActive = false; // keys drive the robot once the player has clicked or tapped the game
+  // ---- Your code: while an OpMode from the code panel runs, it owns the robot. `coder.step(dt)` runs one slice of
+  // the program each physics step and leaves four wheel speeds in coderWheels; the keyboard, the touch sticks and
+  // real controllers become gamepad1 and gamepad2 for the program instead of driving the robot directly.
+  let coder = null, coderWheels = null, autoHold = false, lab = null, labLoading = null, codePads = { g1: {}, g2: {} }, padOverride = null, touchA = false;
   function onKeyDown(e) {
     if (typing() || !stageActive || !visible) return;
+    if (coder) { if (PAD_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); } return; }
     if (S.parts) {
       const k = { ArrowRight: 1, ArrowDown: 1, KeyD: 1, ArrowLeft: -1, ArrowUp: -1, KeyA: -1 }[e.code];
       if (k) { goStop(S.stop + k); e.preventDefault(); return; }
@@ -741,6 +748,10 @@ export function mountGame(host, opts = {}) {
     aimBtn.addEventListener('pointerdown', on); aimBtn.addEventListener('pointerup', off); aimBtn.addEventListener('pointercancel', off); aimBtn.addEventListener('pointerleave', off);
   }
 
+  {
+    const b = $a('shoot'), off = () => { touchA = false; };
+    b.addEventListener('pointerdown', () => { touchA = true; }); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  }
   let touchAim = false;
   function readPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -788,7 +799,7 @@ export function mountGame(host, opts = {}) {
       x = fx; y = fy;
     }
     const k = (inp.k !== undefined ? inp.k : o.speed) * (inp.slow ? 0.45 : 1);
-    o.wheels = mecanum(y * k, x * k, r * k);
+    o.wheels = inp.wheels ? inp.wheels.map((v) => clamp(v || 0, -1, 1)) : mecanum(y * k, x * k, r * k);
     const [fl, fr, bl, br] = o.wheels;
     const tvy = ((fl + fr + bl + br) / 4) * VMAX, tvx = ((fl - fr - bl + br) / 4) * VMAX * 0.85, tw = ((fl - fr + bl - br) / 4) * WMAX * (inp.boost || 1);
     const a = 1 - Math.exp(-dt / 0.12);
@@ -834,7 +845,7 @@ export function mountGame(host, opts = {}) {
 
   // Aim help, like the Unity game: if the back of the robot points roughly at our raised CELL, the launcher
   // corrects the direction and picks the speed that lands it. Off, the flywheel speed slider decides.
-  function shotFor(x, z, th, hive = hives.red, assist = S.assist) {
+  function shotFor(x, z, th, hive = hives.red, assist = S.assist && !coder) {
     const fx = Math.sin(th), fz = Math.cos(th), rx = -Math.cos(th), rz = Math.sin(th), L = LAUNCH_AT;
     const ex = new THREE.Vector3(x + rx * L.x + fx * L.z, L.y, z + rz * L.x + fz * L.z);
     let v = ballSpeed(), dx = -fx, dz = -fz, assisted = false;
@@ -849,12 +860,13 @@ export function mountGame(host, opts = {}) {
     }
     return { ex, v, dx, dz, assisted };
   }
-  function launch(auto) {
-    if (S.held <= 0) { if (!auto) say('Nothing to launch. Drive the front of the robot into a ball first.'); return; }
+  function launch(auto, raw) {
+    // raw: fed by the player's own code, so no aim help. The ball leaves at whatever speed the wheel has.
+    if (S.held <= 0) { if (!auto && !raw) say('Nothing to launch. Drive the front of the robot into a ball first.'); return; }
     if (S.cooldown > 0) return;
     const kind = S.load.shift() || 'pollen';
     const [fx, fz] = fwd(), [rx, rz] = right();
-    const sh = shotFor(S.x, S.z, S.th, hives.red, S.assist || !!auto);
+    const sh = shotFor(S.x, S.z, S.th, hives.red, raw ? false : S.assist || !!auto);
     if (sh.assisted) S.rpm = (sh.v / (0.5 * Math.PI * FLY_D)) * 60;
     const b = addBall(kind, sh.ex.x, sh.ex.y, sh.ex.z, 'air');
     if (!b) return;
@@ -1030,6 +1042,7 @@ export function mountGame(host, opts = {}) {
   orbit.maxPolarAngle = Math.PI * 0.49;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let camInit = false, camHead = 0;
+  let dbgCam = null;   // tests: a camera fixed to the robot, to look at its parts up close
   function camGoal(out, look, dt) {
     if (S.cam === 'driver') { if (coarse) { out.set(0, 2.9, F + 1.9); look.set(0, 0, 0.25); } else { out.set(0, 2.6, F + 1.85); look.set(0, 0.1, 0.2); } }
     else if (S.cam === 'top') { out.set(0, 6.3, 0.35); look.set(0, 0, 0); }
@@ -1043,6 +1056,7 @@ export function mountGame(host, opts = {}) {
   let fly = null; // camera move between tour stops
   const tourTarget = new THREE.Vector3(), tourLocal = new THREE.Vector3(0, 0.15, 0);
   function updateCam(dt, now) {
+    if (dbgCam) { const mw = (dbgCam.who ? bots[dbgCam.who - 1].g : robot).matrixWorld; camera.position.copy(dbgCam.p).applyMatrix4(mw); camera.lookAt(tmp.copy(dbgCam.t).applyMatrix4(mw)); return; }
     if (S.parts) {
       tourTarget.copy(tourLocal).applyMatrix4(robot.matrixWorld);
       if (fly) {
@@ -1279,6 +1293,7 @@ export function mountGame(host, opts = {}) {
     $a('tier').textContent = `Robots: ${S.tier === 'solo' ? 'none' : TIERS[S.tier].name}`;
     const b = best();
     $o('best').textContent = b ? `Best match on this device: ${b}` : '';
+    venue.board({ mode: match ? 'match' : 'free', red: S.score, blue: vs ? S.blue : null, clock: $o('clock').textContent, phase: { auto: 'AUTONOMOUS', ready: 'GET READY', teleop: 'TELEOP', over: 'FINAL' }[S.phase] || '' });
     opts.onHud && opts.onHud(S);
   }
   // A small live panel over the game: wheel powers, flywheel and how full our up CELL is.
@@ -1513,7 +1528,8 @@ export function mountGame(host, opts = {}) {
   // 30 s of autonomous (hands off: our robot runs its own routine), 8 s to pick up the controllers, 2:00 of TeleOp.
   const hands = () => S.mode !== 'match' || S.phase === 'teleop';   // does the driver have the robot right now?
   function setPhase(p) {
-    S.phase = p;
+    S.phase = p; autoHold = false;
+    if (lab) lab.phase(p);
     if (p === 'auto') {
       fx.add('shout', { text: 'AUTO!' });
       say(S.tier === 'solo' ? 'Autonomous: 30 seconds, hands off. The robot runs its own program.' : 'Autonomous: 30 seconds, hands off. You are 37690 with the yellow ring, ALLY is your partner, CPU 1 and CPU 2 play for blue.', 5200);
@@ -1592,6 +1608,62 @@ export function mountGame(host, opts = {}) {
     host.querySelectorAll('[data-cam]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cam === c)));
     if (c === 'driver') say('Driver view: this is what you see standing at the field wall in a real match.');
   }
+  // ---------------------------------------------------------------- Your code
+  // What a program from the code panel can do to the robot: read where it is and how its wheels turn, set four
+  // wheel speeds, spin the launcher, run the intake and feed a ball. Everything else stays the game's physics.
+  const tagP = new THREE.Vector3(), tagN = new THREE.Vector3();
+  let codeSaved = null;
+  const codeBot = {
+    pose: () => S, vel: () => S, wheelV: () => S.wheelV,
+    setWheels(a) { coderWheels = a; },
+    setFlywheel(rpm) { S.rpmTarget = rpm; S.flyOn = rpm > 1; },
+    rpm: () => S.rpm,
+    setIntake(on) { if (on !== S.intake) setIntake(on); },
+    feed() { if (S.running && !S.parts) launch(false, true); },
+    held: () => S.held,
+    tags() {
+      const out = [];
+      for (const m of fo.tagMeshes) {
+        m.getWorldPosition(tagP); m.getWorldDirection(tagN);
+        out.push({ id: m.userData.tagId, x: tagP.x, y: tagP.y, z: tagP.z, nx: tagN.x, ny: tagN.y, nz: tagN.z });
+      }
+      return out;
+    },
+    telemetry(lines) { if (lab) lab.telemetry(lines); },
+  };
+  const codeApi = {
+    bot: codeBot, start: START,
+    pads: () => codePads,
+    pose: () => ({ x: S.x, z: S.z, th: S.th }),
+    mode: () => S.mode, phase: () => S.phase,
+    say,
+    /** A program takes the robot. step(dt) is called every physics step until end(). */
+    begin(step, toStart) {
+      if (!codeSaved) codeSaved = { rpmTarget: S.rpmTarget, flyOn: S.flyOn, intake: S.intake };
+      if (toStart && S.mode !== 'match') { S.x = START.x; S.z = START.z; S.th = START.th; S.vx = S.vy = S.w = 0; camInit = false; }
+      S.auto = null; S.emote = null; hideGoto(); keys.clear();
+      if (S.parts) setParts(false);
+      S.rpmTarget = 0; S.flyOn = false;
+      coderWheels = null; coder = { step };
+      stage.classList.add('is-coding');
+    },
+    /** hold: the player's own autonomous ran in this match, so the robot waits where it stopped until TeleOp. */
+    end(hold) {
+      coder = null; coderWheels = null; keys.clear();
+      autoHold = !!hold && S.mode === 'match' && S.phase === 'auto';
+      if (codeSaved) { S.rpmTarget = codeSaved.rpmTarget; S.flyOn = codeSaved.flyOn; if (codeSaved.intake !== S.intake) setIntake(codeSaved.intake); codeSaved = null; }
+      stage.classList.remove('is-coding');
+    },
+    focus() { stage.focus({ preventScroll: true }); stageActive = true; },
+  };
+  function openLab() {
+    if (lab) { lab.toggle(); return; }
+    if (labLoading) return;
+    $a('code').classList.add('is-busy');
+    labLoading = import('./code/lab.js').then((m) => { lab = m.mountLab(host, codeApi); lab.toggle(true); })
+      .catch((err) => { console.error(err); say('The code panel could not load. Check your connection and try again.'); labLoading = null; })
+      .finally(() => $a('code').classList.remove('is-busy'));
+  }
   function setMode(m) {
     S.mode = m;
     host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
@@ -1607,6 +1679,7 @@ export function mountGame(host, opts = {}) {
     if (k === 'parts') setParts(!S.parts);
     else if (k === 'reset' || k === 'again') { if (S.mode === 'match') startMatch(false); else resetGame(); }
     else if (k === 'closeEnd') $o('end').hidden = true;
+    else if (k === 'code') openLab();
     else if (k === 'tier') setTier(TIER_ORDER[(TIER_ORDER.indexOf(S.tier) + 1) % TIER_ORDER.length]);
     else if (k === 'skipAuto') { if (S.phase === 'auto') { setPhase('ready'); S.trans = 3; hud(); } }
     else if (k === 'shoot') { wantShot = true; }
@@ -1626,18 +1699,17 @@ export function mountGame(host, opts = {}) {
 
   // ---------------------------------------------------------------- Loop
   let raf = 0, last = 0, acc = 0, visible = true, onScreen = true, covered = false, slowFrames = 0, frames = 0, dprStep = 0;
-  let gardenTick = 0, driftT = 0, speedT = 0, bonkT = 0, wasStill = true;
+  let gardenTick = 0, speedT = 0, bonkT = 0;
   const ZERO = { x: 0, y: 0, r: 0, slow: false, robot: true };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), hidePos = new THREE.Vector3(0, -5, 0);
   // Emotes: 1 spin, 2 wiggle, 3 hop (d-pad left, right, down on a gamepad; the Emote button on a phone).
   const EMOTES = ['spin', 'wiggle', 'hop'];
   let emoteNext = 0;
   function emote(type) {
-    if (S.parts || !S.running || S.emote || !hands()) return;
+    if (S.parts || !S.running || S.emote || !hands() || coder) return;
     type = type || EMOTES[emoteNext++ % 3];
     S.emote = { type, t: 0, th0: S.th };
     S.auto = null; hideGoto();
-    fx.add('emote', { at: robot.position.clone().setY(0.25), text: { spin: 'SPIN!', wiggle: 'WIGGLE!', hop: 'HOP!' }[type] });
   }
   function emoteInput(dt) {
     const e = S.emote;
@@ -1675,7 +1747,11 @@ export function mountGame(host, opts = {}) {
     const go = S.running && S.phase !== 'ready' && S.phase !== 'over';   // robots may move
     acc += dt;
     while (acc >= 1 / 120) {
-      if (S.phase === 'auto' && S.mode === 'match') stepDrive(1 / 120, go && !S.parts ? brain(S, 1 / 120) : ZERO);
+      if (coder) {
+        // The program runs even while the robot may not move (the Driver Station's Init), but its wheels only turn when it may.
+        coder.step(1 / 120);
+        stepDrive(1 / 120, go && !S.parts && coder ? { x: 0, y: 0, r: 0, robot: true, wheels: coderWheels || [0, 0, 0, 0] } : ZERO);
+      } else if (S.phase === 'auto' && S.mode === 'match') stepDrive(1 / 120, go && !S.parts && !autoHold ? brain(S, 1 / 120) : ZERO);
       else {
         const ei = emoteInput(1 / 120), ai = ei ? null : autoInput(1 / 120);
         if (ai) ai.robot = true;
@@ -1693,33 +1769,25 @@ export function mountGame(host, opts = {}) {
     if (!visible) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
-    const pad = readPad();
+    const pad = coder ? null : readPad();
+    if (coder) codePads = padOverride || readFtcPads(keys, typing() || !stageActive ? null : { move: stick.move, turn: stick.turn, a: touchA, aim: touchAim });
     const mine = hands();
-    let inp = S.parts || !S.running || !mine ? ZERO : input(pad);
+    let inp = S.parts || !S.running || !mine || coder ? ZERO : input(pad);
     // Touching the controls takes over from a click-to-drive move.
     if (S.auto && !S.parts && Math.abs(inp.x) + Math.abs(inp.y) + Math.abs(inp.r) > 0.1) { S.auto = null; hideGoto(); }
-    if (wantShot && !S.parts && S.running && mine) launch();
+    if (wantShot && !S.parts && S.running && mine && !coder) launch();
     wantShot = false;
     advance(dt, inp);
-    // Driving effects, drawn big: streaks and sparks when sliding or spinning, speed lines when really moving,
-    // a kick of lightning when the robot takes off from a stop, and stars when it bonks a wall.
-    driftT -= dt; speedT -= dt; bonkT -= dt;
+    // Driving effects, kept quiet: a few speed lines trailing behind the robot when it is really moving, and a
+    // small bonk where it hits a wall. Nothing is drawn over the robot.
+    speedT -= dt; bonkT -= dt;
     if (!S.parts) {
       const [fx2, fz2] = fwd(), [rx2, rz2] = right(), vx = fx2 * S.vy + rx2 * S.vx, vz = fz2 * S.vy + rz2 * S.vx, sp = Math.hypot(vx, vz), ux = vx / (sp || 1), uz = vz / (sp || 1);
-      if (driftT <= 0 && (Math.abs(S.vx) > 0.55 || Math.abs(S.w) > 1.5)) {
-        driftT = 0.05;
-        const side = Math.random() < 0.5 ? -1 : 1, end = Math.random() < 0.5 ? -1 : 1;
-        const at = V(S.x + rx2 * HALF * side + fx2 * HALF * 0.8 * end, 0.04, S.z + rz2 * HALF * side + fz2 * HALF * 0.8 * end);
-        fx.add('drift', { at, to: V(at.x - ux * 0.4 + rx2 * S.w * 0.06 * end, 0.04, at.z - uz * 0.4 + rz2 * S.w * 0.06 * end) });
+      if (speedT <= 0 && sp > 1.1) {
+        speedT = 0.09;
+        fx.add('speed', { at: V(S.x - ux * 0.32, 0.1, S.z - uz * 0.32), to: V(S.x - ux * 0.8, 0.1, S.z - uz * 0.8) });
       }
-      if (speedT <= 0 && sp > 0.95) {
-        speedT = 0.06;
-        fx.add('speed', { at: V(S.x - ux * 0.2, 0.12, S.z - uz * 0.2), to: V(S.x - ux * 0.7, 0.12, S.z - uz * 0.7), hot: sp > 1.35 });
-      }
-      const push = Math.hypot(inp.x, inp.y);
-      if (push > 0.6 && wasStill && sp < 0.35) { fx.add('peel', { at: V(S.x, 0.05, S.z), to: V(S.x - ux, 0.05, S.z - uz) }); wasStill = false; }
-      if (sp < 0.08 && push < 0.2) wasStill = true;
-      if (S.bonk > 0.8 && bonkT <= 0) { bonkT = 0.9; fx.add('bonk', { at: V(S.x + ux * 0.25, 0.3, S.z + uz * 0.25) }); }
+      if (S.bonk > 0.8 && bonkT <= 0) { bonkT = 1.1; fx.add('bonk', { at: V(S.x + ux * 0.3, 0.16, S.z + uz * 0.3), to: V(S.x + ux * 0.8, 0.16, S.z + uz * 0.8) }); }
       S.bonk = 0;
     }
     const hop = S.emote && S.emote.type === 'hop' ? Math.abs(Math.sin((S.emote.t / 0.45) * Math.PI)) * 0.16 : 0;
@@ -1749,6 +1817,7 @@ export function mountGame(host, opts = {}) {
     renderer.render(scene, camera);
     fx.frame(dt);
     if (frames % 4 === 0) updInfo();
+    if (lab && frames % 6 === 0) lab.frame();
     opts.onFrame && opts.onFrame(S);
     // Older laptops: drop the drawing resolution if frames are slow, keep the full robot.
     frames++; if (dt > 0.045) slowFrames++;
@@ -1804,7 +1873,9 @@ export function mountGame(host, opts = {}) {
     setAssist(on) { S.assist = on; },
     setMode, setTier,
     // For tests: run game time forward without drawing.
-    debug: { bots, live, hives, balls, setPhase, breakdown, run(sec, inp = ZERO) { for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60, inp); hud(); } },
+    openCode: openLab,
+    get lab() { return lab; },
+    debug: { bots, live, hives, balls, setPhase, breakdown, shotFor, fx, look(p, t, who = 0) { dbgCam = p ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t), who } : null; }, setPad(g1) { padOverride = g1 ? { g1, g2: {} } : null; if (padOverride) codePads = padOverride; }, run(sec, inp = ZERO) { for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60, inp); hud(); } },
     destroy() {
       destroyed = true;
       themeWatch.disconnect(); themeMq.removeEventListener('change', paintArena);
@@ -1815,7 +1886,8 @@ export function mountGame(host, opts = {}) {
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('dive:open', onDiveOpen);
       document.removeEventListener('dive:close', onDiveClose);
-      io.disconnect(); ro.disconnect(); orbit.dispose(); fx.destroy();
+      io.disconnect(); ro.disconnect(); orbit.dispose(); fx.destroy(); venue.dispose();
+      if (lab) lab.destroy();
       // Free this page's copy on the graphics card; the shared robot stays loaded for the 3D Explorer.
       renderer.dispose();
       renderer.forceContextLoss();

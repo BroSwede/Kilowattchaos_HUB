@@ -212,3 +212,72 @@
 .pe-btns { display: flex; gap: 8px; margin-top: 4px; }
 @keyframes pe-in { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .play-end { animation: none; } }
+
+/* Your code: the editor sits beside the field. An OpMode written here drives the robot. */
+.play.has-code { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 42%, 600px); grid-template-rows: auto auto; gap: 10px; }
+.play.has-code .play-stage { grid-column: 1; grid-row: 1; }
+.play.has-code .play-bar { grid-column: 1 / -1; grid-row: 2; }
+.play-code { grid-column: 2; grid-row: 1; min-height: 0; height: clamp(360px, 62vh, 640px); display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r-card); background: var(--card); color: var(--text); overflow: hidden; }
+.play-code[hidden] { display: none; }
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.pc-head .icon-btn { width: 36px; height: 36px; }
+.pc-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-pane[hidden] { display: none; }
+.pc-pane[data-pane="robot"], .pc-help { overflow-y: auto; padding-right: 4px; }
+.pc-row { display: flex; align-items: center; gap: 8px; flex: none; }
+.pc-lbl { font: 500 12px/16px Inter, sans-serif; color: var(--muted); flex: none; }
+.pc-in { min-width: 0; flex: 1; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--well); color: var(--text); font: 500 13px/18px Inter, sans-serif; box-shadow: inset 0 0 0 1px var(--divider); }
+.pc-in:focus-visible { outline: 2px solid var(--volt); outline-offset: 1px; }
+.pc-about { margin: 0; flex: none; }
+.pc-edit { flex: 1; min-height: 120px; display: flex; border-radius: 14px; background: var(--well); box-shadow: inset 0 0 0 1px var(--divider); overflow: hidden; font: 400 12.5px/18px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pc-gutter { flex: none; width: 38px; padding: 10px 6px 10px 0; text-align: right; white-space: pre; color: var(--muted); opacity: 0.7; overflow: hidden; user-select: none; }
+.pc-scroll { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.pc-ta { position: absolute; inset: 0; width: 100%; height: 100%; padding: 10px 10px 10px 4px; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; white-space: pre; overflow: auto; tab-size: 4; }
+.pc-mark { position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none; background: rgba(232, 245, 66, 0.28); border-left: 3px solid var(--volt); }
+.pc-mark.bad { background: rgba(194, 57, 31, 0.18); border-left-color: var(--signal); }
+.pc-mark[hidden] { display: none; }
+.pc-err { flex: none; margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(194, 57, 31, 0.12); box-shadow: inset 0 0 0 1px rgba(194, 57, 31, 0.4); font: 400 13px/18px Inter, sans-serif; color: var(--text); }
+.pc-err[hidden] { display: none; }
+.pc-err span { display: block; color: var(--muted); margin-top: 2px; }
+.pc-ds { flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pc-ds .btn:disabled { opacity: 0.4; pointer-events: none; }
+.pc-status { margin-left: 4px; font: 500 12px/16px Inter, sans-serif; color: var(--muted); }
+.pc-opts { flex: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12px/16px Inter, sans-serif; color: var(--muted); }
+.pc-opts label, .pc-rev { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pc-opts label, .pc-rev { flex-direction: row; }
+.pc-opts input, .pc-rev input { accent-color: var(--graphite); width: 15px; height: 15px; flex: none; margin: 0; }
+.pc-tele { flex: none; margin: 0; height: 84px; overflow: auto; padding: 8px 12px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--divider); font: 400 12px/17px "JetBrains Mono", ui-monospace, monospace; color: var(--text); white-space: pre-wrap; }
+.pc-pose { margin: 0; flex: none; font-variant-numeric: tabular-nums; }
+.pc-note { margin: 0; font: 400 13px/19px Inter, sans-serif; }
+.pc-note code, .pc-help code { font: 400 12px/16px "JetBrains Mono", ui-monospace, monospace; background: var(--well); padding: 1px 5px; border-radius: 6px; }
+.pc-chassis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; padding: 10px 12px 12px; border-radius: 16px; background: var(--well); }
+.pc-end { grid-column: 1 / -1; text-align: center; font: 600 10px/14px Inter, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.pc-wheel { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: var(--raised); }
+.pc-wheel label, .pc-f { display: flex; flex-direction: column; gap: 3px; font: 500 12px/16px Inter, sans-serif; color: var(--muted); }
+.pc-wheel .pc-rev { flex-direction: row; font-weight: 400; }
+.pc-wheel .pc-in, .pc-f .pc-in { flex: none; background: var(--card); }
+.pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.pc-wide { grid-column: 1 / -1; }
+.pc-help h4 { margin: 6px 0 0; font: 600 13px/18px Inter, sans-serif; }
+.pc-help p, .pc-help ul { margin: 0; font: 400 13px/19px Inter, sans-serif; color: var(--text); }
+.pc-help ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.play-bar [data-act="code"].is-live { box-shadow: inset 0 0 0 2px var(--volt); }
+.play-bar [data-act="code"].is-busy { opacity: 0.6; }
+/* While code drives, the game's own key hints and touch buttons that would lie are hidden. */
+.play-stage.is-coding .play-keys { display: none; }
+.play-stage.is-coding .play-tbtn[data-act="intake"], .play-stage.is-coding .play-tbtn[data-act="emote"] { display: none; }
+.play-app .play.has-code { grid-template-rows: minmax(0, 1fr); gap: 0; }
+.play-app .play-code { height: 100%; border-radius: 0; box-shadow: inset 1px 0 0 var(--divider); }
+.play-app .play.has-code .play-bar { left: calc((100% - clamp(340px, 42%, 600px)) / 2); }
+@media (max-width: 860px) {
+  .play.has-code { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .play.has-code .play-stage { height: clamp(220px, 38vh, 360px); }
+  .play-code { grid-column: 1; grid-row: 2; height: auto; max-height: none; }
+  .play.has-code .play-bar { grid-row: 3; }
+  .pc-edit { min-height: 260px; }
+  .play-app .play.has-code { grid-template-rows: 40% minmax(0, 1fr); overflow: hidden; }
+  .play-app .play.has-code .play-stage { height: 100%; }
+  .play-app .play-code { overflow-y: auto; }
+  .play-app .play.has-code .play-bar { left: 50%; bottom: auto; top: calc(40% - 54px); }
+}
+.play-bar [data-act="code"][aria-pressed="false"] { opacity: 1; }
