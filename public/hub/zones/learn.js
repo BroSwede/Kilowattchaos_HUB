@@ -826,15 +826,7 @@ const WHEEL_NAMES = [['fl', 'Front left'], ['fr', 'Front right'], ['bl', 'Back l
 function play(view) {
   view.innerHTML = `<div class="zv">
     ${strip('Drive the real StarterBot, all 418 parts, on the BIOBUZZ field. Scoop POLLEN out of a FLOWER with the intake, back up to the raised end of your HIVE and launch. Three in and the HIVE tips. Hold <b>F</b> (or <b>Aim</b>) to turn the launcher to the HIVE. Press <b>Tour the robot</b> (or click any part) for a guided walk through every part.', [tag('Keyboard, gamepad or touch'), `<a class="tag" href="/play" target="_blank" rel="noopener">Full screen game</a>`])}
-    <div class="pl-pick">
-      <div class="seg" role="radiogroup" aria-label="Which game">
-        <button type="button" role="radio" data-game="field" aria-checked="true">Practice field</button>
-        <button type="button" role="radio" data-game="match" aria-checked="false">Full match</button>
-      </div>
-      <span class="cap" data-pl="pickSay">Our StarterBot on the BIOBUZZ field, every part clickable.</span>
-    </div>
     <div class="play" id="playHost"></div>
-    <div class="pl-match" id="matchHost" hidden></div>
 
     <article class="card c4 stretch pl-card">
       <div class="card-head"><span class="oc2 volt">${icon('sliders', 'i sm')}</span><h3 class="card-title">What the wheels are doing</h3></div>
@@ -873,10 +865,10 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
     </article>
 
     <article class="card pl-card">
-      <div class="card-head"><span class="oc2 volt">${icon('trophy', 'i sm')}</span><h3 class="card-title">Want the whole match?</h3></div>
-      <p>The practice field is you and the StarterBot on the real BIOBUZZ field. For a whole match with an alliance partner and opponents, switch to <b>Full match</b> at the top, or open the <a href="/play" target="_blank" rel="noopener">full screen game</a> on a phone. Driver Academy has short timed drills.</p>
+      <div class="card-head"><span class="oc2 volt">${icon('trophy', 'i sm')}</span><h3 class="card-title">Play a whole match</h3></div>
+      <p>Press <b>Match</b> under the game for a real match: 30 seconds of autonomous where the robot runs its own program, then 2:00 of driving, with a partner robot on your alliance and two against you. <b>Robots</b> picks how good they are: Easy, Medium or Hard. On a phone, open the <a href="/play" target="_blank" rel="noopener">full screen game</a>. Driver Academy has short timed drills.</p>
       <div class="pl-more">
-        <button class="btn primary pill sm" type="button" data-game="match">${icon('play', 'i sm')}Play the full match</button>
+        <button class="btn primary pill sm" type="button" data-startmatch>${icon('play', 'i sm')}Start a match</button>
         <a class="btn soft pill sm" href="/biobuzz-xr/academy.html" target="_blank" rel="noopener">${icon('gamepad', 'i sm')}Driver Academy</a>
         <button class="btn ghost pill sm" type="button" data-opendive="intake">${icon('book', 'i sm')}How the intake works</button>
         <button class="btn ghost pill sm" type="button" data-opendive="code" data-chapter="clock">${icon('clock', 'i sm')}The match clock</button>
@@ -902,27 +894,11 @@ backRight.setPower(y + x - r);</pre><p class="cap">The game runs these same four
     if (same(fl, bl) && same(fr, br) && !same(fl, fr)) return 'Left side forward, right side backward (or the other way round): the robot spins on the spot.';
     return 'A mix: each wheel gets its own power, so the robot can drive, slide and turn at the same time.';
   };
-  // Two games behind one switch. Only one runs at a time, so a laptop never draws two 3D scenes at once.
-  const MATCH_SRC = '/biobuzz-xr/game.html';
-  const pick = (which) => {
-    $('.pl-pick', view).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    view.querySelectorAll('[data-game]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.game === which)));
-    const mh = $('#matchHost', view), ph = $('#playHost', view);
-    if (which === 'match') {
-      if (game) { game.destroy(); game = null; window.__play = null; }
-      ph.hidden = true; ph.innerHTML = '';
-      mh.hidden = false;
-      mh.innerHTML = `<iframe class="pl-frame" src="${MATCH_SRC}" title="BIOBUZZ full match" allow="fullscreen; gamepad; xr-spatial-tracking" allowfullscreen></iframe>
-        <div class="play-bar"><span class="cap">Match Day from BioBuzz XR: a full match on the whole field, with its own controls shown in the game.</span><span class="play-spacer"></span><a class="btn ghost pill sm" href="${MATCH_SRC}" target="_blank" rel="noopener">${icon('max', 'i sm')}Open in its own tab</a></div>`;
-      q('pickSay').textContent = 'The whole BIOBUZZ match: field, alliance and clock. Click inside the game to start.';
-    } else {
-      mh.hidden = true; mh.innerHTML = '';
-      ph.hidden = false;
-      q('pickSay').textContent = 'Our StarterBot on the BIOBUZZ field, every part clickable.';
-      startField();
-    }
-  };
-  view.addEventListener('click', (e) => { const b = e.target.closest('[data-game]'); if (b && b.getAttribute('aria-checked') !== 'true') pick(b.dataset.game); });
+  view.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-startmatch]') || !game) return;
+    $('#playHost', view).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    game.setMode('match');
+  });
   const startField = () => import('../play/game.js').then(({ mountGame }) => {
     if (dead || game || $('#playHost', view).hidden) return;
     game = mountGame($('#playHost', view), {

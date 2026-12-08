@@ -193,3 +193,22 @@
 @media (orientation: portrait) and (pointer: coarse) {
   .play-app .play-rotate { display: flex; position: absolute; z-index: 5; left: 50%; top: 56px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font: 500 12px/16px Inter, sans-serif; white-space: nowrap; pointer-events: none; }
 }
+
+/* A match with other robots: red and blue scores side by side, and the result card at the end. */
+.play-score b i { font-style: normal; }
+.play-score b .pl-red, .play-end .pl-red { color: #ff6b5c; }
+.play-score b .pl-blue, .play-end .pl-blue { color: #6f9bff; }
+.play-score b .pl-blue::before { content: '\00b7'; color: var(--muted); margin: 0 7px; }
+.play-tl [data-act="skipAuto"] { align-self: center; }
+.play-end { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 16px 20px 18px; border-radius: 22px; display: flex; flex-direction: column; gap: 10px; animation: pe-in 420ms var(--ease) both; }
+.play-end[hidden] { display: none; }
+.play-end h3 { margin: 0; font: 700 26px/30px Outfit, sans-serif; color: var(--text); }
+.pe-table { display: flex; flex-direction: column; }
+.pe-row { display: grid; grid-template-columns: 1fr 52px 52px; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--ring-track); color: var(--text); font-size: 14px; }
+.pe-row small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.pe-row b { text-align: right; font: 600 15px/20px Outfit, sans-serif; font-variant-numeric: tabular-nums; }
+.pe-row.pe-head { border-top: 0; padding-bottom: 2px; }
+.pe-row.pe-total b, .pe-row.pe-total span { font: 700 18px/24px Outfit, sans-serif; }
+.pe-btns { display: flex; gap: 8px; margin-top: 4px; }
+@keyframes pe-in { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .play-end { animation: none; } }
