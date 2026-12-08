@@ -136,6 +136,28 @@ export function loadRobot(onProgress) {
   return robotLoad;
 }
 
+// Phones: the light copy of the same robot that Play uses on phones (built from the full model, every part
+// still separate and named like parts.json), so the page stays smooth. Laptops get the full model above.
+async function loadGlbGz(url, onProgress = () => {}) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`robot file returned HTTP ${res.status}`);
+  const total = +res.headers.get('content-length') || 0;
+  let got = 0;
+  const counted = res.body.pipeThrough(new TransformStream({ transform(c, ctl) { got += c.length; if (total) onProgress('download', Math.min(1, got / total)); ctl.enqueue(c); } }));
+  const buf = await new Response(counted.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  onProgress('download', 1);
+  return new GLTFLoader().parseAsync(buf, '');
+}
+const LITE_URL = '/hub/play/model/lite.glb.gz.bin';
+async function loadLiteRobot(onProgress) {
+  const gltf = await loadGlbGz(LITE_URL, onProgress);
+  onProgress('build', 1);
+  return { gltf };
+}
+// Black rubber for the intake's rollers and gecko wheels, as on the real robot.
+const RUBBER_PARTS = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel']);
+const rubberMat = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.92, metalness: 0 });
+
 function makeContactShadow(size) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -165,6 +187,7 @@ export async function createViewer(opts) {
     onProgress = () => {}, onHover = () => {}, onSelect = () => {}, onFocus = () => {},
     onXray = () => {}, onAnchor = () => {}, onFirstFrame = () => {},
     look = {}, autoRotate = true,
+    lite = false, addons = null, rubber = false,
   } = opts;
   const LOOK = { env: 0.55, key: 2.0, rim: 0.55, exposure: 0.95, fit: 0.78, dir: [1.1, 0.62, 1.0], ...look };
 
@@ -176,7 +199,7 @@ export async function createViewer(opts) {
   renderer.toneMappingExposure = LOOK.exposure;
 
   onProgress('download', 0);
-  const { gltf } = await loadRobot(onProgress);
+  const { gltf } = lite ? await loadLiteRobot(onProgress) : await loadRobot(onProgress);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -211,7 +234,10 @@ export async function createViewer(opts) {
       dir: new THREE.Vector3(c.x - center.x, c.y - box.min.y, c.z - center.z).multiply(EXPLODE),
     };
     node.traverse((o) => {
-      if (o.isMesh) { o.userData.part = p; o.userData.orig = o.material; p.meshes.push(o); }
+      if (o.isMesh) {
+        if (rubber && info && RUBBER_PARTS.has(info[2])) o.material = rubberMat;
+        o.userData.part = p; o.userData.orig = o.material; p.meshes.push(o);
+      }
     });
     parts.push(p);
     byId.set(p.id, p);
@@ -219,6 +245,18 @@ export async function createViewer(opts) {
   root.position.set(-center.x, -box.min.y, -center.z);
   scene.add(root);
 
+  // What the team added to the kit robot, exported from its Fusion assembly (the same files Play uses):
+  // guards, sign cradles, 37690 signs, the Control Hub and Expansion Hub, and the wiring. They sit in the
+  // robot's frame with its bottom centre at the origin, which is where root has just been put.
+  const addonMeshes = [];
+  let addonFocus = null; // null, or a test on a mesh: those stay solid while everything else goes see-through
+  if (addons) {
+    loadGlbGz(addons).then((gl) => {
+      gl.scene.traverse((o) => { if (o.isMesh) { o.userData.orig = o.material; o.layers.set(1); addonMeshes.push(o); } });
+      scene.add(gl.scene);
+      applyState();
+    }).catch((err) => console.error(err));
+  }
   const shadow = makeContactShadow(size);
   scene.add(shadow);
 
@@ -260,6 +298,12 @@ export async function createViewer(opts) {
         m.layers.set(pickable || p.id === selected ? 0 : 1);
         m.renderOrder = ghost && p.id !== selected && p.id !== hovered ? 2 : 0;
       }
+    }
+    const fade = !!(focus || selected || xray);
+    for (const m of addonMeshes) {
+      const ghost = addonFocus ? !addonFocus(m) : fade;
+      m.material = ghost ? ghostMat : m.userData.orig;
+      m.renderOrder = ghost ? 2 : 0;
     }
     request();
   }
@@ -479,6 +523,7 @@ export async function createViewer(opts) {
     request();
   }
   function select(id, { frame = false } = {}) {
+    addonFocus = null;
     const p = id ? byId.get(id) : null;
     if (p && focus && p.sys !== focus) { focus = null; onFocus(null); }
     selected = p ? p.id : null;
@@ -487,12 +532,25 @@ export async function createViewer(opts) {
     if (p && frame) frameParts([p], 3.2);
   }
   function focusSystem(sys) {
+    addonFocus = null;
     focus = sys || null;
     if (selected && focus && byId.get(selected).sys !== focus) { selected = null; onSelect(null); }
     applyState();
     onFocus(focus);
     frameParts(focus ? parts.filter((p) => p.sys === focus) : parts, focus ? 1.2 : 0.9);
   }
+  // Light up only the add-on meshes that pass `test` (all of the robot goes see-through) and frame them.
+  function focusAddons(test) {
+    focus = null; selected = null; onSelect(null);
+    addonFocus = test || null;
+    if (test) for (const p of parts) for (const m of p.meshes) { m.material = ghostMat; m.renderOrder = 2; }
+    const hit = addonMeshes.filter((m) => test && test(m));
+    if (!test) { applyState(); return; }
+    for (const m of addonMeshes) { const on = test(m); m.material = on ? m.userData.orig : ghostMat; m.renderOrder = on ? 0 : 2; }
+    request();
+    if (hit.length) frameParts(hit.map((m) => ({ node: m })), 1.25);
+  }
+  const addonsReady = () => addonMeshes.length > 0;
   function frameCurrent() {
     if (selected) frameParts([byId.get(selected)], 3.2);
     else if (focus) frameParts(parts.filter((p) => p.sys === focus), 1.2);
@@ -561,7 +619,7 @@ export async function createViewer(opts) {
   }
 
   return {
-    setColorMode, setXray, setExplode, select, focusSystem, frameCurrent, resetView, setTheme, findPart, clonePart, stopAutoRotate,
+    setColorMode, setXray, setExplode, select, focusSystem, frameCurrent, focusAddons, addonsReady, resetView, setTheme, findPart, clonePart, stopAutoRotate,
     issuePartId: issuePart ? issuePart.id : null,
     stats: { parts: parts.length, size },
     getState: () => ({ colorMode, xray, focus, selected, explode }),

@@ -13,7 +13,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AIM = {
   launcher: { sys: 'launcher' }, intake: { sys: 'intake' }, wheels: { part: 'Mecanum Wheel' },
   motor: { part: 'Drive Motor' }, gears: { part: '100-Tooth Gear' }, battery: { part: '12V Battery' },
-  power: { sys: 'power' }, frame: { sys: 'structure' }, hubs: { sys: 'hardware' }, sensors: { part: 'Launcher Motor' },
+  power: { sys: 'power' }, frame: { sys: 'structure' }, hubs: { addons: 'hubs' }, sensors: { part: 'Launcher Motor' },
   fix: {}, code: {}, math: {},
 };
 // One line that makes you want to open it.
@@ -47,7 +47,7 @@ const stepHtml = (s, i) => {
   if (s.key === 'intro') return `<section class="tour-step tour-intro" data-i="${i}">
     <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
     <h1>Open up a robot</h1>
-    <p class="lead">This is a real goBILDA StarterBot, every one of its 418 parts. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
+    <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
     <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a></div>
   </section>`;
   if (s.key === 'play') return `<section class="tour-step tour-play" data-i="${i}">
@@ -131,9 +131,21 @@ requestAnimationFrame(pollPad);
 
 // ---------------------------------------------------------------- The robot
 let viewer = null, pending = null;
+const phone = matchMedia('(pointer: coarse)').matches || /[?&]lite/.test(location.search);
+// The add-on meshes from the team's Fusion export: the hubs are the orange, grey and label-coloured bodies.
+const HUB_MATS = new Set(['c(0.87, 0.16, 0.01)', 'c(0.83, 0.83, 0.83)', 'c(0.87, 0.85, 0.78)', 'c(0.79, 0.49, 0.01)', 'c(0.14, 0.15, 0.17)']);
+const groupOf = (m) => (m.parent && m.parent.name) || m.name;
+const ADDON_TEST = {
+  hubs: (m) => groupOf(m) === 'wires' || (groupOf(m) === 'body' && HUB_MATS.has(m.material.name || (m.userData.orig && m.userData.orig.name))),
+};
 function aim(s) {
   if (!viewer) { pending = s; return; }
   const a = (s.d && AIM[s.d.key]) || {};
+  if (a.addons) {
+    const test = ADDON_TEST[a.addons];
+    if (viewer.addonsReady()) { viewer.focusAddons((m) => test(m)); return; }
+    setTimeout(() => { if (STOPS[current] === s) aim(s); }, 500); // still loading: try again shortly
+  }
   if (a.part) {
     viewer.focusSystem(null);
     const id = viewer.findPart(a.part);
@@ -158,6 +170,9 @@ async function startViewer() {
     const { createViewer } = await import('./viewer.js');
     viewer = await createViewer({
       container: $('viewport'), canvas: $('robotCanvas'), data, reducedMotion: reduced,
+      // The team's robot: the kit robot plus its guards, signs, hubs and wires, with rubber that looks like rubber.
+      // Phones get the light copy of the robot that Play uses on phones, laptops the full 28-million-triangle one.
+      lite: phone, addons: `/hub/play/model/${phone ? 'addons' : 'addons-full'}.glb.gz.bin`, rubber: true,
       dark: matchMedia('(prefers-color-scheme: dark)').matches,
       onProgress(phase, f) {
         if (phase === 'download') { bar.style.transform = `scaleX(${f})`; lbl.textContent = `Loading the robot, ${Math.round(f * 100)}%`; }
@@ -176,15 +191,17 @@ async function startViewer() {
   }
 }
 const c = navigator.connection;
-if (c && c.saveData) {
+if (c && c.saveData && !phone) {
   $('loadLbl').innerHTML = 'Data Saver is on. <button class="btn soft pill sm" type="button" id="loadNow">Load the 3D robot (143 MB)</button>';
   $('loadNow').addEventListener('click', startViewer, { once: true });
 } else if (window.requestIdleCallback) requestIdleCallback(startViewer, { timeout: 800 }); else setTimeout(startViewer, 50);
 
 // Old links: #motor or #hubs:servo opens that stop (and the chapter); #learn/play goes to the game.
-const h = decodeURIComponent(location.hash.slice(1));
-if (/^learn\/play/.test(h)) location.replace('/play');
-else {
+function fromHash(first) {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (/^learn\/play/.test(h)) { location.replace('/play'); return; }
   const [k, ch] = h.split(':'), i = STOPS.findIndex((s) => s.d && s.d.key === k);
-  if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch) open(k, ch); } else activate(0);
+  if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch) open(k, ch); } else if (first) activate(0);
 }
+addEventListener('hashchange', () => fromHash(false));
+fromHash(true);
