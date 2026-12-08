@@ -14,6 +14,8 @@ try {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   const cam = new THREE.PerspectiveCamera(32, 1.6, 0.02, 20);
   const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.52; ctl.minDistance = 0.15; ctl.maxDistance = 3;
+  // on touch screens an up or down swipe scrolls the page; a sideways drag turns the model
+  const TOUCH = matchMedia('(pointer:coarse)').matches; if (TOUCH) renderer.domElement.style.touchAction = 'pan-y';
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-1, 2, 1.5); scene.add(sun);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshStandardMaterial({color: 0x5b626d, roughness: .95}));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor);
@@ -132,7 +134,7 @@ try {
     state.playB.textContent = state.play ? 'Pause' : 'Play';
     state.scrub.value = Math.round(state.t * 1000); pose();
   };
-  const size = () => { const w = state.stage.clientWidth, h = state.stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const size = () => { const w = state.stage.clientWidth, h = state.stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1.6 ? 2 * Math.atan(Math.tan(16 * DEG) * 1.6 / cam.aspect) / DEG : 32; cam.updateProjectionMatrix(); };
   const note = () => VW.forEach(v => { const on = v === state; v.msg.style.display = on && loaded ? 'none' : ''; v.msg.textContent = on ? 'Loading 3D model' : 'Scroll here or tap to show this 3D model'; });
   const activate = v => {
     if (v === state && renderer.domElement.parentNode === v.stage) return;
