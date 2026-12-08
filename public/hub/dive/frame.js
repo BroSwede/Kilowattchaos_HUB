@@ -155,9 +155,11 @@ export default function frame(ctx) {
       { type: 'range', id: 'ram', label: 'Push the ram', min: 0, max: 100, value: 0, unit: '%' },
     ],
     readouts: [['force', 'Force on the ram'], ['len', 'Channel made']],
+    moreMax: 3,
     more: [
       ['Why heat it? Why not melt it?', 'Cold aluminium is too stiff: the press would stall or the die would crack. Melted aluminium would just run out as a puddle. At about 450 to 500 °C it is solid but soft, like stiff clay, and it holds whatever shape the die gives it.'],
       ['How do we know it was extruded and not stamped?', 'Three clues. The cross-section is identical everywhere along the part. The inside corners are sharp and square. And if you look closely at bare extruded aluminium you can see faint lines running along its length, left by the die.'],
+      ['When is stamping the better way?', 'For thin, flat or folded parts needed by the million. A press slams a hardened punch through sheet metal, like a hole punch through paper, and can fold the piece in the same hit. The die costs a lot, but each part takes under a second. The thin steel plates inside every motor are made that way: see How it’s made in the Motor explainer.'],
     ],
     build(st, S, ui) {
       const L0 = 4.4; // billet length
@@ -230,88 +232,6 @@ export default function frame(ctx) {
       }
       apply();
       return { view: { pos: [18, 9.5, 18], target: [0, -0.6, 1.2] }, groundY: -3.3, change: apply, handles: [{ obj: ram, id: 'ram', axis: 'x', invert: true, span: 260, hint: 'Drag the ram to push', dy: 40 }] };
-    },
-  };
-
-  // ------------------------------------------------------------ 3. Stamping
-  const stamp = {
-    id: 'stamp', tab: 'Stamp or squeeze?',
-    title: 'The other way to shape metal',
-    big: 'Thin, flat or folded parts are punched out of sheet metal in one hit.',
-    lead: 'Not every part can be squeezed out like toothpaste. Thin, flat or folded parts are <b>stamped</b>: a press slams a hardened steel punch through a sheet, like a hole punch through paper, and can fold the piece in the same hit. Hit the button and make some brackets.',
-    try: 'Tap the yellow press head on the model, or hit the button.',
-    controls: [
-      { type: 'button', id: 'hit', label: 'Stamp!' },
-      { type: 'seg', id: 'fold', label: 'Die set', value: 'flat', options: [['flat', 'Punch a flat plate'], ['bend', 'Punch and fold a bracket']] },
-      { type: 'range', id: 'auto', label: 'Auto press', min: 0, max: 120, step: 10, value: 0, fmt: (v) => (v ? `${v} hits a minute` : 'Off') },
-    ],
-    readouts: [['count', 'Parts made'], ['scrap', 'Scrap to recycle']],
-    more: [
-      ['So which is the robot’s frame?', 'The <b>U-channel rails are extruded</b>: thick 2.5 mm walls, crisp square corners, the same shape end to end. But stamping is all over the rest of the robot: flat pattern plates, the thin steel plates inside every motor, the motor cans, battery cans, washers, and the metal shells of the servos.'],
-      ['Could you stamp a U-channel?', 'Yes, by folding a flat strip twice. Shelf brackets and cheap steel channel are made that way. You can spot them by their rounded outside corners. Folding thick aluminium that sharply tends to crack it, and stamped channel is less precise, which matters when holes on two walls have to line up exactly.'],
-      ['When does each one win?', '<b>Extrusion</b>: long parts with a constant, complicated cross-section. The die is cheap. <b>Stamping</b>: thin parts needed by the million. The die is expensive, but each part takes under a second. <b>Machining</b> (next chapter): anything that needs precise holes and pockets.'],
-      ['What is a progressive die?', 'The strip moves forward one step each hit, and each step does one more job: pierce the holes, cut the outline, fold the tabs. A finished part drops off the end with every stroke. The machine in the 3D view is a tiny one.'],
-    ],
-    build(st, S, ui) {
-      const press = part('F_press');
-      const head = part('F_ram');
-      const strip = box(16, 0.1, 2.7, metal(ALU, 0.3), { r: 0, pos: [0, -0.95, 0] });
-      const coil = group(cyl(1.5, 2.7, metal(ALU, 0.3), { axis: 'z', seg: 56, pos: [-8.6, -2.4, 0] }), cyl(0.5, 3.2, metal(C.iron, 0.5), { axis: 'z', pos: [-8.6, -2.4, 0] }), box(0.3, 2.4, 0.3, metal(C.alu, 0.4), { r: 0.04, pos: [-8.6, -3.5, 1.55] }), box(0.3, 2.4, 0.3, metal(C.alu, 0.4), { r: 0.04, pos: [-8.6, -3.5, -1.55] }));
-      st.add(press, head, strip, coil, bench(9.6, 5.4, -2.3, 2.2));
-      const HOLES = [[0, 0, 0.55], [-0.8, -0.8, 0.2], [0.8, -0.8, 0.2], [-0.8, 0.8, 0.2], [0.8, 0.8, 0.2]];
-      const flatGeo = plateGeo([[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]], 0.1, HOLES); flatGeo.rotateX(Math.PI / 2);
-      const pMat = metal(ALU, 0.3);
-      const parts = [];
-      let t = -1, count = 0, autoT = 0;
-      const voids = group(); st.add(voids);
-      function hit() { if (t < 0) t = 0; }
-      function drop() {
-        count += 1;
-        const g = group(mesh(flatGeo, pMat));
-        if (S.fold === 'bend') { const tab = mesh(plateGeo([[-1.3, 0], [1.3, 0], [1.3, 1.0], [-1.3, 1.0]], 0.1, [[-0.7, 0.5, 0.18], [0.7, 0.5, 0.18]]), pMat); tab.position.set(0, 0, 1.3); g.add(tab); }
-        g.position.set(0, -0.95, 0);
-        g.userData = { age: 0, slot: parts.length % 12 };
-        parts.push(g); st.add(g);
-        if (parts.length > 12) { const old = parts.shift(); st.world.remove(old); }
-        const v = box(2.7, 0.12, 2.7, '#26292A', { r: 0, pos: [0, -0.95, 0] });
-        v.userData.x = 0; voids.add(v);
-        if (voids.children.length > 5) voids.remove(voids.children[0]);
-      }
-      ui.out('count', '0'); ui.out('scrap', '0 g');
-      return {
-        view: { pos: [10, 6.5, 17], target: [0.2, 1.2, 0.5] },
-        groundY: -4.7,
-        change(id) { if (id === 'hit') hit(); },
-        taps: [{ obj: head, hint: 'Tap the press to stamp', dy: -30, onTap: hit }],
-        tick(dt) {
-          if (S.auto > 0) { autoT += dt; if (autoT > 60 / S.auto) { autoT = 0; hit(); } }
-          if (t >= 0) {
-            const before = t;
-            t += dt * (S.auto > 60 ? 3.4 : 2.2);
-            if (before < 0.5 && t >= 0.5) drop();
-            if (t >= 1) t = -1;
-          }
-          const k = t < 0 ? 0 : Math.sin(t * Math.PI);
-          head.position.y = 2.0 - k * 1.55;
-          voids.children.forEach((v, i) => { // punched gaps in the strip step along with it
-            v.userData.x = Math.min(v.userData.x + dt * 7, 3.1 * (voids.children.length - i));
-            v.position.x = v.userData.x;
-          });
-          for (const p of parts) {
-            const u = p.userData; u.age += dt;
-            const a = smooth(span(u.age, 0, 0.7));
-            const col = u.slot % 4, row = Math.floor(u.slot / 4);
-            p.position.set(lerp(0, -1.5 + col * 0.25, a), lerp(-0.95, -0.9 + u.slot * 0.14, a) + Math.sin(a * Math.PI) * 1.2, lerp(0, 4.2 - row * 0.1, a));
-          }
-          ui.out('count', String(count));
-          ui.out('scrap', `${count * (S.fold === 'bend' ? 6 : 4)} g`, 'the punched-out slugs');
-          ui.label('hit', t >= 0 ? 'Bang!' : 'Stamp!');
-          ui.note(count === 0 ? 'Press <b>Stamp!</b> or tap the press itself. The yellow head comes down, five punches go through the sheet at once and a finished plate drops out.'
-            : S.auto >= 100 ? 'Real stamping presses run even faster than this: several hits a second, all day.'
-            : S.fold === 'bend' ? 'Same hit, one more job: the die also folds a tab up at 90 degrees. Notice the fold makes a rounded corner.'
-            : `One hit, one part, about a second. Making ${count === 1 ? 'that' : 'those'} on a milling machine would take minutes each.`);
-        },
-      };
     },
   };
 
@@ -520,7 +440,7 @@ export default function frame(ctx) {
         if (id !== 'wkg') rebuild();
         const [, I, grams] = SECT[S.sect];
         const mm = (S.wkg * 9.81 * SPAN ** 3) / (48 * E * I);
-        ui.out('bend', mm >= 1 ? `${mm.toFixed(0)} mm` : mm >= 0.01 ? `${mm.toFixed(2)} mm` : `${(mm * 1000).toFixed(0)} µm`, mm > 20 ? 'and it stays bent' : mm < 0.1 ? 'too small to see' : '');
+        ui.out('bend', mm >= 1 ? `${mm.toFixed(0)} mm` : mm >= 0.01 ? `${mm.toFixed(2)} mm` : `${(mm * 1000).toFixed(0)} µm`, mm > 20 ? 'and it stays bent' : mm < 0.1 ? `about 1/${Math.max(2, Math.round(0.07 / mm))} of a hair` : '');
         ui.tone('bend', mm > 5 ? 'warn' : mm < 0.1 && S.wkg > 0 ? 'good' : '');
         ui.out('mass', `${grams} g`);
         ui.out('vs', `× ${Math.round(I / 62.5).toLocaleString('en-US')}`);
@@ -550,5 +470,5 @@ export default function frame(ctx) {
     },
   };
 
-  return { title: 'The aluminium frame', chapters: [ore, extrude, stamp, holes, finish, whyU] };
+  return { title: 'The aluminium frame', chapters: [ore, extrude, holes, finish, whyU] };
 }

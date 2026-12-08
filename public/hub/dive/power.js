@@ -93,7 +93,7 @@ export default function power() {
     id: 'budget', tab: 'Power budget',
     title: 'One battery, everything at once',
     big: 'Every motor that is running adds its amps to the total, and the more amps you pull, the lower the battery’s voltage sinks.',
-    lead: 'All the current comes from one battery, through one <b>20 amp fuse</b>. Every running motor adds its amps to the total. As the total grows, the battery’s voltage <b>sags</b>. Stay above 20 amps too long and the fuse blows.',
+    lead: 'All the current comes from one battery, through one <b>20 amp fuse</b>, to the <b>Control Hub</b>. The hub is the robot’s power board as well as its brain: your code tells it how much to send to each motor. Every running motor adds its amps to the total. As the total grows, the battery’s voltage <b>sags</b>. Stay above 20 amps too long and the fuse blows.',
     real: 'Pushing a robot while the launcher spins up and the intake jams is our worst case.',
     try: 'Switch on one more thing at a time, up to the worst case.',
     controls: [

@@ -40,37 +40,37 @@ function patient(k = 1.2) {
 }
 
 const CASES = {
-  connect: { name: 'Will not connect', steps: [
+  connect: { name: 'No connection', steps: [
     ['hub', 1.0, 'Is the robot switched on? Look for a light on the Control Hub. No light means no power: check the switch and the battery plug.'],
     ['dh', 1.5, 'On the Driver Hub, look at the Wi-Fi name it has joined. It must be <b>our</b> robot’s network, the one with our team number in it.'],
     ['battery', 1.1, 'Is the battery charged? A weak battery lets the hub start, then drop out again.'],
     ['hub', 1.0, 'Restart in order: robot off, count to five, robot on, wait for the light. Then restart the Driver Station app.'],
   ], found: ['dh', 1.5, 'The Driver Hub had joined <b>another team’s robot</b> on the practice field. Picking our own network fixed it in ten seconds.'] },
-  wheel: { name: 'One wheel will not spin', steps: [
+  wheel: { name: 'Dead wheel', steps: [
     ['hub', 1.0, '<b>Power off.</b> Follow that motor’s power cable to the Control Hub. Is the plug pushed fully home?'],
     ['fl', 1.0, 'Now the other end. Is the plug at the motor seated? Is the cable pinched or cut where it passes the frame?'],
     ['dh', 1.5, 'Power on. In the configuration, is there a motor on that port, with the exact name the code uses?'],
     ['hub', 1.0, 'Still dead? Power off and move the cable to a port you know works. If the wheel now turns, the port or the configuration was the problem.'],
   ], found: ['fl', 1.0, 'The plug at the motor had been tugged <b>half out by a cable tie</b>. It looked connected but was not. Pushed in and re-tied with some slack.'] },
-  drift: { name: 'Drifts sideways', steps: [
+  drift: { name: 'Drifts', steps: [
     ['wheels', 2.6, 'Look straight down on the robot. The rollers of the four mecanum wheels must make an <b>X</b>. One wheel on the wrong corner makes it drift.'],
     ['br', 1.0, 'Lift the robot and run each wheel on its own. Is one slower, or does it slip on its shaft when you hold it gently?'],
     ['dh', 1.5, 'Check the motor directions in the code. On a drivetrain the two sides are mirror images, so one side must be reversed.'],
     ['battery', 1.1, 'Is the weight even? A heavy battery far to one side lifts the opposite wheels, and a wheel with less weight on it grips less.'],
   ], found: ['br', 1.0, 'The clamping screw on the <b>back-right wheel hub</b> had worked loose, so that wheel slipped on its shaft under load. Tightened, and added to the pre-match check.'] },
-  short: { name: 'Shots land short', steps: [
+  short: { name: 'Short shots', steps: [
     ['battery', 1.1, 'Read the battery voltage on the Driver Hub. A tired battery spins the flywheel slower.'],
     ['launcher', 1.0, 'Is the flywheel up to speed <b>before</b> each ball is fed? Check the code waits for it.'],
     ['launcher', 1.0, 'Power off, then look at the wheel and hood. Is the wheel worn, dusty or loose on its shaft? Has the gap changed?'],
     ['servo', 0.8, 'Is the gate letting two balls through at once? The second always falls short.'],
   ], found: ['battery', 1.1, 'The battery was at <b>11.9 volts</b>: its third match without a charge. A fresh battery put the shots back in.'] },
-  reset: { name: 'Resets mid-match', steps: [
+  reset: { name: 'Resets', steps: [
     ['plug', 0.8, '<b>Power off.</b> Is the yellow battery plug pushed fully together, and is the battery strapped down so it cannot tug the cable?'],
     ['dh', 1.5, 'Power on and watch the voltage on the Driver Hub while everything runs. Does it dive when you push hard and shoot?'],
     ['intake', 1.2, 'Is something stalled? A jammed intake pulls 9 amps for as long as the button is held.'],
     ['hub', 1.0, 'Power off. Wiggle each cable at the hub gently. A loose power or data cable can cut out on a bump.'],
   ], found: ['plug', 0.8, 'The battery plug was <b>not fully seated</b>. It lost contact for a split second whenever the robot hit the wall. That is a brownout: the hub restarts.'] },
-  servo: { name: 'Servo jitters', steps: [
+  servo: { name: 'Servo jitter', steps: [
     ['servo', 0.8, 'Is the arm pushing against something it cannot move? A servo that cannot reach its position buzzes and gets hot.'],
     ['hub', 1.0, '<b>Power off.</b> Is the servo plug the right way round and fully in? The three wires must line up with the marks by the port.'],
     ['dh', 1.5, 'Read the code. Is the servo being told two different positions in the same loop? It will twitch between them.'],
@@ -79,66 +79,6 @@ const CASES = {
 };
 
 export default function fix() {
-  // ------------------------------------------------------------ 1. Safe first
-  const DO = { look: ['Just look and read the Driver Hub', true, 'dh'], plug: ['Push a plug back in', false, 'hub'], motor: ['Unplug a motor', false, 'fl'], hand: ['Reach in near the wheels', false, 'wheels'] };
-  const safe = {
-    id: 'safe', tab: 'Safe first',
-    title: 'Power off before hands on',
-    big: 'Look with the power on, touch with the power off.',
-    lead: 'A robot that is switched on can move at any moment. So you may <b>look</b> with the power on. Before you <b>touch</b> a wire or anything that moves, switch it <b>off</b> and wait for the hub’s light to go out.',
-    real: 'Say “power off” out loud before you reach in, so the driver knows too.',
-    try: 'Someone wants to re-seat a plug. Switch the power off and see when it is safe.',
-    fixed: { fs_do: 'plug' },
-    controls: [
-      { type: 'seg', id: 'fs_sw', label: 'Robot power', value: 'on', options: [['on', 'On'], ['off', 'Off']] },
-    ],
-    readouts: [['fs_s', 'Robot'], ['fs_v', 'Verdict']],
-    more: [
-      ['Why not plug things in with the power on?', 'A plug that goes in crooked can touch the wrong pins for a moment. With the power on, that can damage the port or the sensor. With the power off, nothing happens.'],
-      ['The robot was stopped. Why is it still dangerous?', 'Stopped is not the same as off. If the hub has power, one tap on the Driver Hub or a stuck stick can start the motors. Gears and wheels do not care that a finger is in the way.'],
-    ],
-    build(st, S, ui) {
-      const f = field(13, 4, { wall: false });
-      const p = patient(1.2);
-      const dh = group(box(2.4, 0.2, 1.5, plastic('#2A2E30', 0.5, 0.4), { r: 0.08 }), box(2.0, 0.03, 1.15, mat(C.volt, { glow: true, glowPower: 0.5 }), { r: 0.01, pos: [0, 0.11, 0] }));
-      dh.position.set(4.8, 0.55, 2.6); dh.rotation.set(0.45, -0.3, 0);
-      const sw = group(box(0.9, 0.5, 0.6, plastic(C.dark, 0.5), { r: 0.06 }));
-      const lever = box(0.22, 0.5, 0.3, plastic(C.red, 0.4), { r: 0.05, pos: [0, 0.3, 0] });
-      sw.add(lever); sw.position.set(-2.4, 1.0, 1.2);
-      const led = mesh(new THREE.SphereGeometry(0.14, 12, 8), mat(C.green, { glow: true, glowPower: 1.5 }));
-      p.spots.hub.add(led);
-      const live = mat(C.red, { glow: true, glowPower: 0.9 });
-      const wires = group(...[[[0, 1.45, -0.6], [0.4, 1.7, 0.2], [0.2, 1.4, 0.9]], [[-0.3, 1.35, 0.9], [-1.4, 1.2, 0.6], [-1.75, 0.9, -1.3]], [[0.3, 1.35, 0.9], [1.4, 1.2, 0.6], [1.75, 0.9, -1.3]], [[-0.3, 1.35, 1.0], [-1.5, 1.1, 1.3], [-1.75, 0.9, 1.4]], [[0.3, 1.35, 1.0], [1.5, 1.1, 1.3], [1.75, 0.9, 1.4]]].map((w) => tube(w.map(([x, y, z]) => [x * 1.2, y * 1.2, z * 1.2]), 0.05, live)));
-      const spot = spotlight(), dhAt = new THREE.Object3D();
-      dh.add(dhAt);
-      st.add(f, p.g, dh, sw, wires, spot);
-      st.label('Power switch', sw, { dy: -30 });
-      const ll = st.label('Live', p.spots.hub, { dy: -36, tone: 'warn' });
-      let tw = 0;
-      return {
-        view: { pos: [7.5, 8.5, 13.5], target: [1, 1.3, 0.3] },
-        groundY: -0.16,
-        tick(dt, t) {
-          const on = S.fs_sw === 'on', [, okOn, where] = DO[S.fs_do], ok = !on || okOn;
-          lever.rotation.z = lerp(lever.rotation.z, on ? -0.5 : 0.5, 0.2);
-          led.visible = on;
-          live.emissiveIntensity = on ? 0.6 + Math.sin(t * 6) * 0.3 : 0; live.color.set(on ? C.red : '#3A3F41');
-          // A powered robot can twitch: an idle stick, a test OpMode, a bug.
-          tw = on ? Math.max(0, Math.sin(t * 1.3) - 0.8) * 5 : 0;
-          for (const w of p.wheels) w.spin.rotation.x -= tw * dt * 4;
-          if (on) p.fw.spin.rotation.z -= dt * 3;
-          spot.aim(where === 'dh' ? dhAt : p.spots[where], where === 'wheels' ? 2.9 : where === 'dh' ? 1.5 : 1.0, t, ok ? C.volt : C.red);
-          ll.text(on ? 'Live' : 'Off: safe to touch'); ll.el.classList.toggle('is-warn', on);
-          ui.out('fs_s', on ? 'Powered' : 'Off');
-          ui.tone('fs_s', on ? 'warn' : 'good');
-          ui.out('fs_v', ok ? 'OK' : 'Stop');
-          ui.tone('fs_v', ok ? 'good' : 'warn');
-          ui.note(!on ? '<b>Power is off and the hub light is out.</b> Now it is safe to touch wires, plugs and moving parts.' : okOn ? '<b>Fine.</b> Looking, listening and reading the Driver Hub is how you find most faults, and it needs the power on. Hands stay out.' : S.fs_do === 'hand' ? '<b>Stop.</b> The wheels and flywheel can start without warning. Switch off first.' : '<b>Stop.</b> Plugging or unplugging with the power on can damage a port, and the robot may move while your hand is inside. Switch off first.', ok ? 'good' : 'warn');
-        },
-      };
-    },
-  };
-
   // ------------------------------------------------------------ 2. What do I check?
   const find = {
     id: 'find', tab: 'What do I check?',
@@ -202,7 +142,7 @@ export default function fix() {
     title: 'Is it the motor, the cable or the port?',
     big: 'Swap one part with a working one: if the fault moves with it, that part is the culprit.',
     lead: 'A wheel is dead. It could be the <b>port</b>, the <b>cable</b> or the <b>motor</b>, and they all look fine. Swap one part with a working one. If the fault <b>moves</b> with it, that part is the culprit.',
-    real: 'Keep a spare motor cable in the pit box for exactly this test.',
+    real: 'Switch the robot <b>off</b> before every swap, and say “power off” out loud so the driver knows. Keep a spare motor cable in the pit box for exactly this test.',
     try: 'Try each swap, see which wheel is dead, then make your guess.',
     controls: [
       { type: 'seg', id: 'fw_test', label: 'Wiring', value: 'built', options: [['built', 'As built'], ['cables', 'Swap the two cables'], ['ports', 'Swap the two ports']] },
@@ -260,5 +200,5 @@ export default function fix() {
     },
   };
 
-  return { title: 'Troubleshooting', chapters: [safe, find, swap] };
+  return { title: 'Troubleshooting', chapters: [find, swap] };
 }

@@ -8,22 +8,21 @@ import { createStage, loadParts, THREE, clamp } from './kit.js';
 export const LEVELS = [
   ['made', 'How it’s made and how it works', 'Open up the motor and the battery, then see how the wheels, gears, frame, intake and launcher do their jobs'],
   ['elec', 'Sensors and electronics', 'The Control Hub, the sensors, the power, and fixing problems'],
-  ['code', 'Code and math', 'The math that steers the robot, and how the code runs a match'],
+  ['code', 'Code and math', 'The loop, the math that steers the robot, and how the code runs a match'],
 ];
 const TOPICS = {
-  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'made', icon: 'sliders', tabs: [['open', 'Open it up'], ['spin', 'Why it spins'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
-  battery: { load: () => import('./battery.js'), name: 'Battery', sys: 'power', blurb: 'Ten small cells, and what volts and amps mean', kind: 'made', level: 'made', icon: 'bulb', tabs: [['open', 'Open it up'], ['cell', 'Inside a cell'], ['lab', 'Volts, amps, watts'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
-  wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'made', icon: 'focus', tabs: [['size', 'Wheel size'], ['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
-  gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'made', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['planet', 'Inside the gearbox'], ['drive', 'Why 19.2 to 1?']] },
-  frame: { load: () => import('./frame.js'), name: 'Frame', sys: 'structure', blurb: 'From red rock to a drilled channel', kind: 'made', level: 'made', icon: 'home', tabs: [['ore', 'Rock to metal'], ['extrude', 'Squeeze it'], ['stamp', 'Stamp or squeeze?'], ['holes', 'Add the holes'], ['finish', 'Finish it'], ['shape', 'Why a U?']] },
+  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'made', icon: 'sliders', tabs: [['open', 'Open it up'], ['spin', 'Why it spins'], ['wind', 'Wind a stator'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
+  battery: { load: () => import('./battery.js'), name: 'Battery', sys: 'power', blurb: 'Ten small cells, and what volts and amps mean', kind: 'made', level: 'made', icon: 'bulb', tabs: [['open', 'Open it up'], ['cell', 'Inside a cell'], ['lab', 'Volts, amps, watts'], ['made', 'How it\u2019s made']] },
+  wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'made', icon: 'focus', tabs: [['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
+  gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'made', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['drive', 'Why 19.2 to 1?']] },
+  frame: { load: () => import('./frame.js'), name: 'Frame', sys: 'structure', blurb: 'From red rock to a drilled channel', kind: 'made', level: 'made', icon: 'home', tabs: [['ore', 'Rock to metal'], ['extrude', 'Squeeze it'], ['holes', 'Add the holes'], ['finish', 'Finish it'], ['shape', 'Why a U?']] },
   intake: { load: () => import('./intake.js'), name: 'Intake and ball path', sys: 'intake', blurb: 'Soft wheels that grab a ball and feed it to the launcher', kind: 'works', level: 'made', icon: 'layers', tabs: [['grab', 'The squeeze'], ['speed', 'Fast enough?'], ['path', 'One at a time'], ['jam', 'Jams']] },
   launcher: { load: () => import('./launcher.js'), name: 'The launcher', sys: 'launcher', blurb: 'How a spinning wheel throws a ball', kind: 'works', level: 'made', icon: 'flag', tabs: [['speed', 'Wheel to ball'], ['arc', 'Angle and arc'], ['recover', 'Spin back up'], ['steady', 'Same shot every time']] },
-  hubs: { load: () => import('./hubs.js'), name: 'Control Hub and Driver Hub', sys: 'hardware', blurb: 'The robot\u2019s brain, and how a stick push reaches a wheel', kind: 'works', level: 'elec', icon: 'bot', tabs: [['two', 'Two boxes'], ['ports', 'Ports tour'], ['inside', 'Open it up'], ['motor', 'Motor port'], ['servo', 'Servo port'], ['sensor', 'Sensor ports'], ['signal', 'Stick to wheel'], ['power', 'Power']] },
+  hubs: { load: () => import('./hubs.js'), name: 'Control Hub and Driver Hub', sys: 'hardware', blurb: 'The robot\u2019s brain, and how a stick push reaches a wheel', kind: 'works', level: 'elec', icon: 'bot', tabs: [['signal', 'Stick to wheel'], ['ports', 'Ports tour'], ['inside', 'Open it up'], ['motor', 'Motor port'], ['servo', 'Servo port'], ['sensor', 'Sensor ports']] },
   sensors: { load: () => import('./sensors.js'), name: 'Sensors', sys: 'intake', blurb: 'How the robot feels the world', kind: 'works', level: 'elec', icon: 'zap', tabs: [['enc', 'Encoder'], ['imu', 'IMU (gyro)'], ['dist', 'Distance'], ['color', 'Colour']] },
   power: { load: () => import('./power.js'), name: 'Power budget', sys: 'power', blurb: 'Amps, the 20 amp fuse, and how long a battery lasts', kind: 'works', level: 'elec', icon: 'sun', tabs: [['one', 'One motor'], ['budget', 'Power budget'], ['match', 'Will it last?']] },
-  fix: { load: () => import('./fix.js'), name: 'Troubleshooting', sys: 'structure', blurb: 'What to check, in what order, with the power off first', kind: 'works', level: 'elec', icon: 'wrench', tabs: [['safe', 'Safe first'], ['find', 'What do I check?'], ['swap', 'Swap one thing']] },
-  math: { load: () => import('./math.js'), name: 'Algorithms and math', sys: 'ballpath', blurb: 'The robot loop, and control that steers itself', kind: 'works', level: 'code', icon: 'code', tabs: [['stick', 'Joystick math'], ['loop', 'The loop'], ['pid', 'Turn to 90\u00b0'], ['drive', 'Drive a distance']] },
-  code: { load: () => import('./code.js'), name: 'How the code flows', sys: 'hardware', blurb: 'Autonomous, TeleOp, and names that must match', kind: 'works', level: 'code', icon: 'commit', tabs: [['clock', 'The match clock'], ['names', 'Names must match'], ['plan', 'Plan an autonomous']] },
+  fix: { load: () => import('./fix.js'), name: 'Troubleshooting', sys: 'structure', blurb: 'What to check first, and how to find the one broken part', kind: 'works', level: 'elec', icon: 'wrench', tabs: [['find', 'What do I check?'], ['swap', 'Swap one thing']] },
+  math: { load: () => import('./math.js'), name: 'Code and math', sys: 'ballpath', blurb: 'The loop, control that steers itself, and names that must match', kind: 'works', level: 'code', icon: 'code', tabs: [['stick', 'Joystick math'], ['loop', 'The loop'], ['pid', 'Turn to 90\u00b0'], ['drive', 'Drive a distance'], ['names', 'Names must match'], ['plan', 'Plan an autonomous']] },
 };
 const KIND = { made: 'How it\u2019s made and how it works', works: 'How it works' };
 export const DIVES = Object.entries(TOPICS).map(([key, t]) => ({ key, name: t.name, sys: t.sys, blurb: t.blurb, kind: t.kind || 'made', level: t.level || 'made', icon: t.icon || 'sparkle', tabs: t.tabs || [], chapters: (t.tabs || []).length || t.chapters || 0 }));
@@ -31,7 +30,7 @@ export const DIVES = Object.entries(TOPICS).map(([key, t]) => ({ key, name: t.na
 // Which deep dive (and which chapter of it) explains each kind of part on the robot.
 // Every part type on the StarterBot has one, so any part you click can open an explainer.
 const PART_DIVE = {
-  '12V Battery': ['battery'], 'Battery Mount': ['battery', 'robot'],
+  '12V Battery': ['battery'], 'Battery Mount': ['power', 'budget'],
   'Drive Motor': ['motor'], 'Intake Motor': ['motor', 'robot'], 'Launcher Motor': ['launcher', 'steady'],
   'Mecanum Wheel': ['wheels'],
   'Flywheel': ['launcher'], 'Launcher Mount': ['launcher', 'arc'],
@@ -39,10 +38,22 @@ const PART_DIVE = {
   'Hopper Panel': ['intake', 'path'], 'Ramp Panel': ['intake', 'path'],
   'Hopper Servo': ['hubs', 'servo'], 'Speed Servo': ['hubs', 'servo'], 'Compact ServoBlock': ['hubs', 'servo'],
   '100-Tooth Gear': ['gears'], '20-Tooth Gear': ['gears'],
-  '8mm REX Shaft': ['gears', 'planet'], 'Hub': ['gears'], 'Bearing / Collar': ['gears'],
+  '8mm REX Shaft': ['motor', 'gears'], 'Hub': ['gears'], 'Bearing / Collar': ['gears'],
   '15-Hole U-Channel': ['frame'], 'U-Channel': ['frame'],
   'Dual Block Mount': ['frame', 'holes'], 'Quad Block Mount': ['frame', 'holes'], 'Standoff / Spacer': ['frame', 'holes'], 'Hardware': ['frame', 'holes'],
 };
+// Chapters that were folded into another one keep their old links working.
+const MOVED = {
+  'code': ['math', 'names'], 'code:clock': ['math', 'loop'], 'code:names': ['math', 'names'], 'code:plan': ['math', 'plan'],
+  'battery:robot': ['power', 'budget'], 'wheels:size': ['sensors', 'enc'], 'gears:planet': ['motor', 'gears'],
+  'hubs:two': ['hubs', 'signal'], 'motor:cut': ['motor', 'wind'], 'hubs:power': ['hubs', 'ports'], 'frame:stamp': ['frame', 'extrude'], 'fix:safe': ['fix', 'swap'],
+};
+/** Where a dive key (and chapter) lives now: [key, chapter] or null when there is no such dive. */
+export function resolveDive(key, chapter) {
+  const hit = MOVED[chapter ? `${key}:${chapter}` : key] || (TOPICS[key] ? null : MOVED[key]);
+  if (hit) return hit;
+  return TOPICS[key] ? [key, chapter || undefined] : null;
+}
 export function chapterFor(info) {
   if (!info || !info.name) return null;
   const hit = PART_DIVE[info.name];
@@ -101,13 +112,15 @@ export const isDiveOpen = () => !!open;
 
 /**
  * Open a deep dive.
- * @param {string} key      'battery' | 'motor' | 'frame' | 'hubs' | 'wheels' | 'sensors' | 'math' | 'launcher' | 'intake' | 'gears' | 'power' | 'code' | 'fix'
+ * @param {string} key      'battery' | 'motor' | 'frame' | 'hubs' | 'wheels' | 'sensors' | 'math' | 'launcher' | 'intake' | 'gears' | 'power' | 'fix'
  * @param {object} [opts]   { part: {name, sku, sys}, real: () => Object3D|null, startAt: chapter id,
  }
  */
 export async function openDive(key, opts = {}) {
+  const now = resolveDive(key, opts.startAt);
+  if (!now) return;
+  if (now[0] !== key || now[1] !== opts.startAt) { key = now[0]; opts = { ...opts, startAt: now[1] }; }
   const T = TOPICS[key];
-  if (!T) return;
   closeDive();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // A native modal dialog sits in the browser's top layer, so nothing on the page under it can show through.
@@ -244,7 +257,7 @@ export async function openDive(key, opts = {}) {
       ${ch.big ? `<p class="dd-big"><span>Big idea</span>${ch.big}</p>` : ''}
       <p class="dd-lead">${ch.lead}</p>
       ${ch.real ? `<p class="dd-real"><span>On our robot</span>${ch.real}</p>` : ''}
-      ${(ch.more || []).length ? `<div class="dd-mores"><div class="dd-mh">Dig deeper</div>${ch.more.slice(0, 2).map(([q, a]) => `<details class="dd-more"><summary>${esc(q)}${ICON('plus', 'i sm')}</summary><div class="a">${a}</div></details>`).join('')}</div>` : ''}`;
+      ${(ch.more || []).length ? `<div class="dd-mores"><div class="dd-mh">Dig deeper</div>${ch.more.slice(0, ch.moreMax || 2).map(([q, a]) => `<details class="dd-more"><summary>${esc(q)}${ICON('plus', 'i sm')}</summary><div class="a">${a}</div></details>`).join('')}</div>` : ''}`;
 
   // ---- Controls ----
   const fmtOf = (c) => c.fmt || ((v) => `${v}${c.unit || ''}`);
@@ -284,7 +297,16 @@ export async function openDive(key, opts = {}) {
     if (S[c.id] === v) return;
     S[c.id] = v;
     paint(c);
+    showWhen();
     if (tell && inst && inst.change) inst.change(c.id);
+  }
+  // A control can carry `when(S)`: it only shows while that is true (one chapter, two modes, never more than two controls).
+  function showWhen() {
+    for (const c of chapters[at].controls || []) {
+      if (!c.when) continue;
+      const inp = $(`#dd-${c.id}`), box = inp && (inp.closest('.dd-ctrl, .dd-knob') || inp);
+      if (box) box.style.display = c.when(S) ? '' : 'none';
+    }
   }
   function wire(ch) {
     const body = $('#ddDock');
@@ -315,6 +337,7 @@ export async function openDive(key, opts = {}) {
       }
       paint(c);
     }
+    showWhen();
   }
 
   // What a chapter can do to the page around the 3D stage.

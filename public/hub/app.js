@@ -4,7 +4,7 @@ import { api, session as S, isMentor } from './api.js';
 import { setRoster, esc, drawer } from './zones/common.js';
 import { buildSamples, SAMPLE_CREW, SAMPLE_MENTOR, isSample } from './sample.js';
 import { openPrintRequest, enhanceHomePrintCard } from './print-request.js';
-import { openDive, topicFor, chapterFor, DIVES, PART_FOR } from './dive/index.js';
+import { openDive, topicFor, chapterFor, resolveDive, DIVES, PART_FOR } from './dive/index.js';
 
 // Who is signed in, and the team. Everything below can rely on it.
 const BOOT = await api.me();
@@ -1271,7 +1271,7 @@ diveRow.innerHTML = '<span class="cap">Click a part on the robot, or open one up
 $('#sysRow').after(diveRow);
 // Deep dives can also be opened from anywhere else in the Hub (Learn uses these).
 // The detail is a topic key, or 'key:chapter' to open at one chapter.
-document.addEventListener('hub:dive', (e) => { const [key, at] = String(e.detail).split(':'); if (DIVES.some((d) => d.key === key)) startDive(key, null, at); });
+document.addEventListener('hub:dive', (e) => { const now = resolveDive(...String(e.detail).split(':')); if (now) startDive(now[0], null, now[1]); }); // old links to merged chapters still land
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-opendive]');
   if (b) document.dispatchEvent(new CustomEvent('hub:dive', { detail: b.dataset.chapter ? `${b.dataset.opendive}:${b.dataset.chapter}` : b.dataset.opendive }));
