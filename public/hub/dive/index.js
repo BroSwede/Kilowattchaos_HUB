@@ -6,28 +6,27 @@ import { createStage, loadParts, THREE, clamp } from './kit.js';
 // Four groups in an order that hooks a new student: start with what moves and scores, then what drives it,
 // then the brain and sensors, then the code and math. The topics below are listed in the same order.
 export const LEVELS = [
-  ['score', 'Make it score', 'The launcher, the intake and the wheels: the parts that win matches'],
-  ['go', 'What makes it go', 'Motors, gears, the battery and the frame everything bolts to'],
-  ['brain', 'The brain and its senses', 'The Control Hub, the sensors, and how to find what is wrong'],
-  ['code', 'Code and math', 'How the code runs the robot, and the math that makes it smart'],
+  ['made', 'How it’s made and how it works', 'Open up the motor and the battery, then see how the wheels, gears, frame, intake and launcher do their jobs'],
+  ['elec', 'Sensors and electronics', 'The Control Hub, the sensors, the power, and fixing problems'],
+  ['code', 'Code and math', 'The math that steers the robot, and how the code runs a match'],
 ];
 const TOPICS = {
-  launcher: { load: () => import('./launcher.js'), name: 'The launcher', sys: 'launcher', blurb: 'How a spinning wheel throws a ball', kind: 'works', level: 'score', icon: 'flag', tabs: [['speed', 'Wheel to ball'], ['arc', 'Angle and arc'], ['recover', 'Spin back up'], ['steady', 'Same shot every time']] },
-  intake: { load: () => import('./intake.js'), name: 'Intake and ball path', sys: 'intake', blurb: 'Soft wheels that grab a ball and feed it to the launcher', kind: 'works', level: 'score', icon: 'layers', tabs: [['grab', 'The squeeze'], ['speed', 'Fast enough?'], ['path', 'One at a time'], ['jam', 'Jams']] },
-  wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'score', icon: 'focus', tabs: [['size', 'Wheel size'], ['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
-  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'go', icon: 'sliders', tabs: [['open', 'Open it up'], ['spin', 'Why it spins'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
-  gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'go', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['planet', 'Inside the gearbox'], ['drive', 'Why 19.2 to 1?']] },
-  battery: { load: () => import('./battery.js'), name: 'Battery', sys: 'power', blurb: 'Ten small cells, and what volts and amps mean', kind: 'made', level: 'go', icon: 'bulb', tabs: [['open', 'Open it up'], ['cell', 'Inside a cell'], ['lab', 'Volts, amps, watts'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
-  power: { load: () => import('./power.js'), name: 'Power budget', sys: 'power', blurb: 'Amps, the 20 amp fuse, and how long a battery lasts', kind: 'works', level: 'go', icon: 'sun', tabs: [['one', 'One motor'], ['budget', 'Power budget'], ['match', 'Will it last?']] },
-  frame: { load: () => import('./frame.js'), name: 'Frame', sys: 'structure', blurb: 'From red rock to a drilled channel', kind: 'made', level: 'go', icon: 'home', tabs: [['ore', 'Rock to metal'], ['extrude', 'Squeeze it'], ['stamp', 'Stamp or squeeze?'], ['holes', 'Add the holes'], ['finish', 'Finish it'], ['shape', 'Why a U?']] },
-  hubs: { load: () => import('./hubs.js'), name: 'Control Hub and Driver Hub', sys: 'hardware', blurb: 'The robot\u2019s brain, and how a stick push reaches a wheel', kind: 'works', level: 'brain', icon: 'bot', tabs: [['two', 'Two boxes'], ['ports', 'Ports tour'], ['inside', 'Open it up'], ['motor', 'Motor port'], ['servo', 'Servo port'], ['sensor', 'Sensor ports'], ['signal', 'Stick to wheel'], ['power', 'Power']] },
-  sensors: { load: () => import('./sensors.js'), name: 'Sensors', sys: 'intake', blurb: 'How the robot feels the world', kind: 'works', level: 'brain', icon: 'zap', tabs: [['enc', 'Encoder'], ['imu', 'IMU (gyro)'], ['dist', 'Distance'], ['color', 'Colour']] },
-  fix: { load: () => import('./fix.js'), name: 'Troubleshooting', sys: 'structure', blurb: 'What to check, in what order, with the power off first', kind: 'works', level: 'brain', icon: 'wrench', tabs: [['safe', 'Safe first'], ['find', 'What do I check?'], ['swap', 'Swap one thing']] },
-  code: { load: () => import('./code.js'), name: 'How the code flows', sys: 'hardware', blurb: 'Autonomous, TeleOp, and names that must match', kind: 'works', level: 'code', icon: 'commit', tabs: [['clock', 'The match clock'], ['names', 'Names must match'], ['plan', 'Plan an autonomous']] },
+  motor: { load: () => import('./motor.js'), name: 'Motor', sys: 'drivetrain', blurb: 'Magnets, coils and gears: what makes a wheel turn', kind: 'made', level: 'made', icon: 'sliders', tabs: [['open', 'Open it up'], ['spin', 'Why it spins'], ['gears', 'Planetary gears'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
+  battery: { load: () => import('./battery.js'), name: 'Battery', sys: 'power', blurb: 'Ten small cells, and what volts and amps mean', kind: 'made', level: 'made', icon: 'bulb', tabs: [['open', 'Open it up'], ['cell', 'Inside a cell'], ['lab', 'Volts, amps, watts'], ['made', 'How it\u2019s made'], ['robot', 'On the robot']] },
+  wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'made', icon: 'focus', tabs: [['size', 'Wheel size'], ['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
+  gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'made', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['planet', 'Inside the gearbox'], ['drive', 'Why 19.2 to 1?']] },
+  frame: { load: () => import('./frame.js'), name: 'Frame', sys: 'structure', blurb: 'From red rock to a drilled channel', kind: 'made', level: 'made', icon: 'home', tabs: [['ore', 'Rock to metal'], ['extrude', 'Squeeze it'], ['stamp', 'Stamp or squeeze?'], ['holes', 'Add the holes'], ['finish', 'Finish it'], ['shape', 'Why a U?']] },
+  intake: { load: () => import('./intake.js'), name: 'Intake and ball path', sys: 'intake', blurb: 'Soft wheels that grab a ball and feed it to the launcher', kind: 'works', level: 'made', icon: 'layers', tabs: [['grab', 'The squeeze'], ['speed', 'Fast enough?'], ['path', 'One at a time'], ['jam', 'Jams']] },
+  launcher: { load: () => import('./launcher.js'), name: 'The launcher', sys: 'launcher', blurb: 'How a spinning wheel throws a ball', kind: 'works', level: 'made', icon: 'flag', tabs: [['speed', 'Wheel to ball'], ['arc', 'Angle and arc'], ['recover', 'Spin back up'], ['steady', 'Same shot every time']] },
+  hubs: { load: () => import('./hubs.js'), name: 'Control Hub and Driver Hub', sys: 'hardware', blurb: 'The robot\u2019s brain, and how a stick push reaches a wheel', kind: 'works', level: 'elec', icon: 'bot', tabs: [['two', 'Two boxes'], ['ports', 'Ports tour'], ['inside', 'Open it up'], ['motor', 'Motor port'], ['servo', 'Servo port'], ['sensor', 'Sensor ports'], ['signal', 'Stick to wheel'], ['power', 'Power']] },
+  sensors: { load: () => import('./sensors.js'), name: 'Sensors', sys: 'intake', blurb: 'How the robot feels the world', kind: 'works', level: 'elec', icon: 'zap', tabs: [['enc', 'Encoder'], ['imu', 'IMU (gyro)'], ['dist', 'Distance'], ['color', 'Colour']] },
+  power: { load: () => import('./power.js'), name: 'Power budget', sys: 'power', blurb: 'Amps, the 20 amp fuse, and how long a battery lasts', kind: 'works', level: 'elec', icon: 'sun', tabs: [['one', 'One motor'], ['budget', 'Power budget'], ['match', 'Will it last?']] },
+  fix: { load: () => import('./fix.js'), name: 'Troubleshooting', sys: 'structure', blurb: 'What to check, in what order, with the power off first', kind: 'works', level: 'elec', icon: 'wrench', tabs: [['safe', 'Safe first'], ['find', 'What do I check?'], ['swap', 'Swap one thing']] },
   math: { load: () => import('./math.js'), name: 'Algorithms and math', sys: 'ballpath', blurb: 'The robot loop, and control that steers itself', kind: 'works', level: 'code', icon: 'code', tabs: [['stick', 'Joystick math'], ['loop', 'The loop'], ['pid', 'Turn to 90\u00b0'], ['drive', 'Drive a distance']] },
+  code: { load: () => import('./code.js'), name: 'How the code flows', sys: 'hardware', blurb: 'Autonomous, TeleOp, and names that must match', kind: 'works', level: 'code', icon: 'commit', tabs: [['clock', 'The match clock'], ['names', 'Names must match'], ['plan', 'Plan an autonomous']] },
 };
 const KIND = { made: 'How it\u2019s made and how it works', works: 'How it works' };
-export const DIVES = Object.entries(TOPICS).map(([key, t]) => ({ key, name: t.name, sys: t.sys, blurb: t.blurb, kind: t.kind || 'made', level: t.level || 'score', icon: t.icon || 'sparkle', tabs: t.tabs || [], chapters: (t.tabs || []).length || t.chapters || 0 }));
+export const DIVES = Object.entries(TOPICS).map(([key, t]) => ({ key, name: t.name, sys: t.sys, blurb: t.blurb, kind: t.kind || 'made', level: t.level || 'made', icon: t.icon || 'sparkle', tabs: t.tabs || [], chapters: (t.tabs || []).length || t.chapters || 0 }));
 
 // Which deep dive (and which chapter of it) explains each kind of part on the robot.
 // Every part type on the StarterBot has one, so any part you click can open an explainer.
@@ -111,12 +110,9 @@ export async function openDive(key, opts = {}) {
   if (!T) return;
   closeDive();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const back = document.createElement('div');
-  back.className = 'dd-back';
-  const el = document.createElement('section');
+  // A native modal dialog sits in the browser's top layer, so nothing on the page under it can show through.
+  const el = document.createElement('dialog');
   el.className = 'dd';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', `${T.kind === 'works' ? 'How it works' : "How it's made"}: ${T.name}`);
   el.innerHTML = `
     <div class="dd-stage" id="ddStage">
@@ -124,11 +120,12 @@ export async function openDive(key, opts = {}) {
       <div class="dd-labels" id="ddLabels" aria-hidden="true"></div>
       <div class="dd-top">
         <div class="dd-outs" id="ddOuts" aria-live="off"></div>
-        <button class="btn soft pill sm dd-codebtn" type="button" id="ddCodeBtn" aria-expanded="false" hidden>Show the code</button>
+        <div class="dd-coderow"><button class="btn soft pill sm dd-codebtn" type="button" id="ddCodeBtn" aria-expanded="false" hidden>Show the code</button><button class="btn soft pill sm dd-copybtn" type="button" id="ddCopyBtn" hidden>Copy Java</button><span class="dd-copied" id="ddCopied" role="status" aria-live="polite"></span></div>
         <div class="dd-hud" id="ddHud" aria-live="off"></div>
       </div>
       <div class="dd-hint" id="ddHint">${ICON('reset', 'i sm')}Drag empty space to turn · scroll to zoom</div>
       <div class="dd-loading" id="ddLoading">Building the model</div>
+      <button class="btn soft pill sm dd-labtoggle" type="button" id="ddLabToggle" aria-pressed="true">Labels: On</button>
     </div>
     <div class="dd-dock" id="ddDock" hidden></div>
     <div class="dd-side">
@@ -139,7 +136,12 @@ export async function openDive(key, opts = {}) {
         </div>
         <button class="icon-btn sm" type="button" id="ddClose" aria-label="Close">${ICON('x')}</button>
       </header>
-      <nav class="dd-tabs" id="ddTabs" role="tablist" aria-label="Chapters"></nav>
+      <div class="dd-tabwrap" id="ddTabWrap">
+        <button class="dd-tabarrow is-l" type="button" id="ddTabL" aria-label="Earlier chapters" hidden>‹</button>
+        <nav class="dd-tabs" id="ddTabs" role="tablist" aria-label="Chapters"></nav>
+        <button class="dd-tabarrow is-r" type="button" id="ddTabR" aria-label="More chapters" hidden>›</button>
+      </div>
+      <div class="dd-tipnote" id="ddTipNote" hidden></div>
       <div class="dd-body" id="ddBody" role="tabpanel"></div>
       <footer class="dd-foot">
         <button class="btn ghost pill" type="button" id="ddPrev">Back</button>
@@ -147,11 +149,12 @@ export async function openDive(key, opts = {}) {
         <button class="btn primary pill" type="button" id="ddNext">Next</button>
       </footer>
     </div>`;
-  document.body.append(back, el);
+  const prevFocus = opts.focusBack || document.activeElement;
+  document.body.append(el);
+  try { el.showModal(); } catch (err) { el.setAttribute('open', ''); }
   document.dispatchEvent(new Event('dive:open'));
   document.body.classList.add('no-scroll');
-  const prevFocus = opts.focusBack || document.activeElement;
-  requestAnimationFrame(() => { back.classList.add('is-on'); el.classList.add('is-open'); });
+  requestAnimationFrame(() => { el.classList.add('is-open'); });
   const $ = (s) => el.querySelector(s);
 
   let stage = null, inst = null, closed = false, chapters = [], at = -1;
@@ -163,11 +166,10 @@ export async function openDive(key, opts = {}) {
     open = null;
     document.removeEventListener('keydown', onKey, true);
     el.classList.remove('is-open');
-    back.classList.remove('is-on');
     document.body.classList.remove('no-scroll');
     document.dispatchEvent(new Event('dive:close'));
     if (inst && inst.dispose) inst.dispose();
-    setTimeout(() => { if (stage) stage.dispose(); el.remove(); back.remove(); }, 260);
+    setTimeout(() => { if (stage) stage.dispose(); try { el.close(); } catch (err) { /* already closed */ } el.remove(); }, 260);
     if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true });
     if (opts.onClose) opts.onClose();
   };
@@ -176,13 +178,48 @@ export async function openDive(key, opts = {}) {
   };
   document.addEventListener('keydown', onKey, true);
   $('#ddClose').addEventListener('click', close);
-  back.addEventListener('click', close);
+  el.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  // A click on the dimmed page around the pop-up closes it (the backdrop belongs to the dialog itself).
+  el.addEventListener('click', (e) => {
+    if (e.target !== el) return;
+    const r = el.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+  });
+  // Labels on or off, remembered on this device.
+  const labOn = (on) => {
+    $('#ddLabels').classList.toggle('is-off', !on);
+    const b = $('#ddLabToggle'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Labels: On' : 'Labels: Off';
+    try { localStorage.setItem('kwc-dive-labels', on ? '1' : '0'); } catch (err) { /* fine */ }
+  };
+  labOn((() => { try { return localStorage.getItem('kwc-dive-labels') !== '0'; } catch (err) { return true; } })());
+  $('#ddLabToggle').addEventListener('click', () => labOn($('#ddLabels').classList.contains('is-off')));
+  // Long chapter rows scroll, with arrows and faded edges showing there is more.
+  const tabs = $('#ddTabs');
+  const tabEdges = () => {
+    const more = tabs.scrollWidth > tabs.clientWidth + 2;
+    const l = more && tabs.scrollLeft > 2, r = more && tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2;
+    $('#ddTabL').hidden = !l; $('#ddTabR').hidden = !r;
+    $('#ddTabWrap').classList.toggle('fade-l', l); $('#ddTabWrap').classList.toggle('fade-r', r);
+  };
+  tabs.addEventListener('scroll', tabEdges, { passive: true });
+  new ResizeObserver(tabEdges).observe(tabs);
+  $('#ddTabL').addEventListener('click', () => tabs.scrollBy({ left: -tabs.clientWidth * 0.7, behavior: reduced ? 'auto' : 'smooth' }));
+  $('#ddTabR').addEventListener('click', () => tabs.scrollBy({ left: tabs.clientWidth * 0.7, behavior: reduced ? 'auto' : 'smooth' }));
+  // A tapped label's note opens at the top of the side panel instead of over the model.
+  const showTip = (t) => {
+    const n = $('#ddTipNote');
+    if (!t) { n.hidden = true; n.innerHTML = ''; return; }
+    n.innerHTML = `<div class="dd-tiphead"><b>${esc(t.title)}</b><button class="icon-btn sm" type="button" aria-label="Close note">${ICON('x')}</button></div><div class="dd-tipbody">${t.html}</div>`;
+    n.hidden = false;
+    n.querySelector('button').addEventListener('click', () => { t.close(); showTip(null); });
+    if (matchMedia('(max-width: 900px)').matches) n.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  };
   open = { close };
   $('#ddClose').focus({ preventScroll: true });
 
   let topic;
   try {
-    stage = createStage({ canvas: $('#ddCanvas'), wrap: $('#ddStage'), labels: $('#ddLabels'), reduced });
+    stage = createStage({ canvas: $('#ddCanvas'), wrap: $('#ddStage'), labels: $('#ddLabels'), reduced, onTip: showTip });
     const [mod] = await Promise.all([T.load(), loadParts()]);
     if (closed) return;
     topic = mod.default({ part: opts.part || null, real: opts.real || (() => null), fitReal });
@@ -306,6 +343,7 @@ export async function openDive(key, opts = {}) {
       if (h.dataset.html !== html) { h.innerHTML = html; h.dataset.html = html; }
       h.classList.toggle('is-code', code);
       $('#ddCodeBtn').hidden = !code;
+      $('#ddCopyBtn').hidden = !code;
     },
     set(id, v, tell = false) { const c = (chapters[at].controls || []).find((x) => x.id === id); if (c) setValue(c, v, tell); },
     label(id, text) { const b = $(`#dd-${id}`); if (b && b.tagName === 'BUTTON') b.textContent = text; },
@@ -313,6 +351,13 @@ export async function openDive(key, opts = {}) {
 
   const setCode = (on) => { $('#ddHud').classList.toggle('is-open', on); const b = $('#ddCodeBtn'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide the code' : 'Show the code'; };
   $('#ddCodeBtn').addEventListener('click', () => setCode(!$('#ddHud').classList.contains('is-open')));
+  let copiedT = 0;
+  $('#ddCopyBtn').addEventListener('click', async () => {
+    const pre = $('#ddHud pre'), st = $('#ddCopied');
+    if (!pre) return;
+    try { await navigator.clipboard.writeText(pre.textContent); st.textContent = 'Copied'; } catch (err) { st.textContent = 'Could not copy'; }
+    clearTimeout(copiedT); copiedT = setTimeout(() => { st.textContent = ''; }, 1600);
+  });
   function go(i) {
     i = clamp(i, 0, chapters.length - 1);
     if (i === at) return;
@@ -321,6 +366,7 @@ export async function openDive(key, opts = {}) {
     if (inst && inst.dispose) inst.dispose();
     inst = null;
     stage.clear();
+    showTip(null);
     ui.hud('');
     setCode(false);
     $('#ddHint').hidden = i !== 0;

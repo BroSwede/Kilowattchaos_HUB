@@ -309,3 +309,46 @@
   .play-app .play.has-code .play-bar { left: 50%; bottom: auto; top: calc(40% - 54px); }
 }
 .play-bar [data-act="code"][aria-pressed="false"] { opacity: 1; }
+
+/* Phones held sideways (short screens): every overlay shrinks to the edges so the match stays in view.
+   Top row = scores left, camera right, a slim autonomous pill between them. Captions are small and see-through.
+   The bottom bar is icons only and the Launch button sits above it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .play-app.is-touch .play-tl, .play-app.is-touch .play-tr { top: 8px; gap: 6px; }
+  .play-app.is-touch .play-tl { left: 10px; }
+  .play-app.is-touch .play-tr { right: 10px; max-width: 46%; }
+  .play-app.is-touch .play-score { padding: 3px 10px 4px; border-radius: 12px; min-width: 0; }
+  .play-app.is-touch .play-score .cap { font-size: 10px; line-height: 12px; }
+  .play-app.is-touch .play-score b { font-size: 16px; line-height: 20px; }
+  .play-app.is-touch .play-score b .pl-blue::before { margin: 0 4px; }
+  .play-app.is-touch .play-tr .seg button { padding: 0 10px; height: 32px; font-size: 13px; }
+  .play-app.is-touch .play-tr .icon-btn { width: 36px; height: 36px; }
+  .play-app.is-touch .play-tr .btn { height: 32px; }
+
+  .play-app.is-touch .play-auto { top: 8px; width: auto; max-width: none; white-space: nowrap; grid-template-columns: auto auto auto auto; column-gap: 8px; padding: 5px 6px 7px 10px; border-radius: 999px; }
+  .play-app.is-touch .play-auto .pa-text span { display: none; }
+  .play-app.is-touch .play-auto .pa-text b { font-size: 11px; line-height: 14px; letter-spacing: .06em; }
+  .play-app.is-touch .play-auto .pa-dot { width: 7px; height: 7px; }
+  .play-app.is-touch .play-auto .pa-clock { font-size: 15px; }
+  .play-app.is-touch .play-auto [data-act="skipAuto"] { grid-column: auto; font-size: 0; height: 26px; padding: 0 10px; }
+  .play-app.is-touch .play-auto [data-act="skipAuto"]::after { content: "Skip"; font-size: 12px; }
+  .play-app.is-touch .play-auto .pa-bar { height: 2px; }
+
+  .play-app.is-touch .play-msg, .play-app.is-touch .play-stage.is-auto .play-msg { top: 50px; bottom: auto; max-width: 44%; padding: 4px 12px; font-size: 12px; line-height: 16px; background: rgba(20,24,23,.5); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+  .play-app.is-touch .play-info { top: 50px; left: 10px; width: 124px; padding: 6px 8px; gap: 3px; border-radius: 12px; font-size: 10px; line-height: 12px; opacity: .85; }
+  .play-app.is-touch .pi-wheels { gap: 3px 6px; }
+  .play-app.is-touch .pi-bar { height: 5px; }
+  .play-app.is-touch .pi-row b { font-size: 11px; line-height: 12px; }
+
+  .play-app.is-touch .play-count { width: 76px; height: 76px; font-size: 44px; }
+  .play-app.is-touch .play-bar { transform: translateX(-50%) scale(.78); }
+  .play-app.is-touch .play-bar [data-act="reset"], .play-app.is-touch .play-bar [data-act="code"] { font-size: 0; gap: 0; padding: 0 12px; }
+  .play-app.is-touch .play-tbtns { bottom: 128px; }
+  .play-app.is-touch .play-tbtn { width: 44px; height: 44px; font-size: 10px; }
+  .play-app.is-touch .play-tbtn.big { width: 70px; height: 70px; right: 124px; bottom: -82px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 820px) {
+  .play-app.is-touch .play-auto { grid-template-columns: auto auto auto; }
+  .play-app.is-touch .play-auto .pa-text { display: none; }
+}

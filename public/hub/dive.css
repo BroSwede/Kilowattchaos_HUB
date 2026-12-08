@@ -1,6 +1,8 @@
 /* "How it's made" deep dives: a full-screen pop-up with a 3D stage and a chapter panel. */
 .dd-back { position: fixed; inset: 0; z-index: 96; background: rgba(18, 21, 20, 0.55); opacity: 0; transition: opacity var(--t-base) var(--ease); }
 .dd-back.is-on { opacity: 1; }
+.dd { margin: 0; border: 0; width: auto; height: auto; max-width: none; max-height: none; overscroll-behavior: contain; }
+.dd::backdrop { background: rgba(18, 21, 20, 0.55); }
 .dd { position: fixed; z-index: 97; inset: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 380px); grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: var(--r-frame); background: var(--app); color: var(--text); box-shadow: var(--shadow-frame), 0 0 0 1px var(--divider); opacity: 0; transform: translateY(14px) scale(0.985); transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease); }
 .dd.is-open { opacity: 1; transform: none; }
 
@@ -38,7 +40,7 @@
 .dd-hud .chip b { font: 500 14px/16px Outfit, sans-serif; font-variant-numeric: tabular-nums; }
 .dd-hud pre { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--graphite); color: #EDEEE8; font: 500 13px/20px "JetBrains Mono", ui-monospace, monospace; }
 .dd-hud pre i { font-style: normal; color: var(--volt); }
-.dd-hint { position: absolute; right: 14px; top: 14px; opacity: 0.8; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--r-pill); font: 500 12px/16px Inter, sans-serif; color: var(--muted); pointer-events: none; }
+.dd-hint { position: absolute; right: 14px; top: 56px; opacity: 0.8; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--r-pill); font: 500 12px/16px Inter, sans-serif; color: var(--muted); pointer-events: none; }
 .dd-loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font: 500 13px/18px Inter, sans-serif; color: var(--muted); }
 
 .dd-side { grid-column: 2; grid-row: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 30px; background: var(--card); overflow: hidden; }
@@ -132,14 +134,14 @@
 @media (max-width: 900px) {
   /* Phone: the model stays pinned at the top, everything else scrolls under it. */
   .dd { inset: 0; border-radius: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); overflow-y: auto; overscroll-behavior: contain; }
-  .dd-stage { flex: none; height: 42vh; min-height: 240px; position: sticky; top: 0; z-index: 3; border-radius: 22px; box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.5); }
+  .dd-stage { flex: none; height: 48vh; min-height: 260px; position: sticky; top: 0; z-index: 3; border-radius: 22px; box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.5); }
   .dd-dock { flex: none; width: auto; margin: 14px 0 0; border-radius: 22px; background: var(--card); }
   .dd-side { flex: none; border-radius: 22px; overflow: visible; }
   .dd-body { overflow: visible; padding: 4px 16px 14px; }
   .dd-head { padding: 12px 12px 6px 16px; }
   .dd-head h2 { font: 500 22px/28px Outfit, sans-serif; }
   .dd-tabs { padding: 2px 12px 10px; }
-  .dd-foot { padding: 10px 12px 12px; position: sticky; bottom: 0; background: var(--card); border-radius: 0 0 22px 22px; }
+  .dd-foot { padding: 10px 12px 12px; position: sticky; bottom: 0; z-index: 3; background: var(--card); border-radius: 0 0 22px 22px; }
   .dd #ddClose { position: fixed; z-index: 6; top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .dd-top { padding-right: 44px; }
   .dd-hint { display: none; }
@@ -357,3 +359,54 @@
   .tr-testhead .st { margin-left: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .ms-opt, .tr-chev { transition: none; } }
+
+/* Labels: leader lines to their part, a selected state, and the on/off switch. */
+.dd-label { transform: none; }
+.dd-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dd-leaders line { stroke: var(--tooltip); stroke-width: 1.5; opacity: 0.75; }
+.dd-leaders circle { fill: var(--volt); stroke: var(--tooltip); stroke-width: 1.5; }
+.dd-labels.is-off { display: none; }
+.dd-label.is-tip.is-sel { background: var(--volt); color: var(--ink); }
+.dd-label.is-tip.is-sel > span::before { background: var(--ink); color: var(--volt); transform: rotate(45deg); }
+.dd-labtoggle { position: absolute; z-index: 4; top: 14px; right: 14px; }
+.dd-labtoggle[aria-pressed="false"] { opacity: 0.8; }
+.dd-coderow { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.dd-coderow .btn[hidden] { display: none; }
+.dd-copied { font: 500 12px/16px Inter, sans-serif; color: var(--text); padding: 4px 10px; border-radius: var(--r-pill); background: var(--glass); }
+.dd-copied:empty { display: none; }
+/* Chapter tabs that do not fit: faded edges and arrows. */
+.dd-tabwrap { position: relative; flex: none; }
+.dd-tabwrap.fade-l .dd-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 44px); mask-image: linear-gradient(90deg, transparent 0, #000 44px); }
+.dd-tabwrap.fade-r .dd-tabs { -webkit-mask-image: linear-gradient(270deg, transparent 0, #000 44px); mask-image: linear-gradient(270deg, transparent 0, #000 44px); }
+.dd-tabwrap.fade-l.fade-r .dd-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 calc(100% - 44px), transparent); }
+.dd-tabarrow { position: absolute; z-index: 2; top: 4px; width: 32px; height: 36px; border: 0; border-radius: var(--r-pill); background: var(--raised); color: var(--text); font: 600 20px/1 Inter, sans-serif; cursor: pointer; box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.4); }
+.dd-tabarrow.is-l { left: 6px; }
+.dd-tabarrow.is-r { right: 6px; }
+.dd-tabarrow[hidden] { display: none; }
+/* A tapped label's note, at the top of the side panel. */
+.dd-tipnote { flex: none; margin: 0 18px 10px; padding: 12px 14px; border-radius: 16px; background: var(--volt); color: var(--ink); }
+.dd-tipnote[hidden] { display: none; }
+.dd-tiphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 600 14px/20px Inter, sans-serif; }
+.dd-tiphead .icon-btn { background: rgba(0, 0, 0, 0.08); color: var(--ink); }
+.dd-tipbody { margin-top: 4px; font: 400 13.5px/20px Inter, sans-serif; }
+@media (max-width: 900px) {
+  .dd { inset: 0; }
+  .dd-labtoggle { top: auto; bottom: 10px; right: 10px; }
+  .dd-tipnote { margin: 0 12px 10px; }
+}
+
+/* Labels are slightly see-through so the part behind still shows, and join their part with a thin line. */
+.dd-label { background: rgba(48, 54, 53, 0.78); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dd-label.is-volt { background: rgba(232, 245, 66, 0.82); }
+.dd-label.is-teal { background: rgba(14, 143, 158, 0.8); }
+.dd-label.is-tip.is-open, .dd-label.is-sel { background: rgba(48, 54, 53, 0.92); }
+.dd-label.is-hand { background: rgba(232, 245, 66, 0.88); }
+.dd-leaders line { stroke-width: 1; opacity: 0.85; }
+.dd-leaders circle { r: 2.5; }
+@media (max-width: 900px) {
+  .dd-label { padding: 3px 8px; font-size: 11px; line-height: 14px; }
+  .dd-label.is-tip { padding: 3px 9px 3px 4px; }
+  .dd-label.is-tip > span { gap: 5px; }
+  .dd-label.is-tip > span::before { width: 14px; height: 14px; font-size: 12px; }
+  .dd-label.is-hand { padding: 4px 10px 4px 7px; }
+}

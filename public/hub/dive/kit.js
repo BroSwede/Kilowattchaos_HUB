@@ -231,7 +231,7 @@ export function arrow(len, color, r = 0.06) {
 }
 
 // ---------------------------------------------------------------- Stage
-export function createStage({ canvas, wrap, labels, reduced = false }) {
+export function createStage({ canvas, wrap, labels, reduced = false, onTip = null }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x000000, 0);
@@ -353,6 +353,16 @@ export function createStage({ canvas, wrap, labels, reduced = false }) {
       body.innerHTML = o.tip;
       el.append(body);
       el.addEventListener('click', () => {
+        // With a side panel, the note opens there, so the 3D part stays in view.
+        if (onTip) {
+          const was = el.classList.contains('is-sel');
+          for (const x of labels.querySelectorAll('.dd-label.is-sel')) x.classList.remove('is-sel');
+          el.classList.toggle('is-sel', !was);
+          el.classList.add('is-seen');
+          el.setAttribute('aria-expanded', String(!was));
+          onTip(was ? null : { title: text, html: o.tip, close: () => { el.classList.remove('is-sel'); el.setAttribute('aria-expanded', 'false'); } });
+          return;
+        }
         const openNow = el.classList.contains('is-open');
         for (const x of labels.querySelectorAll('.dd-label.is-open')) { x.classList.remove('is-open'); x.setAttribute('aria-expanded', 'false'); }
         el.classList.toggle('is-open', !openNow);
@@ -370,17 +380,106 @@ export function createStage({ canvas, wrap, labels, reduced = false }) {
       to(t) { L.target = t; },
     };
   }
+  // Labels never sit on each other or under the readouts at the top and the control dock at the bottom.
+  // A label pushed away from its part gets a thin leader line and a dot on the part, so the part stays visible.
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const leaders = document.createElementNS(svgNS, 'svg');
+  leaders.setAttribute('class', 'dd-leaders');
+  leaders.setAttribute('aria-hidden', 'true');
+  labels.prepend(leaders);
+  const topBar = wrap.querySelector('.dd-top');
+  const dockEl = wrap.parentElement && wrap.parentElement.querySelector('.dd-dock');
+  const togEl = wrap.querySelector('.dd-labtoggle');
+  let leaderHtml = '';
   function placeLabels() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
+    // Reads first (sizes and the safe band), then writes, so the browser lays out once.
+    const wr = wrap.getBoundingClientRect();
+    let padTop = 10, padBot = h - 10;
+    if (topBar) { let b = 0; for (const c of topBar.children) if (!c.hidden && c.offsetHeight) b = Math.max(b, c.getBoundingClientRect().bottom - wr.top); padTop = Math.max(58, b + 8); }
+    if (dockEl && !dockEl.hidden && dockEl.offsetHeight) { const r = dockEl.getBoundingClientRect(); if (r.top < wr.bottom && r.top > wr.top) padBot = Math.min(padBot, r.top - wr.top - 8); }
+    // On phones the Labels button sits in the bottom corner: keep labels above it.
+    if (togEl && togEl.offsetHeight) { const r = togEl.getBoundingClientRect(); if (r.top > wr.top + h / 2 && r.top < wr.bottom) padBot = Math.min(padBot, r.top - wr.top - 6); }
+    const vis = [];
     for (const L of labelList) {
       if (L.target.isObject3D) { L.target.getWorldPosition(v); if (L.off) v.add(L.off); } else v.copy(L.target);
       let shown = L.on;
       if (shown && L.target.isObject3D) { let o = L.target; while (o) { if (!o.visible) { shown = false; break; } o = o.parent; } }
       v.project(camera);
       if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) shown = false;
-      L.el.classList.toggle('is-on', shown);
-      if (shown) L.el.style.transform = `translate(-50%, -12px) translate(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * h + L.dy).toFixed(1)}px)`;
+      L.shown = shown;
+      if (!shown) continue;
+      L.ax = (v.x * 0.5 + 0.5) * w; L.ay = (-v.y * 0.5 + 0.5) * h + L.dy;
+      L.w = L.el.offsetWidth; L.h = L.el.offsetHeight;
+      vis.push(L);
     }
+    // Callouts: part labels move out to the side of the parts they name (left half to the left, right half
+    // to the right) and a thin line runs back to the part, so the model itself stays visible.
+    // "Drag here" hints stay on their spot. Then overlapping labels are pushed apart.
+    const parts = vis.filter((L) => !L.el.classList.contains('is-hand'));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sum = 0, maxW = 0;
+    for (const L of parts) { minX = Math.min(minX, L.ax); maxX = Math.max(maxX, L.ax); minY = Math.min(minY, L.ay); maxY = Math.max(maxY, L.ay); sum += L.ax; maxW = Math.max(maxW, L.w); }
+    const gap = w < 520 ? 18 : 34;
+    const midX = parts.length > 1 ? (minX + maxX) / 2 : w / 2, midY = parts.length > 1 ? (minY + maxY) / 2 : h / 2;
+    // Beside the model when there is room at the sides, otherwise above and below it (long models like the motor).
+    const roomSide = Math.min(minX - gap - 6, w - 6 - maxX - gap), roomUpDown = Math.min(minY - gap - padTop, padBot - maxY - gap);
+    const sideways = parts.length < 2 || roomSide >= maxW * 0.8 || roomUpDown < 22;
+    for (const L of vis) {
+      L.part = parts.includes(L);
+      L.lo = padTop; L.hi = padBot;
+      if (L.part && sideways) {
+        const left = L.ax < midX || (L.ax === midX && sum / parts.length < w / 2);
+        L.x = left ? minX - gap - L.w : maxX + gap;
+        L.y = L.ay - L.h / 2;
+      } else if (L.part) {
+        const up = L.ay < midY || (L.ay === midY && L.ax < midX);
+        if (up) { L.hi = Math.max(padTop + L.h, minY - gap); L.y = L.hi - L.h; } else { L.lo = Math.min(padBot - L.h, maxY + gap); L.y = L.lo; }
+        L.x = L.ax - L.w / 2;
+      } else {
+        L.x = L.ax - L.w / 2;
+        L.y = L.ay - 12 - L.h;
+      }
+      L.x = clamp(L.x, 6, Math.max(6, w - L.w - 6));
+      L.y = clamp(L.y, L.lo, Math.max(L.lo, L.hi - L.h));
+    }
+    vis.sort((a, b) => a.y - b.y);
+    for (let pass = 0; pass < 12; pass++) {
+      let moved = false;
+      for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+        const a = vis[i], b = vis[j];
+        if (a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x) continue;
+        const over = a.y + a.h + 4 - b.y;
+        if (over <= 0 || b.y + b.h + 4 <= a.y) continue;
+        // Push the lower one down; if it would leave the band, slide it sideways, then try pushing the upper one up.
+        if (b.y + over + b.h <= b.hi) b.y += over;
+        else if (b.ax >= a.x + a.w / 2 && a.x + a.w + 4 + b.w <= w - 6) b.x = a.x + a.w + 4;
+        else if (a.x - 4 - b.w >= 6) b.x = a.x - 4 - b.w;
+        else if (a.y - over >= a.lo) a.y -= over;
+        else continue;
+        moved = true;
+      }
+      if (!moved) break;
+      vis.sort((a, b) => a.y - b.y);
+    }
+    // Too crowded to fit (small phone screens): drop the later ones rather than stack them on top of each other.
+    const kept = [];
+    const rank = (L) => (L.el.classList.contains('is-hand') || L.el.classList.contains('is-sel') || L.el.classList.contains('is-open') ? 0 : 1);
+    for (const L of [...vis].sort((a, b) => rank(a) - rank(b))) {
+      if (kept.some((k) => L.x < k.x + k.w && k.x < L.x + L.w && L.y < k.y + k.h && k.y < L.y + L.h)) L.shown = false;
+      else kept.push(L);
+    }
+    let lines = '';
+    for (const L of labelList) {
+      L.el.classList.toggle('is-on', !!L.shown);
+      if (!L.shown) continue;
+      L.el.style.transform = `translate(${L.x.toFixed(1)}px, ${L.y.toFixed(1)}px)`;
+      // Where the label's edge is nearest its part.
+      let ex, ey;
+      if (L.ax < L.x || L.ax > L.x + L.w) { ex = L.ax < L.x ? L.x : L.x + L.w; ey = L.y + L.h / 2; }
+      else { ex = clamp(L.ax, L.x + 8, L.x + L.w - 8); ey = L.ay < L.y ? L.y : L.ay > L.y + L.h ? L.y + L.h : L.y + L.h / 2; }
+      if (Math.hypot(ex - L.ax, ey - L.ay) > (L.part ? 4 : 14) && L.ay > 0 && L.ay < h) lines += `<line x1="${L.ax.toFixed(1)}" y1="${L.ay.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/><circle cx="${L.ax.toFixed(1)}" cy="${L.ay.toFixed(1)}" r="3"/>`;
+    }
+    if (lines !== leaderHtml) { leaders.innerHTML = lines; leaderHtml = lines; }
   }
 
   function frame(now) {
@@ -480,6 +579,7 @@ export function createStage({ canvas, wrap, labels, reduced = false }) {
     scene.add(world);
     for (const L of labelList) L.el.remove();
     labelList = [];
+    leaders.innerHTML = ''; leaderHtml = '';
     grabs = [];
     held = null;
     controls.enabled = true;
