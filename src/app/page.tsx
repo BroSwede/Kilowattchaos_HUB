@@ -27,9 +27,9 @@ const HERO = `<div class="intro" id="intro" aria-label="Kilowatt Chaos intro fil
 
 const BODY = `<div class="tour" id="tour">
   <header class="tour-top">
-    <a class="tour-brand" href="/"><span class="brand-mark"><svg class="i"><use href="#i-zap"/></svg></span><span>Kilowatt Chaos</span></a>
+    <a class="tour-brand" href="/" aria-label="Kilowatt Chaos home"><span class="brand-mark"><svg class="i"><use href="#i-zap"/></svg></span><span>Kilowatt Chaos</span></a>
     <div class="tour-acts">
-      <button class="btn pill tour-introbtn" id="introAgain" type="button" aria-label="Watch the intro film again"><svg class="i sm" aria-hidden="true"><use href="#i-play"/></svg><span>Intro</span></button>
+      <button class="btn pill tour-introbtn" id="introAgain" type="button"><svg class="i sm" aria-hidden="true"><use href="#i-reset"/></svg><span>Replay intro</span></button>
       <a class="btn primary pill tour-playbtn" href="/play"><svg class="i sm"><use href="#i-gamepad"/></svg>Play</a>
     </div>
   </header>

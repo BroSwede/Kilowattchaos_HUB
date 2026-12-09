@@ -14,7 +14,7 @@ ARGS = AV[4:]
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get('HERO_REPO', os.path.abspath(os.path.join(HERE, '..', '..')))      # the site repository (parts list)
 WORK = os.environ.get('HERO_WORK', '/tmp/hero')                                         # robot.blend lives here; frames go to WORK/frames3
-OUT = os.path.join(WORK, 'frames3'); os.makedirs(OUT, exist_ok=True)
+OUT = os.environ.get('HERO_FRAMES', os.path.join(WORK, 'frames3')); os.makedirs(OUT, exist_ok=True)
 FPS = 24
 SHOTS = [('far', 48), ('rear', 24), ('feeder', 24), ('side', 24), ('plate', 24), ('low', 34), ('hero', 50), ('rise', 36), ('title', 40)]   # name, frames
 START = {}; n = 0
@@ -147,6 +147,39 @@ for m in bpy.data.materials:
         else: setp(m, Metallic=1.0, Roughness=0.3)
     elif m.name == 'plate': setp(m, **{'Roughness': 0.7, 'Specular IOR Level': 0.25, 'Base Color': (0.42, 0.012, 0.01, 1)}); printed(m, 0.0009, 0.2)
     elif m.name == 'digits': setp(m, **{'Roughness': 0.6, 'Specular IOR Level': 0.3}); printed(m, 0.0009, 0.2)
+
+# A single paint index wraps onto each feeder tread and its sidewall. Its
+# angular reference is the animated shaft, so the mark turns with the rubber.
+def feeder_indices():
+    mat = rubber.copy(); mat.name = 'feeder_index'
+    nt = mat.node_tree
+    coord = nt.nodes.new('ShaderNodeTexCoord'); coord.object = bpy.data.objects['spin_feeder']
+    axes = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(coord.outputs['Object'], axes.inputs[0])
+    def math_node(op, a, b=None):
+        n = nt.nodes.new('ShaderNodeMath'); n.operation = op
+        for index, value in enumerate((a, b)):
+            if value is None: continue
+            if isinstance(value, (float, int)): n.inputs[index].default_value = value
+            else: nt.links.new(value, n.inputs[index])
+        return n.outputs[0]
+    angle = math_node('ARCTAN2', axes.outputs['Z'], axes.outputs['Y'])
+    stagger = math_node('MULTIPLY', axes.outputs['X'], 16.)
+    wave = math_node('COSINE', math_node('ADD', angle, stagger))
+    stripe = math_node('GREATER_THAN', wave, .986)
+    switch = nt.nodes.new('ShaderNodeValue')
+    amount = math_node('MULTIPLY', stripe, switch.outputs[0])
+    mix = nt.nodes.new('ShaderNodeMixRGB')
+    mix.inputs[1].default_value = (.012, .012, .013, 1)
+    mix.inputs[2].default_value = (.48, .37, .10, 1)
+    nt.links.new(amount, mix.inputs[0]); nt.links.new(mix.outputs[0], bsdf(mat).inputs['Base Color'])
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and part_of(o) == '48mm Gecko Wheel':
+            for slot in o.material_slots:
+                if slot.material == rubber:
+                    slot.link = 'OBJECT'; slot.material = mat
+    return switch.outputs[0]
+
+feeder_mark = feeder_indices()
 
 # ---------------------------------------------------------------- the garage, built round the line of sight of the hero shot
 AZ = -40
@@ -496,6 +529,10 @@ def state(i):
     return s
 def apply_state(i, which):
     s = state(i); base = which == 'base'
+    close_feeder = shot_of(i)[0] == 'feeder'
+    feeder_mark.default_value = float(close_feeder)
+    feeder_fill.hide_render = not (close_feeder and base)
+    scene.render.motion_blur_shutter = .18 if close_feeder else .5
     for b_, v in zip(BARS, s['bars']): strength(b_['m'], v if base else 0.0)
     for o, k in ((KEY, 'key'), (TOP, 'top'), (RIML, 'rimL'), (RIMR, 'rimR'), (BACK, 'back')): o.data.energy = s[k]; o.hide_render = not base
     strength(hex_m, 1.4 * flick_on(i, 2, 77) * s['pw'] if base else 0.0)
@@ -514,7 +551,9 @@ cd.sensor_width = 36; cd.dof.use_dof = True
 def lerp(a, b_, t): return a + (b_ - a) * t
 def polar(azd, dist, h): a = math.radians(azd); return Vector((math.sin(a) * dist, -math.cos(a) * dist, h))    # azd = AZ puts the camera on the hero line of sight
 def W_(p): return turn.matrix_world @ Vector(p)
-C_SIDE, C_FLY, C_GEAR, C_FEED = ctr('p119'), ctr('p135'), ctr('p107'), ctr('p095')
+C_SIDE, C_FLY, C_GEAR, C_FEED = ctr('p119'), ctr('p135'), ctr('p107'), ctr('p094')
+feeder_fill = area('feeder_fill', C_FEED + Vector((-.12,-.25,.055)), C_FEED, (.22,.10), 1.1, (.78,.88,1))
+feeder_fill.visible_volume_scatter = False
 print('centres', [tuple(round(v, 3) for v in c) for c in (C_SIDE, C_FLY, C_GEAR, C_FEED)], flush=True)
 def camera(i):
     name, u = shot_of(i); e = sm(u); roll = 0.0; foc = None
@@ -523,7 +562,9 @@ def camera(i):
     elif name == 'rear':     # from behind, low, sliding past: the robot dark against its own lights
         loc = polar(AZ + 162 + 16 * u, lerp(1.2, 1.1, u), 0.085); look = Vector((0, 0, 0.17)); lens, fs = 36, 2.8; foc = (look - loc).length - 0.1
     elif name == 'feeder':   # along the spinning feeder wheels, the big gear turning behind them
-        t = C_FEED + Vector((0.01, 0, 0.0)); loc = t + Vector((lerp(-0.16, -0.08, u), lerp(-0.36, -0.33, u), lerp(0.05, 0.07, u))); look = t + Vector((0.03, 0, 0.01)); lens, fs = 60, 2.8; foc = (C_FEED + Vector((lerp(-0.08, 0.06, e), 0, 0)) - loc).length
+        loc = C_FEED + Vector((lerp(-.20,-.19,e),-.35,.035))
+        look = C_FEED + Vector((.025,0,.005)); lens, fs = 50, 13.
+        foc = (C_FEED + Vector((0,-.018,0)) - loc).length
     elif name == 'side':     # down at the floor: the side wheel spinning, the flywheel out of focus above
         t = C_SIDE; loc = t + Vector((lerp(-0.2, -0.14, u), lerp(-0.34, -0.31, u), lerp(0.05, 0.07, u))); look = t + Vector((0.02, 0.02, 0.02)); lens, fs = 50, 2.8; foc = (t - loc).length
     elif name == 'plate':    # sliding up the printed guard to the number
@@ -606,7 +647,15 @@ def meta(i):
         sp = c['o'].data.splines[0]; pts = [Vector(p.co[:3]) for p in sp.points]
         out['cables'].append([px(p) for p in pts])
     return out
-if MODE == 'meta':
+
+if MODE == 'surface':
+    sys.path.insert(0, HERE)
+    from surface_current import strength as current_strength
+    from surface_pass import render_positions
+    frames = map(int, ARGS) if ARGS else range(NF)
+    active = (i for i in frames if current_strength(*shot_of(i), i, START['title'] + 26))
+    render_positions(scene, turn, pose, active, OUT)
+elif MODE == 'meta':
     json.dump([meta(i) for i in range(NF)], open(f'{OUT}/meta.json', 'w'))
 elif MODE == 'still':
     for a in ARGS:

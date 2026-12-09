@@ -2,8 +2,9 @@
 // first time the site is opened in a tab, then fades away to the tour. "Skip intro" or Esc ends it early, and the
 // Intro button in the top bar plays it again. With "reduce motion" or Data Saver on, or when the link points at a
 // stop, it does not play by itself (the small script next to the markup in page.tsx hides it before the first paint).
-const el = document.getElementById('intro');
-if (el) {
+function initIntro() {
+  const el = document.getElementById('intro');
+  if (!el) return;
   window.__kwcIntro = 1;   // tells that small script the film is in hand, so its safety timer leaves it alone
   const v = document.getElementById('introVid'), skip = document.getElementById('introSkip'), play = document.getElementById('introPlay');
   const tour = document.getElementById('tour');
@@ -23,7 +24,11 @@ if (el) {
     if (el.hidden || el.classList.contains('is-out')) return;
     el.classList.add('is-out');
     if (tour) tour.inert = false;
-    out = setTimeout(() => { el.hidden = true; el.classList.remove('is-out'); v.pause(); }, 1150);
+    out = setTimeout(() => {
+      const returnFocus = el.contains(document.activeElement);
+      el.hidden = true; el.classList.remove('is-out'); v.pause();
+      if (returnFocus) document.getElementById('introAgain')?.focus({ preventScroll: true });
+    }, 1150);
   };
   const begin = (asked) => {
     clearTimeout(out); clearTimeout(watch);
@@ -51,3 +56,7 @@ if (el) {
   }, true);
   if (!el.hidden) begin(false);
 }
+// Next can preload this module while the streamed page is still inserting the
+// header. Wait for the Replay button and the inline autoplay preference check.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initIntro, { once: true });
+else initIntro();

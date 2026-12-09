@@ -2,12 +2,13 @@
 # Reads WORK/frames3/still_{base,mask,surge}_###.exr and still_meta_###.json (WORK = $HERO_WORK, default /tmp/hero).
 #   python3 grade.py <frame> [frame ...]      writes WORK/out/v3_<n>_<shot>_<frame>.png and v3_sheet.jpg (stills)
 # For the film use film.py, which sets VIDEO=1 (no screen-fixed mist) and one black point for every frame.
-import sys, os, json, math
+import sys, os, json
 os.environ.setdefault('OPENCV_IO_ENABLE_OPENEXR', '1')      # must be set before OpenCV is first imported
 import cv2, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import exr, agx
-WORK = os.environ.get('HERO_WORK', '/tmp/hero'); D = os.path.join(WORK, 'frames3'); OUTD = os.path.join(WORK, 'out'); os.makedirs(OUTD, exist_ok=True)
+from surface_current import electricity
+WORK = os.environ.get('HERO_WORK', '/tmp/hero'); D = os.environ.get('HERO_FRAMES', os.path.join(WORK, 'frames3')); OUTD = os.path.join(WORK, 'out'); os.makedirs(OUTD, exist_ok=True)
 EXPO = {'far': -0.1, 'rear': -0.1, 'feeder': 0.25, 'side': 0.25, 'plate': -0.35, 'low': -0.2, 'hero': -0.15, 'rise': -0.25, 'title': -0.25}
 WIDE = ('far', 'low', 'hero', 'rise', 'title')
 
@@ -18,52 +19,6 @@ def fbm(h, w, beta, seed):
     r = np.random.default_rng(seed); f = np.fft.fftfreq(h)[:, None] ** 2 + np.fft.fftfreq(w)[None, :] ** 2; f[0, 0] = 1
     a = np.fft.ifft2(np.fft.fft2(r.normal(size=(h, w))) / f ** (beta / 2)).real
     a = (a - a.min()) / (a.max() - a.min()); return a.astype(np.float32)
-def bolt_pts(p0, p1, r, rough, depth=6):
-    pts = [np.array(p0, np.float32), np.array(p1, np.float32)]
-    disp = np.linalg.norm(pts[1] - pts[0]) * rough
-    for _ in range(depth):
-        out = [pts[0]]
-        for a, b in zip(pts[:-1], pts[1:]):
-            d = b - a; n = np.array([-d[1], d[0]]) / (np.linalg.norm(d) + 1e-6)
-            out += [(a + b) / 2 + n * r.normal() * disp, b]
-        pts = out; disp *= 0.52
-    return np.array(pts)
-def draw_bolt(core, p0, p1, r, rough, w, S, forks=2, thick=2.2):
-    pts = bolt_pts(p0, p1, r, rough)
-    cv2.polylines(core, [np.round(pts * 8).astype(np.int32)], False, int(255 * w), max(1, int(round(thick * S * w))), cv2.LINE_AA, 3)
-    for _ in range(forks):
-        j = int(r.integers(len(pts) // 5, len(pts) * 4 // 5)); d = pts[-1] - pts[0]
-        a2 = math.atan2(d[1], d[0]) + r.uniform(-1.1, 1.1); l2 = np.linalg.norm(d) * r.uniform(0.2, 0.45)
-        br = bolt_pts(pts[j], pts[j] + np.array([math.cos(a2), math.sin(a2)]) * l2, r, 0.2, 4)
-        cv2.polylines(core, [np.round(br * 8).astype(np.int32)], False, int(150 * w), max(1, int(round(1.2 * S))), cv2.LINE_AA, 3)
-def glow_of(core, S, e):
-    c = core.astype(np.float32) / 255
-    g = cv2.GaussianBlur(c, (0, 0), 3 * S) * 1.6 + blur_big(c, 16 * S) * 2.2 + blur_big(c, 60 * S, 8) * 2.4
-    return e * (c[..., None] * np.array([8.0, 10.0, 13.0], np.float32) + g[..., None] * np.array([0.25, 0.55, 1.0], np.float32) * 2.2)
-
-def electricity(m, i, H, W, S):
-    """Arcs for the frames where the charge is running. Positions come from the render's own geometry."""
-    core = np.zeros((H, W), np.uint8); r = np.random.default_rng(1000 + i // 2); A = {k: v[:2] for k, v in m['anch'].items()}
-    shot, u = m['shot'], m['u']; T0 = m.get('T0', 10 ** 6); e = 0.0
-    crawl = (('gear', 'fly'), ('feedL', 'sideL'), ('feedR', 'gear'), ('imotor', 'm1'), ('sideR', 'gear'), ('feedL', 'fly'))
-    def arcs(n, w):
-        for a, b in crawl[:n]:
-            if a in A and b in A: draw_bolt(core, A[a], A[b], r, 0.17, w, S, 1, 1.6)
-    lg = np.array(m['logo'])[:, :2]; sign = (float(lg[:, 0].mean()), float(lg[:, 1].mean()))
-    if shot == 'low' and u > 0.6: arcs(1, 0.6); e = 0.45                                     # the first small arcs
-    elif shot == 'hero': arcs(1 + int(u * 3.2), 0.75); e = 0.5 + 0.3 * u                    # more and more of them
-    elif shot == 'rise':                                                                      # through the robot and into the sign
-        arcs(5, 0.85); draw_bolt(core, m['top'][:2], sign, r, 0.12, 1.0, S, 3, 2.6); e = 1.0
-    elif shot == 'title' and i < T0:                                                          # overload: it jumps to every light in the bay
-        arcs(6, 0.9); draw_bolt(core, m['top'][:2], sign, r, 0.12, 1.0, S, 2, 2.4)
-        n = max(0, i - (T0 - 16)) // 2
-        for bq in m['bars'][:min(n, len(m['bars']))]:
-            end = min(bq, key=lambda q: (q[0] - m['top'][0]) ** 2 + (q[1] - m['top'][1]) ** 2)
-            draw_bolt(core, m['top'][:2], end[:2], r, 0.1, 0.95, S, 2, 2.2)
-        e = 1.0 + 0.5 * min(1.0, n / 6)
-    elif shot == 'title' and i - T0 in (2, 4): arcs(2, 0.5); e = 0.3                         # two dying crackles in the dark
-    return glow_of(core, S, e) if e else None
-
 def still(i):
     L = exr(f'{D}/still_base_{i:03d}.exr'); H, W = L.shape[:2]; S = W / 1280
     m = json.load(open(f'{D}/still_meta_{i:03d}.json')); shot = m['shot']
@@ -82,7 +37,7 @@ def still(i):
     Lb = exr(f"{D}/still_base_{int(os.environ['BP_FROM']):03d}.exr") if os.environ.get('BP_FROM') else L
     bp = np.percentile(Lb.reshape(-1, 3), 4, axis=0).astype(np.float32)
     if os.environ.get('BP_FIXED'): bp = np.array([float(v) for v in os.environ['BP_FIXED'].split(',')], np.float32); L = np.clip(L - 0.7 * bp, 0, None)      # set the black point: take the even veil out, keep the smoke
-    el = electricity(m, i, H, W, S)
+    el = electricity(D, m, i)
     if el is not None: L = L + el
     hi = np.clip(L - 1.0, 0, 10)
     L = L + blur_big(hi, 6 * S) * 0.11 + blur_big(hi, 30 * S, 8) * 0.09 + blur_big(hi, 110 * S, 8) * 0.04
