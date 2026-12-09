@@ -632,7 +632,8 @@ elif MODE == 'surface':
     from surface_current import strength as current_strength
     from surface_pass import render_arcs
     frames = map(int, ARGS) if ARGS else range(NF)
-    active = ((i, power) for i in frames if (power := current_strength(*shot_of(i), i, START['title'] + 26)))
+    blackout = START['title'] + 26
+    active = ((i, power, blackout) for i in frames if (power := current_strength(*shot_of(i), i, blackout)))
     render_arcs(scene, turn, pose, active, OUT)
 elif MODE == 'meta':
     json.dump([meta(i) for i in range(NF)], open(f'{OUT}/meta.json', 'w'))

@@ -9,7 +9,9 @@ def chassis_spans(scene, turn):
     graph=bpy.context.evaluated_depsgraph_get()
     count=90
     spans=[]
-    for lane,(height,variation,phase) in enumerate(((.073,.030,.45),(.146,.050,1.8),(.219,.053,3.6))):
+    tracks = ((.073,.030,.45),(.146,.050,1.8),(.219,.053,3.6),
+              (.109,.039,4.7),(.183,.047,5.8),(.257,.043,2.5))
+    for lane,(height,variation,phase) in enumerate(tracks):
         contacts=[]
         for j in range(count):
             a=math.tau*j/count
@@ -44,31 +46,41 @@ def chassis_spans(scene, turn):
     return spans
 
 
-def segments(spans, frame, power):
+def segments(spans, frame, power, blackout):
     vertices=[]
     f=np.linspace(0.,1.,11)
     envelope=np.sin(np.pi*f)
     t=(frame-164)/24.
+    charge=np.clip((frame-(blackout-100))/99.,0.,1.) if frame<blackout else 0.
+    charge=charge*charge*(3.-2.*charge)
     def polyline(points,energies):
         rows=np.column_stack((points,energies))
         vertices.extend(np.stack((rows[:-1],rows[1:]),axis=1).reshape(-1,4))
     for lane,u,a,b,n,side,length in spans:
         if lane==2 and frame<196: continue
+        # Three new contact tracks power up successively. Their current rises
+        # continuously and dies with the blackout along with the taller bridges.
+        track_power=np.clip((charge-(.16+.19*(lane-3)))/.30,0.,1.) if lane>=3 else 1.
+        if not track_power: continue
         seed=lane*27.7+u*371.
         trail=(t*(.92+.07*lane)-(2*u if lane!=1 else -2*u)+lane*.31)%1
         tip=min(trail,1-trail)
         level=(.06+.92*math.exp(-trail/.24)+.48*math.exp(-.5*(tip/.065)**2))
-        level*=power*(.83+.17*math.sin(seed+frame*.68))
+        level*=power*track_power*(.83+.17*math.sin(seed+frame*.68))
         if level<.15: continue
         # A three-dimensional bow leaves the first contact along its normal and
         # returns to the second. The same seeded span persists across camera cuts.
         arch=.007+length*.18+.003*math.sin(seed+t*7)
+        arch*=1.+charge*(1.65+.40*math.sin(seed))
         wobble=(.0014*np.sin(29*f+seed+5*t)+.0008*np.sin(63*f-seed-7*t))*envelope
         side_step=(.0022*np.sin(21*f+seed+t*6)+.0013*np.sin(51*f+2*seed-t*8))*envelope
         points=a+(b-a)*f[:,None]+(arch*envelope+wobble)[:,None]*n+side_step[:,None]*side
         polyline(points,level*(.78+.22*envelope))
-        if int(round(u*90)+lane)%4==0 and level>.35:
+        branch_id=int(round(u*90)+lane)
+        fork_power=1. if branch_id%4==0 else charge**2 if branch_id%3==0 else 0.
+        if fork_power>.03 and level>.35:
             q=points[5]
-            branch=np.stack((q,q+.003*n+.002*side,q+.006*n+.001*side,q+.008*n+.005*side))
-            polyline(branch,level*np.array([.68,.54,.29,.035]))
+            reach=1.+1.5*charge
+            branch=np.stack((q,q+reach*(.003*n+.002*side),q+reach*(.006*n+.001*side),q+reach*(.008*n+.005*side)))
+            polyline(branch,fork_power*level*np.array([.68,.54,.29,.035]))
     return np.asarray(vertices,dtype='f4').reshape(-1,4)

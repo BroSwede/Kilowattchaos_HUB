@@ -97,7 +97,7 @@ def render_arcs(scene, turn, pose, frames, directory):
     lines=ctx.buffer(reserve=1_000_000,dynamic=True)
     wires=ctx.vertex_array(sparks,[(lines,'3f 1f','position','power')])
     sparks['pixels'].value=(width,height)
-    for i,power in frames:
+    for i,power,blackout in frames:
         path = os.path.join(directory,f'arc_{i:03d}.exr')
         if os.environ.get('SKIP') and os.path.isfile(path): continue
         pose(i)
@@ -108,7 +108,7 @@ def render_arcs(scene, turn, pose, frames, directory):
         for pivot, vao in draws:
             program['clipFromLocal'].write(np.asarray(viewproj @ pivot.matrix_world, dtype='f4').T.copy())
             vao.render()
-        data=segments(spans,i,power)
+        data=segments(spans,i,power,blackout)
         if len(data):
             sparks['viewproj'].write(np.asarray(viewproj,dtype='f4').T.copy())
             sparks['focal'].value=proj[0][0]*width/2
