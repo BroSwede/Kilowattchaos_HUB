@@ -1,8 +1,5 @@
 """Timing and compositing for the robot’s three-dimensional electrical discharge."""
 import os
-from lib import exr
-import cv2
-import numpy as np
 
 
 def strength(shot, u, frame, blackout):
@@ -20,6 +17,10 @@ def strength(shot, u, frame, blackout):
 
 
 def electricity(directory, meta, frame):
+    from lib import exr
+    import cv2
+    import numpy as np
+
     if not strength(meta['shot'], meta['u'], frame, meta['T0']):
         return None
     arcs = exr(os.path.join(os.environ.get('HERO_ARCS',directory), f'arc_{frame:03d}.exr'))

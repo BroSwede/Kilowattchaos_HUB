@@ -25,6 +25,24 @@ def caption(canvas, title, detail):
     draw.text((48,919), detail, font=font(21), fill="#c2c7bf")
     draw.text((1410,880), "Kilowatt Chaos  /  FTC 37690", font=font(22), fill="#c2c7bf", anchor="ra")
 
+def insert_sparks(encoder, canvas, directory):
+    chapters = {
+        0: ("Spark paths on the chassis", "The blue curves follow the film’s 3D spark paths. Each arc leaves the metal and bends back to a contact."),
+        62: ("Peak charge", "The timeline pauses at frame 289. Watch the gap between the sparks and the metal as the view turns."),
+        88: ("Isolated spark pass", "Blender’s Image Editor shows the light from those arcs before it is added to the garage render."),
+    }
+    for i in range(128):
+        if i in chapters:
+            caption(canvas, *chapters[i])
+        path = directory / f's_{i:04}.png'
+        with Image.open(path) as source:
+            if source.size != (1440, 860):
+                raise ValueError(f"Unexpected Blender window size in {path}: {source.size}")
+            canvas.paste(source, (0, 0))
+        rgb = canvas.tobytes()
+        for _ in range(2):
+            encoder.stdin.write(rgb)
+
 
 def main():
     captures, film, destination = map(Path, sys.argv[1:4])
@@ -48,11 +66,14 @@ def main():
     native_frames = 310
     clay_start = native_frames + 1
     finished_start = clay_start + 304
+    spark_directory = Path(os.environ.get('BREAKDOWN_SPARKS', captures.parent / 'sparks'))
     with subprocess.Popen(args,stdin=subprocess.PIPE) as encoder:
         last_stage = None
         canvas = Image.new("RGB",(1440,960))
         try:
             for frame in range(finished_start + 72):
+                if frame == 102:
+                    insert_sparks(encoder, canvas, spark_directory)
                 stage = sum(frame >= boundary for boundary in (48, 102, 150, 210, 266, native_frames, clay_start, finished_start))
                 if stage != last_stage:
                     caption(canvas, *stages[stage])

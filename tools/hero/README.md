@@ -33,3 +33,11 @@ Run the same scene with `intro.py breakdown 1920 1080 1` to save the animated Bl
 ```
 python encode_breakdown.py <capture-directory> <graded-frame-directory> blender-breakdown.mp4
 ```
+
+Before encoding, open the same rig in a 1440 × 860 Blender window with `-P capture_sparks.py`. Set `HERO_WORK` to the project folder, `HERO_ARCS` to the final EXR spark-pass directory, and `HERO_FRAMES` if the original frame metadata is outside `HERO_WORK/frames3`. The script reconstructs the production discharge paths for viewport inspection, then opens the original EXRs in Blender’s Image Editor. It saves the window captures in `out/breakdown/sparks` by default.
+
+The spark chapter begins 8.5 seconds into the breakdown and runs for 256 frames at 24 fps. To export it for team chat, use:
+
+```
+ffmpeg -ss 8.5 -i blender-breakdown.mp4 -frames:v 256 -an -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart blender-sparks.mp4
+```
