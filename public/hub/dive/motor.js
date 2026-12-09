@@ -10,7 +10,7 @@ const totalRatio = (suns) => suns.reduce((r, s) => r * stageRatio(s), 1);
 const FREE_RPM = 6000, STALL_A = 9.2, IDLE_A = 0.25, STALL_NCM = 15; // bare motor at 12 V
 
 // ---- Rotor: a stack of thin steel plates with five T-shaped teeth, each wrapped in copper wire.
-function laminationGeo(len) {
+function laminationOutline() {
   const pts = [], hub = 0.42, r1 = 0.98, r2 = 1.24, sw = 0.17, beta = 0.5;
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU;
@@ -20,7 +20,7 @@ function laminationGeo(len) {
     loc.push([Math.cos(beta) * r1, Math.sin(beta) * r1], [r1, sw], [hub, sw]);
     for (const [x, y] of loc) pts.push([x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
   }
-  return plateGeo(pts, len);
+  return pts;
 }
 // Returns { g, coils[] } with the axis along Z. The core and the wound coils are the Blender parts.
 function rotor(len = 2.4) {
@@ -116,74 +116,6 @@ export function gearbox(suns, m, width, gap) {
   }
   return { g, stages, update };
 }
-
-// ---- Sawing things in half. One world-space plane clips every part; a second copy of each mesh draws only
-// its inside faces in one flat colour, which reads as the solid cut surface (every part here is a closed solid).
-const CUT_COL = { lamination: '#C9CED0', dark_steel: '#8A9193', black_plastic: '#565B5D', carbon: '#3A3D3E', copper: '#E7A36B', steel: '#D3D7D8', brass: '#E0C272', cream: '#E4DFCF', pcb: '#3F8A5A' };
-function sawKit(plane) {
-  const caps = new Map();
-  function capOf(m, stripes) {
-    const col = CUT_COL[m.name] || `#${m.color.clone().lerp(new THREE.Color('#ffffff'), 0.3).getHexString()}`;
-    const key = col + (stripes ? stripes.join() : '');
-    if (caps.has(key)) return caps.get(key);
-    const c = new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, clippingPlanes: [plane] });
-    c.userData.shared = true;
-    if (stripes) { // thin plates show up as stripes across the cut
-      c.onBeforeCompile = (sh) => {
-        sh.uniforms.uAxis = { value: new THREE.Vector3(...stripes) };
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform vec3 uAxis;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.62, 1.0, step(0.5, fract(dot(vWp, uAxis))));');
-      };
-      c.customProgramCacheKey = () => `saw-stripes-${stripes.join()}`;
-    }
-    caps.set(key, c);
-    return c;
-  }
-  // Make everything under `obj` sawable. `stripes` = [x, y, z] plates per unit along the stack, for laminated steel.
-  function saw(obj, stripes) {
-    const list = [];
-    obj.traverse((o) => { if (o.isMesh) list.push(o); });
-    for (const o of list) {
-      const striped = stripes && (o.material.name === 'lamination' || o.userData.plates);
-      if (!o.material.clippingPlanes) { o.material = o.material.clone(); o.material.userData.shared = false; o.material.clippingPlanes = [plane]; o.material.clipShadows = true; }
-      const cap = new THREE.Mesh(o.geometry, capOf(o.material, striped ? stripes : null));
-      cap.userData.keepGeo = true; cap.userData.noShadow = true;
-      o.add(cap);
-    }
-    return obj;
-  }
-  return { saw, dispose() { for (const c of caps.values()) c.dispose(); } };
-}
-// A solid of revolution around Y from a closed outline [[r, y], ...].
-function lathe(pts, color, o = {}) {
-  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), o.seg ?? 72);
-  if (o.axis === 'z') g.rotateX(Math.PI / 2);
-  return mesh(g, color && color.isMaterial ? color : mat(color, o), o.pos);
-}
-// ---- Brushless stator: a stack of plates with 12 T-shaped teeth pointing outward. Axis along Y.
-const SLOTS = 12, POLES = 8, WIRE = 0.033, MAX_TURNS = 16;
-function statorGeo(h = 0.9) {
-  const pts = [], hub = 0.95, r1 = 1.58, r2 = 1.76, sw = 0.13, beta = 0.2;
-  for (let i = 0; i < SLOTS; i++) {
-    const a = (i / SLOTS) * TAU;
-    const loc = [[hub, -sw], [r1, -sw], [Math.cos(beta) * r1, -Math.sin(beta) * r1]];
-    for (let k = 0; k <= 6; k++) { const b = lerp(-beta, beta, k / 6); loc.push([Math.cos(b) * r2, Math.sin(b) * r2]); }
-    loc.push([Math.cos(beta) * r1, Math.sin(beta) * r1], [r1, sw], [hub, sw]);
-    for (const [x, y] of loc) pts.push([x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
-  }
-  const g = plateGeo(pts, h, [[0, 0, 0.62]]);
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-// One turn of wire round a tooth: a closed loop in the tooth's own YZ plane. `layer` 0 lies on the steel, 1 on top of it.
-function turnCurve(layer, grow = 0) {
-  const o = WIRE * (1 + 2 * layer) + grow, hy = 0.45 + o, hz = 0.13 + o, rc = o + 0.03, pts = [];
-  [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sy, sz], q) => {
-    for (let k = 0; k <= 5; k++) { const f = (q + k / 5) * (Math.PI / 2); pts.push(new THREE.Vector3(0, sy * (hy - rc) + Math.cos(f) * rc, sz * (hz - rc) + Math.sin(f) * rc)); }
-  });
-  return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.1);
-}
-const turnX = (j) => 1.035 + (j < 8 ? j : 15 - j) * 0.07; // first layer winds outward along the tooth, the second comes back
 
 export default function motor(ctx) {
   const sku = (ctx.part && ctx.part.sku) || '5203-2402-0019';
@@ -288,212 +220,6 @@ export default function motor(ctx) {
           emag.rotation.z = th;
           const a = gb.update(th);
           out.children[2].rotation.z = a;
-        },
-      };
-    },
-  };
-
-  // ------------------------------------------------------------ 3. Wind a stator
-  // This chapter also holds two sawn-in-half views (our brushed motor, and a brushless one). They are switched off:
-  // the cutaway confused more than it showed. The code stays so they can come back (set MK below to 'dc' or 'bl').
-  const MK = 'wind';
-  const cut = {
-    id: 'wind', tab: 'Wind a stator',
-    title: 'Winding the copper',
-    big: 'A motor pulls because of copper wire wound round steel teeth. A machine winds it on, one turn at a time.',
-    lead: 'In our motor the copper sits on the part that spins. In a <b>brushless</b> motor, the kind in drones and e-bikes, it sits on the part that stands still: the <b>stator</b>. This is how a stator winder fills one. A hollow needle carries the wire round a tooth, lap after lap, then the stator turns to bring up the next tooth.',
-    real: 'Our Yellow Jackets are <b>brushed</b>: the magnets stand still and the copper spins. Drone and e-bike motors are <b>brushless</b>: the copper stands still and the magnets spin.',
-    try: 'Change the turns per tooth and watch the slots fill up.',
-    controls: [
-      { type: 'range', id: 'turns', label: 'Turns of wire per tooth', min: 2, max: MAX_TURNS, value: 8 },
-    ],
-    readouts: [['cs', 'Winding'], ['cr', 'Each slot']],
-    moreMax: 3,
-    more: [
-      ['Which part is the stator?', 'Whichever part <b>stays</b> put. In our motor that is the steel can with two magnets glued inside, and the spinning rotor carries the copper. That is why it needs brushes: something has to pass current into a part that is spinning. A brushless motor swaps the jobs. The copper is the stator, so the wires can be soldered straight on, and a small computer switches the coils instead of brushes.'],
-      ['How do you wind a stator?', 'With a <b>stator winder</b>. The steel teeth get a coat of insulation first, so sharp edges cannot scrape the wire. Then a hollow needle with the wire running through it goes up one slot, across the top of the tooth, down the next slot and back underneath. That is one turn. The machine counts the turns, moves to the next tooth, and keeps the wire tight the whole time, because a loose turn wastes space in the slot.'],
-      ['What do more turns do?', 'Every turn adds to the magnetic pull, so more turns give more push for the same current. But more turns also make the motor top out at a lower speed. Motor builders pick the turn count for the job: few turns of thick wire for a fast racing drone, many turns of thin wire for a slow strong e-bike. The limit is the <b>slot</b>: once it is full of copper, nothing more fits.'],
-    ],
-    build(st, S, ui) {
-      const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 9);
-      const kit = sawKit(plane);
-      st.renderer.localClippingEnabled = true;
-
-      // ---------- A. Our brushed motor, lying along X (parts are modelled along Z).
-      const A = group(), rootA = group();
-      rootA.rotation.y = Math.PI / 2;
-      A.add(rootA); st.add(A);
-      const at = (o, z) => { o.position.z = z; rootA.add(o); return o; };
-      at(lathe([[1.8, -1.8], [1.8, 1.8], [0.42, 1.8], [0.42, 1.62], [1.68, 1.62], [1.68, -1.8], [1.8, -1.8]], metal('#2E3234', 0.4), { axis: 'z' }), -0.9); // steel can
-      at(lathe([[0.17, -0.09], [0.41, -0.09], [0.41, 0.09], [0.17, 0.09], [0.17, -0.09]], metal(C.steel, 0.25), { axis: 'z' }), 0.81); // front bearing
-      at(lathe([[0.5, -0.19], [1.62, -0.19], [1.62, 0.19], [0.5, 0.19], [0.5, -0.19]], plastic(C.volt, 0.45), { axis: 'z' }), 1.09); // yellow band
-      const magsA = group(magnet(C.red), magnet(C.blue));
-      magsA.children[0].rotation.z = Math.PI / 2; magsA.children[1].rotation.z = -Math.PI / 2;
-      at(magsA, -0.8);
-      const rotA = rotor(2.4);
-      const spinA = group(rotA.g, cyl(0.16, 5.6, metal(C.steel, 0.25), { axis: 'z', pos: [0, 0, -0.5] }));
-      const comA = commutator(); comA.position.z = -1.72; spinA.add(comA);
-      at(spinA, -0.8);
-      at(part('M_endbell', { axis: 'z' }), -2.85);
-      const emagA = group(cyl(0.42, 0.16, C.red, { axis: 'z' }), cyl(0.425, 0.162, C.blue, { axis: 'z', start: 0, theta: Math.PI }));
-      emagA.position.z = 0.3;
-      at(group(part('M_enc_board', { axis: 'z' }), emagA), -3.35);
-      at(part('M_enc_cap', { axis: 'z' }), -3.55);
-      const sunsA = RATIOS[myRatio];
-      const gbA = gearbox(sunsA, 0.063, 0.5, 0.8);
-      at(gbA.g, 1.55);
-      const zEnd = 1.55 + sunsA.length * 0.8;
-      const outA = group(cyl(1.65, 0.3, metal('#4A5052', 0.42), { axis: 'z', seg: 64 }), part('M_shaft', { axis: 'z', pos: [0, 0, 1.1] }));
-      at(outA, zEnd - 0.2);
-      kit.saw(A, [14, 0, 0]);
-      const xMid = 0.2 + sunsA.length * 0.3;
-      const LA = [
-        st.label('Stator: two magnets', new THREE.Vector3(-0.2, 1.5, 0), { tip: 'The stator is the part that stands still. Here it is two curved magnets glued inside the can: north pole facing in on one side, south on the other.' }),
-        st.label('Steel can', new THREE.Vector3(-2.3, -1.74, 0), { tip: 'More than a cover. The steel carries the magnetism round the outside from one magnet to the other, which makes both pull harder. Motor builders call it the back iron.' }),
-        st.label('Air gap', new THREE.Vector3(-1.2, 1.3, 0), { tone: 'volt', tip: 'The sliver of air between the spinning steel and the magnets. The thinner the gap, the harder the magnets pull, so it is made about as thin as a fingernail. The two sides must never touch.' }),
-        st.label('Rotor: a stack of thin steel plates', new THREE.Vector3(-0.8, -0.55, 0), { tip: 'See the stripes? The core is hundreds of thin plates, not one lump. Thin plates waste far less energy as heat when the magnetism flips back and forth.' }),
-        st.label('Copper coils', new THREE.Vector3(0.52, -0.75, 0), { tip: 'Enamel-coated copper wire wound round each of the five teeth. Current through a coil turns its tooth into a magnet. The loops you see sticking out past the end of the steel are the end turns.' }),
-        st.label('Commutator and brushes', new THREE.Vector3(-2.52, 0.42, 0), { tip: 'Because the copper spins, the current has to get in through sliding contacts. Two carbon brushes rub on a ring of copper bars. This is the part that wears out first.' }),
-        st.label('Gearbox', new THREE.Vector3(zEnd - 0.75, 1.3, 0), { tip: 'The motor ends at the yellow band. After it come the planetary gears, sawn in half too: a ring with teeth on the inside, and the planets rolling round in it.' }),
-      ];
-
-      // ---------- B. A brushless motor standing on its base: ours turned inside out. Axis along Y.
-      const B = group(); st.add(B);
-      const steel = mat('#B9BEC0', { metal: 0.75, rough: 0.4 });
-      const statorM = mesh(statorGeo(0.9), steel);
-      statorM.userData.plates = true;
-      const base = group(
-        lathe([[0.3, -1.0], [1.7, -1.0], [1.7, -0.85], [0.62, -0.85], [0.62, 0.45], [0.3, 0.45], [0.3, -1.0]], metal('#3A3F41', 0.45)),
-        lathe([[0.17, 0.2], [0.29, 0.2], [0.29, 0.42], [0.17, 0.42], [0.17, 0.2]], metal(C.steel, 0.25)),
-        lathe([[0.17, -0.98], [0.29, -0.98], [0.29, -0.76], [0.17, -0.76], [0.17, -0.98]], metal(C.steel, 0.25)),
-      );
-      const fixed = group(statorM, base); B.add(fixed);
-      // Windings: every turn is its own loop of wire, so the saw shows them as dots, like the real thing.
-      const phaseMats = [0, 1, 2].map(() => mat(C.copper, { metal: 0.65, rough: 0.36, glow: C.copper, glowPower: 0 }));
-      const turnGeo = [0, 1].map((l) => new THREE.TubeGeometry(turnCurve(l), 44, WIRE, 6, true));
-      const teeth = [];
-      for (let i = 0; i < SLOTS; i++) {
-        const tg = group(); tg.rotation.y = (i / SLOTS) * TAU;
-        const loops = [];
-        for (let j = 0; j < MAX_TURNS; j++) { const m = mesh(turnGeo[j < 8 ? 0 : 1], phaseMats[i % 3]); m.position.x = turnX(j); m.userData.keepGeo = true; tg.add(m); loops.push(m); }
-        fixed.add(tg); teeth.push({ g: tg, loops });
-      }
-      const leads = group();
-      [-0.16, 0, 0.16].forEach((dz, i) => leads.add(tube([[-1.1, -0.9, -1.0 + dz], [-2.2, -0.96, -1.5 + dz * 1.4], [-3.4, -0.98, -1.7 + dz * 2]], 0.06, [C.red, '#D9B23A', C.blue][i], { rough: 0.6 })));
-      B.add(leads);
-      const bell = group(lathe([[0.16, 0.9], [0.16, 0.6], [0.5, 0.6], [0.5, 0.75], [1.98, 0.75], [1.98, -0.6], [2.1, -0.6], [2.1, 0.82], [2.02, 0.9], [0.16, 0.9]], metal('#34393A', 0.38)), cyl(0.16, 2.1, metal(C.steel, 0.25), { pos: [0, 0.02, 0], seg: 24 }));
-      for (let i = 0; i < POLES; i++) {
-        const half = Math.PI / POLES - 0.035, pts = [];
-        for (let k = 0; k <= 8; k++) { const a = lerp(-half, half, k / 8); pts.push([Math.cos(a) * 1.98, Math.sin(a) * 1.98]); }
-        for (let k = 8; k >= 0; k--) { const a = lerp(-half, half, k / 8); pts.push([Math.cos(a) * 1.82, Math.sin(a) * 1.82]); }
-        const g = plateGeo(pts, 1.0); g.rotateX(-Math.PI / 2);
-        const mg = mesh(g, plastic(i % 2 ? C.blue : C.red, 0.5)); mg.rotation.y = (i / POLES) * TAU;
-        bell.add(mg);
-      }
-      B.add(bell);
-      kit.saw(B, [0, 16, 0]);
-      const LB = [
-        st.label('Stator: 12 teeth wound with copper', new THREE.Vector3(-1.3, 0.1, 0), { tip: 'Here the copper is the part that stands still. A stack of thin steel plates with 12 teeth, and a coil of enamel wire round every tooth. No brushes needed: the wires are soldered straight on.' }),
-        st.label('Wire, sawn through', new THREE.Vector3(1.28, 0.52, 0), { tone: 'volt', tip: 'Every dot is one turn of wire, cut across. Count them to count the turns. The space between two teeth is called the slot, and the more of it you fill with copper, the stronger the motor.' }),
-        st.label('Rotor: a ring of magnets', new THREE.Vector3(1.9, -0.25, 0), { tip: 'Eight magnets glued inside a steel cup, north and south taking turns. The whole cup spins round the outside of the stator, and the propeller or wheel bolts on top.' }),
-        st.label('Air gap', new THREE.Vector3(-1.79, -0.3, 0), { tip: 'Same idea as in our motor: a sliver of air between the teeth and the magnets, as thin as the builders dare to make it.' }),
-        st.label('Three wires, no brushes', leads.children[1], { tip: 'The teeth are wired in three groups. A small computer sends current to each group in turn, so the magnetic pull walks round the stator and the magnets chase it.' }),
-      ];
-
-      // ---------- C. The winder: a needle lays wire round one tooth at a time.
-      const W = group(); st.add(W);
-      const holder = group(), needle = group(cyl(0.035, 0.7, metal(C.steel, 0.25), { axis: 'x', pos: [0.35, 0, 0], seg: 12 }), ball(0.09, C.volt, { glow: true }), box(0.3, 0.3, 0.3, plastic('#D9DAD2', 0.4), { r: 0.05, pos: [0.82, 0, 0] }));
-      holder.add(needle);
-      const needlePath = turnCurve(1, 0.12);
-      const GUIDE = new THREE.Vector3(3.0, 1.45, -1.0), STATION = -0.62; // the needle works at one spot, front right; the stator turns to bring each tooth to it
-      holder.rotation.y = STATION;
-      const spool = group(cyl(0.42, 0.7, mat(C.copper, { metal: 0.7, rough: 0.35 }), { axis: 'z' }), cyl(0.55, 0.07, C.dark, { axis: 'z', pos: [0, 0, 0.385] }), cyl(0.55, 0.07, C.dark, { axis: 'z', pos: [0, 0, -0.385] }));
-      spool.position.copy(GUIDE);
-      const wire = cyl(0.022, 1, mat(C.copper, { metal: 0.7, rough: 0.35 }), { seg: 8 });
-      W.add(holder, spool, wire, cyl(0.07, GUIDE.y + 1.0, metal(C.alu, 0.4), { pos: [GUIDE.x, (GUIDE.y - 1.0) / 2, GUIDE.z - 0.7], seg: 12 }), cyl(0.07, 0.9, metal(C.alu, 0.4), { axis: 'z', pos: [GUIDE.x, GUIDE.y, GUIDE.z - 0.35], seg: 12 }));
-      const lNeedle = st.label('Needle', needle, { dy: -30, tip: 'A hollow needle with the wire running through it. It goes up one slot, over the top of the tooth, down the next slot and back underneath. Each lap is one turn.' });
-      const lSlot = st.label('Slot', new THREE.Vector3(Math.cos(STATION + Math.PI / 12) * 1.3, 0.5, -Math.sin(STATION + Math.PI / 12) * 1.3), { tip: 'The gap between two teeth. All the wire for both neighbours has to fit in here, so there is a limit to how many turns you can wind.' });
-
-      let th = 0, wt = 0, mode = null;
-      const VIEWS = { dc: [[xMid + 1.3, 2.7, 11.6 + sunsA.length * 0.7], [xMid, -0.1, 0]], bl: [[1.3, 3.0, 6.4], [0, -0.1, 0]], wind: [[2.6, 3.6, 7.4], [0.7, 0.4, 0]] };
-      const up = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
-      const nCol = new THREE.Color(C.red), sCol = new THREE.Color(C.blue), cu = new THREE.Color(C.copper);
-      function apply(id) {
-        const mk = MK, k = 0;
-        if (mk !== mode) {
-          mode = mk;
-          A.visible = mk === 'dc'; B.visible = mk !== 'dc'; bell.visible = leads.visible = mk === 'bl'; W.visible = mk === 'wind';
-          fixed.rotation.y = mk === 'wind' ? STATION : 0;
-          wt = 0;
-          st.ground();
-          st.setView(...VIEWS[mk], id ? 600 : 0);
-        }
-        if (id === 'turns') wt = 0;
-        plane.constant = mk === 'wind' ? 9 : (mk === 'dc' ? 1.86 : 2.16) * (1 - k);
-        LA.forEach((l, i) => l.show(mk === 'dc' && k > (i === 1 ? 0.9 : 0.6)));
-        LB.forEach((l, i) => l.show(mk === 'bl' && (i === 4 || k > 0.6)));
-        lNeedle.show(mk === 'wind'); lSlot.show(mk === 'wind');
-        if (mk !== 'wind') for (const t of teeth) t.loops.forEach((m, j) => { m.visible = j < 12; });
-        if (mk === 'dc') {
-          ui.out('cs', 'Magnets', 'two, in a steel can');
-          ui.out('cr', 'Copper coils', 'five wound teeth');
-          ui.note(k < 0.04 ? 'From outside it is a plain black can. Push the saw in.'
-            : k < 0.45 ? 'Through the steel can. The red and blue blocks are the two magnets. They never move, so they are the <b>stator</b>.'
-            : k < 0.9 ? 'Now the saw is into the <b>rotor</b>: striped steel with copper wound round it. It keeps spinning inside the cut.'
-            : 'Sawn clean in half. Tap a <b>+</b> label. Look for the stripes in the rotor, the gap between rotor and magnets, and the gears on the right.');
-        } else if (mk === 'bl') {
-          ui.out('cs', 'Copper coils', '12 wound teeth');
-          ui.out('cr', 'Magnets', 'eight, in a spinning cup');
-          ui.note(k < 0.04 ? 'A drone motor. The whole outside cup spins. Push the saw in.'
-            : k < 0.3 ? 'Through the spinning cup. The magnets are glued inside it, so here the magnets are the <b>rotor</b>.'
-            : k < 0.9 ? 'Inside sits the <b>stator</b>: 12 steel teeth wound with copper, standing still. Keep sawing to cut the wire itself.'
-            : 'Sawn in half. Each dot is one turn of wire cut across. The coils light up red and blue as the computer switches them, and the magnets chase the glow.');
-        }
-      }
-      apply();
-      return {
-        change: apply,
-        dispose() { st.renderer.localClippingEnabled = false; kit.dispose(); turnGeo.forEach((g) => g.dispose()); },
-        tick(dt) {
-          if (mode === 'dc') {
-            th += dt * 1.6;
-            spinA.rotation.z = th; emagA.rotation.z = th;
-            outA.children[1].rotation.z = gbA.update(th);
-          } else if (mode === 'bl') {
-            th += dt * 0.7;
-            bell.rotation.y = th;
-            const e = th * (POLES / 2);
-            phaseMats.forEach((m, p) => {
-              const i = Math.cos(e - p * (TAU / 3)), on = smooth(Math.abs(i));
-              m.color.copy(cu).lerp(i > 0 ? nCol : sCol, on * 0.6);
-              m.emissive.copy(i > 0 ? nCol : sCol); m.emissiveIntensity = on * 0.55;
-            });
-          } else {
-            const N = S.turns, per = 0.16, gap = 0.55, each = N * per + gap; // lap time, time to turn the stator on, time per tooth
-            wt += dt;
-            const finished = wt >= SLOTS * each;
-            if (wt > SLOTS * each + 3.2) wt = 0;
-            const tooth = Math.min(SLOTS - 1, Math.floor(wt / each)), laps = Math.max(0, (wt - tooth * each - gap) / per), turn = Math.min(N, Math.floor(laps));
-            teeth.forEach((t, i) => t.loops.forEach((m, j) => { m.visible = j < N && (finished || i < tooth || (i === tooth && j < turn)); }));
-            phaseMats.forEach((m) => { m.color.copy(cu); m.emissiveIntensity = 0; });
-            const want = STATION - teeth[tooth].g.rotation.y;
-            fixed.rotation.y += (want - fixed.rotation.y) * Math.min(1, dt * 9);
-            if (finished || laps <= 0) needle.position.set(2.05, 0.75, 0);
-            else { needlePath.getPointAt(laps % 1, v1); needle.position.set(turnX(Math.min(turn, N - 1)), v1.y, v1.z); }
-            needle.children[1].getWorldPosition(v1);
-            v2.copy(GUIDE).sub(v1);
-            const len = v2.length();
-            wire.position.copy(v1).addScaledVector(v2, 0.5);
-            wire.quaternion.setFromUnitVectors(up, v2.normalize());
-            wire.scale.set(1, len, 1);
-            spool.rotation.z -= finished || laps <= 0 ? 0 : dt * 2.5;
-            ui.out('cs', finished ? '12 of 12 teeth' : `Tooth ${tooth + 1} of 12`, `${N} turns each, ${N * SLOTS} in all`);
-            ui.out('cr', `${Math.round(N / MAX_TURNS * 100)}% full`, 'the gap between two teeth');
-            ui.tone('cs', N >= MAX_TURNS ? 'warn' : '');
-            ui.note(N >= MAX_TURNS ? `<b>${N} turns: the slot is full.</b> Not one more lap of this wire fits between the teeth. Pull is × ${(N / 8).toFixed(1)}, top speed × ${(8 / N).toFixed(1)}.`
-              : N === 8 ? '<b>8 turns per tooth.</b> The needle laps each tooth eight times, then the stator turns to bring up the next one. Add turns for more pull, or take some away for more speed.'
-              : `<b>${N} turns per tooth.</b> Compared with 8 turns: pull × ${(N / 8).toFixed(1)}, top speed × ${(8 / N).toFixed(1)}. ${N > 8 ? 'More turns: stronger, but slower.' : 'Fewer turns: faster, but weaker.'}`, N >= MAX_TURNS ? 'warn' : '');
-          }
         },
       };
     },
@@ -683,8 +409,8 @@ export default function motor(ctx) {
 
   // ------------------------------------------------------------ 4. How it's made
   const STEPS = [
-    ['Stamp', 'The rotor core is not one lump of steel. A press punches hundreds of thin plates a minute out of a steel strip, each one coated with a film of insulation. They are stacked like a deck of cards. Thin plates waste far less energy as heat than a solid block would.'],
-    ['Wind', 'A winding machine whips enamel-coated copper wire around each tooth, hundreds of turns in a few seconds. The enamel is a paint-thin layer of insulation that keeps each turn from shorting to its neighbour.'],
+    ['Stamp plates', 'Follow one piece of steel. A flat strip slides into the press. The punch cuts out one toothed plate, which drops onto the stack below. Look for the matching hole as the strip moves on. The stacked plates form the spinning rotor core.'],
+    ['Wind the rotor', 'A winding machine wraps insulated copper wire around the teeth of the rotor core. The thin enamel coating keeps neighbouring turns of wire electrically separate.'],
     ['Magnetise', 'The curved magnets are pressed from powder and baked hard. They go into the can as plain grey blocks. Then a huge pulse of current through a coil around the can turns them into permanent magnets in a split second.'],
     ['Cut gears', 'Gears start as plain steel discs. A spinning cutter called a hob, shaped like a screw with teeth, is fed across the disc while both turn in step. It carves every tooth in one pass. Then the gears are heated and quenched to make them hard.'],
     ['Test', 'Rotor, brushes, gears and grease go together. Every motor is run on a test stand that checks its speed, current and noise before it gets a label.'],
@@ -708,22 +434,44 @@ export default function motor(ctx) {
       const WHITE = '#D9DAD2';
       for (let i = 0; i < 5; i++) {
         const g = group(); st.add(g); stations.push(g);
-        st.label(`${i + 1}. ${STEPS[i][0]}`, g, { tone: 'volt', off: new THREE.Vector3(0, i === 0 ? 4.2 : 3.6, 0) });
+        if (i !== 0) st.label(`${i + 1}. ${STEPS[i][0]}`, g, { tone: 'volt', off: new THREE.Vector3(0, 3.6, 0) });
       }
       // 1 Stamp
-      const s1 = group(); s1.position.y = -0.65;
-      const strip = box(6, 0.05, 1.5, metal('#AEB4B6', 0.35), { r: 0, pos: [0, -0.2, 0] });
-      const press = part('F_press', { scale: 0.62, pos: [0, -0.27, 0] });
-      const punch = part('F_ram', { pos: [0, 1.6, 0] });
-      press.children[0].add(punch);
-      const lam = mesh(laminationGeo(0.05), metal('#C3C8CA', 0.3)); lam.rotation.x = Math.PI / 2; lam.scale.setScalar(0.55);
-      const stack = group();
-      for (let i = 0; i < 14; i++) { const l = mesh(lam.geometry, lam.material); l.rotation.x = Math.PI / 2; l.scale.setScalar(0.55); l.position.set(2.6, -1.66 + i * 0.07, 1.6); stack.add(l); }
-      const holes = group();
-      for (let i = 0; i < 4; i++) holes.add(cyl(0.66, 0.06, '#2A2D2E', { pos: [0, -0.2, 0], seg: 20 }));
-      s1.add(strip, lam, holes);
-      stations[0].add(s1, press, stack, cyl(0.75, 0.12, plastic(C.dark), { pos: [2.6, -1.72, 1.6], seg: 32 }));
-      st.label('Finished plates', stack, { off: new THREE.Vector3(2.6, -0.5, 1.6), tip: 'Each plate is about half a millimetre thick. A stack of them does the same job as a solid block, but wastes far less energy as heat.' });
+      const stamp = stations[0], pitch = 1.8;
+      const outline = laminationOutline().map(([x,y]) => [x*.57,y*.57]);
+      const contour = outline.map(([x,y]) => new THREE.Vector2(x,y));
+      const steel = metal('#ABB9BE', .43), tool = metal('#4D5759', .4);
+      function pierced(width, depth, thick) {
+        const face = new THREE.Shape([[-width/2,-depth/2],[width/2,-depth/2],[width/2,depth/2],[-width/2,depth/2]].map(([x,y]) => new THREE.Vector2(x,y)));
+        face.holes.push(new THREE.Path(contour));
+        const geo = new THREE.ExtrudeGeometry(face,{depth:thick,bevelEnabled:false});
+        geo.translate(0,0,-thick/2); geo.rotateX(-Math.PI/2);
+        return geo;
+      }
+      const sheet = plateGeo([[-pitch/2,-.88],[pitch/2,-.88],[pitch/2,.88],[-pitch/2,.88]],.045);
+      sheet.rotateX(-Math.PI/2);
+      const scrap = pierced(pitch,1.76,.045);
+      const feed = Array.from({length:5},(_,j) => {
+        const tile = mesh(sheet,steel); stamp.add(tile); tile.position.y=.18;
+        return {tile,index:j-2};
+      });
+      const plate = plateGeo(outline,.047,[[0,0,.12]]);
+      plate.rotateX(-Math.PI/2);
+      const stampedPlate = mesh(plate,steel), stack = group(), punch = group();
+      const cutter = mesh(plateGeo(outline,.31),metal('#646F74',.3));
+      cutter.rotation.x=-Math.PI/2;
+      punch.add(cutter,cyl(.24,.72,tool,{pos:[0,.48,0]}));
+      const die = mesh(pierced(2.0,2.0,.14),tool); die.position.y=.075;
+      stack.position.y=-1.32;
+      for(let i=0;i<7;i++){ const layer=mesh(plate,steel); layer.position.y=i*.063; stack.add(layer); }
+      stamp.add(punch,die,stampedPlate,stack,
+        box(.26,2.8,.24,tool,{pos:[-.92,.53,-1.2]}),box(.26,2.8,.24,tool,{pos:[.92,.53,-1.2]}),
+        box(2.25,.24,1.68,plastic(C.dark),{pos:[0,1.88,-.45]}),
+        box(2.2,.16,2.15,tool,{pos:[0,-1.43,0]}));
+      const stripLabel=group(); stripLabel.position.set(-2.7,.18,0); stamp.add(stripLabel);
+      st.label('Steel strip',stripLabel,{tip:'The uncut sheet enters from the left.'});
+      st.label('Punch',punch,{tone:'volt',off:new THREE.Vector3(0,.4,0),tip:'Its cutting edge has the same outer shape as one rotor plate.'});
+      st.label('Rotor core',stack,{off:new THREE.Vector3(0,.18,0),tip:'Thin insulated plates limit circulating electrical currents and the heat they produce.'});
       // 2 Wind
       const wr = rotor(2.0); wr.g.rotation.y = Math.PI / 2;
       const spool = group(cyl(0.7, 1.2, mat(C.copper, { metal: 0.7, rough: 0.35 }), { axis: 'z' }), cyl(0.9, 0.1, C.dark, { axis: 'z', pos: [0, 0, 0.65] }), cyl(0.9, 0.1, C.dark, { axis: 'z', pos: [0, 0, -0.65] }));
@@ -764,7 +512,7 @@ export default function motor(ctx) {
         const i = Number(S.mstep);
         stations.forEach((g, n) => { g.visible = n === i; });
         st.ground(-3.2);
-        st.setView(i === 0 ? [7, 5, 16.5] : [5.5, 4.4, 13.5], [0, i === 0 ? 0.6 : -0.4, 0], 0);
+        st.setView(i === 0 ? [3.8, 4.0, 10.4] : [5.5, 4.4, 13.5], [0, i === 0 ? .1 : -0.4, 0], 0);
         ui.note(`<b>${STEPS[i][0]}.</b> ${STEPS[i][1]}`);
       }
       focus();
@@ -775,11 +523,17 @@ export default function motor(ctx) {
           ph += dt * sp * 0.5;
           const k = ph % 1;
           // 1: punch comes down, a plate drops out, the strip moves on
-          const hit = Math.sin(clamp(span(k, 0.1, 0.5), 0, 1) * Math.PI);
-          punch.position.y = 1.6 - hit * 1.1;
-          lam.visible = k > 0.3 && k < 0.95;
-          lam.position.set(lerp(0, 2.6, smooth(span(k, 0.45, 0.9))), -0.3 + Math.sin(span(k, 0.45, 0.9) * Math.PI) * 0.6 + smooth(span(k, 0.45, 0.9)) * 0.3, lerp(0, 1.6, smooth(span(k, 0.45, 0.9))));
-          holes.children.forEach((h, i) => { h.position.x = (i + smooth(span(k, 0.55, 1))) * 1.9 - (k > 0.3 ? 0 : 1.9) * 0; h.visible = i > 0 || k > 0.3; });
+          const stroke = (ph*.64)%1;
+          const down = smooth(span(stroke,.12,.36)) - smooth(span(stroke,.40,.61));
+          punch.position.y=1.34-1.10*down;
+          const advance=smooth(span(stroke,.68,.97));
+          for(const {tile,index} of feed) {
+            tile.position.x=(index+advance)*pitch;
+            tile.geometry=index>0 || (index===0 && stroke>=.32) ? scrap : sheet;
+          }
+          stampedPlate.visible=stroke>=.32;
+          stampedPlate.position.y=lerp(.18,-.88,smooth(span(stroke,.32,.64)));
+          stack.position.y=-1.32-.063*smooth(span(stroke,.64,.97));
           // 2: flyer arm whirls round one tooth, the spool pays out wire
           flyer.rotation.x = ph * 22;
           spool.rotation.z = -ph * 6;
@@ -882,5 +636,5 @@ export default function motor(ctx) {
     },
   };
 
-  return { title: `${myRatio === '50.9' ? 'Intake' : job === 'launcher' ? 'Launcher' : 'Drive'} motor`, chapters: [openUp, why, cut, gears, made, onRobot] };
+  return { title: `${myRatio === '50.9' ? 'Intake' : job === 'launcher' ? 'Launcher' : 'Drive'} motor`, chapters: [openUp, why, gears, made, onRobot] };
 }

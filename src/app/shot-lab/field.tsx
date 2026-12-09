@@ -67,8 +67,10 @@ export function Field({ settings, flight, shot, initialView='Orbit' }: { setting
     paint();
     const resize = new ResizeObserver(paint);
     resize.observe(element);
+    const scheme=matchMedia('(prefers-color-scheme: dark)');
+    scheme.addEventListener('change',paint);
     reduced.addEventListener('change',paint);
-    return () => { resize.disconnect(); reduced.removeEventListener('change',paint); cancelAnimationFrame(frame); };
+    return () => { resize.disconnect(); scheme.removeEventListener('change',paint); reduced.removeEventListener('change',paint); cancelAnimationFrame(frame); };
   },[view,yaw,pitch,settings,flight,shot,status,whole]);
   return <div className="sl-field">
     <div className="sl-fieldbar"><h2>{view==='Robot'?'Team 37690':view==='Hive'?'Red hive':'Practice field'}</h2><div className="sl-views" role="group" aria-label="Camera view">

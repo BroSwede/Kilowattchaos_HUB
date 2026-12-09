@@ -20,7 +20,7 @@ const AIM = {
 const HOOK = {
   intake: 'Soft wheels squeeze a ball just enough to grab it. Too loose it slips, too tight it jams. Find the sweet spot.',
   wheels: 'Little angled rollers let the robot slide sideways. Spin each wheel yourself and see the forces add up.',
-  motor: 'Pull a motor apart, see why it spins, and watch a machine wind copper wire onto a stator, turn by turn.',
+  motor: 'Pull a motor apart, follow a gear through the gearbox, and see how thin steel plates form its rotor.',
   gears: 'A small gear driving a big one trades speed for muscle. Mesh them and feel the trade.',
   battery: 'Ten small cells stacked in a pack. Open it up, then push volts and amps around and see what changes.',
   power: 'Every motor drinks current. Add them up against the 20 amp fuse and find out if the battery lasts a match.',
@@ -119,7 +119,14 @@ const io = new IntersectionObserver((ents) => {
 }, { rootMargin: narrow ? '-52% 0px -40% 0px' : '-45% 0px -45% 0px' });
 steps.forEach((el) => io.observe(el));
 
-const open = (key, chapter) => openDive(key, { startAt: chapter || undefined, onClose: () => $('robotCanvas').focus({ preventScroll: true }) });
+const open = (key, chapter) => openDive(key, { startAt: chapter || undefined, onClose: () => {
+  const i = STOPS.findIndex(s => s.d?.key === key);
+  if (i < 0) return;
+  steps[i].scrollIntoView({behavior: 'instant', block: narrow ? 'start' : 'center'});
+  activate(i);
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#${key}`);
+  steps[i].querySelector('[data-dive]')?.focus({preventScroll:true});
+} });
 document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]');
   if (g) { go(+g.dataset.go); return; }
@@ -246,9 +253,14 @@ if (c && c.saveData && !phone) {
 // Old links: #motor or #hubs:servo opens that stop (and the chapter); #learn/play goes to the game.
 function fromHash(first) {
   const h = decodeURIComponent(location.hash.slice(1));
+  const url = new URL(location.href), fromLesson = url.searchParams.has('lesson');
+  if (fromLesson) {
+    url.searchParams.delete('lesson');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
   if (/^learn\/play/.test(h)) { location.replace('/play'); return; }
   const [k0, ch0] = h.split(':'), [k, ch] = (k0 && resolveDive(k0, ch0 || undefined)) || [k0, ch0], i = STOPS.findIndex((s) => s.d && s.d.key === k);
-  if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch) open(k, ch); } else if (first) activate(0);
+  if (i >= 0) { requestAnimationFrame(() => go(i)); if (ch || fromLesson) open(k, ch); } else if (first) activate(0);
 }
 addEventListener('hashchange', () => fromHash(false));
 fromHash(true);

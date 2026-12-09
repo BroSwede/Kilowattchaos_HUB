@@ -1,4 +1,6 @@
 import { SPRITE } from '@/hub/shell';
+import { redirect } from 'next/navigation';
+import { isLearnOnly } from '@/lib/mode';
 
 export const metadata = {
   title: 'Kilowatt Chaos Robot Lab',
@@ -53,6 +55,7 @@ const BODY = `<div class="page"><div class="frame lab-frame">
 </div></div>`;
 
 export default function RobotLab() {
+  if (isLearnOnly()) redirect('/?lesson=1');
   return (
     <>
       {CSS.map((f) => <link key={f} rel="stylesheet" href={`/hub/${f}`} precedence="default" />)}

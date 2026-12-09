@@ -8,6 +8,6 @@ document.documentElement.style.background = 'var(--stage-lo)';
 const game = mountGame(document.getElementById('playHost'), {
   standalone: true,
   info: !touch,
-  onDive: (id) => window.open(`/robot-lab#${String(id).split(':')[0]}`, '_blank', 'noopener'),
+  onDive: (id) => window.open(`/?lesson=1#${encodeURIComponent(String(id))}`, '_blank', 'noopener'),
 });
 window.__play = game;

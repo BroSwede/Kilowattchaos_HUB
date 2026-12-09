@@ -84,9 +84,9 @@ export default function Lab({standalone=false,inline=false}:{standalone?:boolean
   const Diagnostics=inline?'details':'div';
   return <main className={'shot-lab'+(inline?' sl-inline':'')}>
     {!inline && <nav className="sl-nav" aria-label="Kilowatt Chaos">
-      <a className="sl-brand" href={standalone?'https://kilowatt-chaos.vercel.app/':'/'}><img src="/hub/play/kc-mark.png" alt="" width="44" height="40"/>Kilowatt Chaos</a>
-      <div className="sl-navlinks">{!standalone && <a href="/pollen-shot-lab-offline.html" download>Save offline copy</a>}
-        <a href={source}>Original simulator <span aria-hidden="true">↗</span></a></div>
+      <a className="tour-brand" aria-label="Kilowatt Chaos home" href={standalone?'https://kilowatt-chaos.vercel.app/':'/'}><span className="brand-mark"><svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></span><span>Kilowatt Chaos</span></a>
+      <div className="sl-navlinks">{!standalone && <a className="btn soft pill" href="/pollen-shot-lab-offline.html" download>Save offline copy</a>}
+        <a className="btn soft pill" href={source}>Original simulator <span aria-hidden="true">↗</span></a></div>
     </nav>}
     <header className="sl-heading"><h1>Pollen shot lab</h1><p>Pick a release angle and a spot on the field. Predict where the ball will go, then launch it toward the upward hive cell.</p></header>
     <div className="sl-grid">
@@ -120,7 +120,7 @@ export default function Lab({standalone=false,inline=false}:{standalone?:boolean
     <Diagnostics className="sl-diagnostics">{inline && <summary>Measurements, charts and batch tests</summary>}
     <Measurements s={s} cases={cases}/>
     <div className="sl-analysis">
-      <section><h2>Height at the opening</h2><p>The curve shows where the ball crosses the plane of the slanted opening. The dark dot marks your speed. Blue dots mark its tolerance limits.</p>
+      <section><h2>Height at the opening</h2><p>The curve shows where the ball crosses the plane of the slanted opening. The large dot marks your speed. Blue dots mark its tolerance limits.</p>
         <HeightChart rows={sweep} cases={cases}/>
         <details className="sl-details"><summary>Compare exit speeds</summary><div className="sl-inner">
           <p>Select a speed to try it in direct-speed mode. The result tests the full {s.width.toFixed(1)} in lane.</p>

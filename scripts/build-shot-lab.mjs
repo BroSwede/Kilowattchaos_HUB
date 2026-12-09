@@ -26,7 +26,8 @@ for(const name of ['bot','addons','field']){
   models[name]=(await read('public/hub/play/model/'+name+'.glb.gz.bin')).toString('base64');
 }
 script='globalThis.kwcMobileModels='+JSON.stringify(models)+';\n'+script;
-const css = (await read('src/app/auth.css', 'utf8')) + '\n' + (await read('src/app/shot-lab/shot-lab.css', 'utf8'));
+const sheets = ['src/app/auth.css', 'public/hub/shell.css', 'public/hub/tour.css', 'src/app/shot-lab/shot-lab.css'];
+const css = (await Promise.all(sheets.map(file=>read(file,'utf8')))).join('\n');
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pollen Shot Lab · Kilowatt Chaos</title><style>${css}</style></head>
