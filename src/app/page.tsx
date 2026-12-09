@@ -34,13 +34,18 @@ const BODY = `<div class="tour" id="tour">
     </div>
   </header>
   <div class="viewport tour-stage" id="viewport">
-    <img class="poster" src="/hub/assets/poster.webp" alt="The goBILDA StarterBot" decoding="async">
+    <img class="poster" src="/hub/assets/team-robot-poster.webp" alt="The Kilowatt Chaos robot with its 37690 team signs" decoding="async" fetchpriority="high">
     <canvas id="robotCanvas" tabindex="0" aria-label="3D model of the StarterBot. Drag to turn, scroll or pinch to zoom, click a part to jump to its stop."></canvas>
     <div class="loader glass" id="loader" role="status" aria-live="polite"><div class="bar"><span id="loadBar"></span></div><div class="lbl" id="loadLbl">Loading the robot, 0%</div></div>
     <div class="tour-now" id="tourNow" aria-hidden="true"></div>
   </div>
   <nav class="tour-rail" id="rail" aria-label="Stops"></nav>
-  <main class="tour-steps" id="steps"></main>
+  <main class="tour-steps" id="steps"><section class="tour-step tour-intro is-on" data-i="0">
+    <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
+    <h1>Open up a robot</h1>
+    <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour<svg class="i sm" aria-hidden="true"><use href="#i-arrow"/></svg></button><a class="btn soft pill" href="/play"><svg class="i sm" aria-hidden="true"><use href="#i-gamepad"/></svg>Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a></div>
+  </section></main>
 </div>`;
 
 export default async function Root() {

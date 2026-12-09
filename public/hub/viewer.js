@@ -203,7 +203,16 @@ export async function createViewer(opts) {
   renderer.toneMappingExposure = LOOK.exposure;
 
   onProgress('download', 0);
-  const { gltf } = lite ? await loadLiteRobot(onProgress) : await loadRobot(onProgress);
+  let loading = true;
+  const reportProgress = (phase, value) => { if (loading) onProgress(phase, value); };
+  const [{ gltf }, clubAssembly] = await Promise.all([
+    lite ? loadLiteRobot(reportProgress) : loadRobot(reportProgress),
+    addons ? loadGlbGz(addons) : null,
+  ]).catch(error => {
+    loading = false;
+    renderer.dispose();
+    throw error;
+  });
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -255,12 +264,11 @@ export async function createViewer(opts) {
   // robot's frame with its bottom centre at the origin, which is where root has just been put.
   const addonMeshes = [];
   let addonFocus = null; // null, or a test on a mesh: those stay solid while everything else goes see-through
-  if (addons) {
-    loadGlbGz(addons).then((gl) => {
-      gl.scene.traverse((o) => { if (o.isMesh) { o.userData.orig = o.material; o.layers.set(1); addonMeshes.push(o); } });
-      scene.add(gl.scene);
-      applyState();
-    }).catch((err) => console.error(err));
+  if (clubAssembly) {
+    clubAssembly.scene.traverse((o) => {
+      if (o.isMesh) { o.userData.orig = o.material; o.layers.set(1); addonMeshes.push(o); }
+    });
+    scene.add(clubAssembly.scene);
   }
   const shadow = makeContactShadow(size);
   scene.add(shadow);

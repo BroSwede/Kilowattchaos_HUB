@@ -59,12 +59,6 @@ $('rail').innerHTML = STOPS.map((s, i) => `<button type="button" class="tour-dot
   <span class="n">${s.key === 'intro' ? icon('zap') : s.key === 'play' ? icon('gamepad') : s.key === 'next' ? icon('sparkle') : num(i)}</span><span class="t">${esc(stopName(s))}</span></button>`).join('');
 
 const stepHtml = (s, i) => {
-  if (s.key === 'intro') return `<section class="tour-step tour-intro" data-i="${i}">
-    <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
-    <h1>Open up a robot</h1>
-    <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
-    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a></div>
-  </section>`;
   if (s.key === 'play') return `<section class="tour-step tour-play" data-i="${i}">
     <div class="eyebrow">The last stop</div>
     <h2>Now drive it</h2>
@@ -92,7 +86,7 @@ const stepHtml = (s, i) => {
     <div class="tour-chaps" aria-label="Jump to a part of it">${d.tabs.map(([id, t], k) => `<button type="button" class="tour-chap" data-dive="${d.key}" data-chapter="${id}"><span>${k + 1}</span>${esc(t)}</button>`).join('')}</div>
   </section>`;
 };
-$('steps').innerHTML = STOPS.map(stepHtml).join('');
+$('steps').insertAdjacentHTML('beforeend', STOPS.slice(1).map((s,i) => stepHtml(s,i+1)).join(''));
 const steps = [...document.querySelectorAll('.tour-step')];
 
 let current = -1;
