@@ -22,6 +22,6 @@ python film.py 0 303 intro.mp4
 
 `intro.py still` writes `still_base_###.exr`, `still_mask_###.exr` and `still_meta_###.json` per frame into `HERO_WORK/frames3`. With `SKIP=1` a frame that already has its meta file is skipped, so a stopped run can be started again.
 
-The feeder insert occupies frames 72–95. Its camera focuses on a 48 mm Gecko wheel, and the paint indices rotate with the feeder shaft. To render an insert separately, set `HERO_FRAMES` to a new directory for both the render and grade commands.
+The feeder insert occupies frames 72â€“95. Its camera focuses on a 48 mm Gecko wheel, and the short shutter and grazing light reveal the rotating treads. To render an insert separately, set `HERO_FRAMES` to a new directory for both the render and grade commands.
 
-`intro.py surface` writes a separate position pass for the frames with electricity. Each visible piece of CAD supplies its surface coordinates, and spinning assemblies supply coordinates in their own rotating frame. The compositor moves pulses along branching paths in those coordinates before applying the original lens effects and color grade. The garage and the cutouts in the frame receive no direct emission. Pass frame numbers after the sample count to render a selection.
+`intro.py surface` samples contact points on the chassis with Blender ray casts. Animated 3D filaments bridge nearby contacts, bow outward and return to the robot. The spark pass uses the original camera and a depth buffer from the full CAD mesh so parts in front hide the filaments. It saves scene-linear RGB to `arc_###.exr` for the compositor. Pass frame numbers after the sample count to render a selection.

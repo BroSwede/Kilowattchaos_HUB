@@ -148,39 +148,6 @@ for m in bpy.data.materials:
     elif m.name == 'plate': setp(m, **{'Roughness': 0.7, 'Specular IOR Level': 0.25, 'Base Color': (0.42, 0.012, 0.01, 1)}); printed(m, 0.0009, 0.2)
     elif m.name == 'digits': setp(m, **{'Roughness': 0.6, 'Specular IOR Level': 0.3}); printed(m, 0.0009, 0.2)
 
-# A single paint index wraps onto each feeder tread and its sidewall. Its
-# angular reference is the animated shaft, so the mark turns with the rubber.
-def feeder_indices():
-    mat = rubber.copy(); mat.name = 'feeder_index'
-    nt = mat.node_tree
-    coord = nt.nodes.new('ShaderNodeTexCoord'); coord.object = bpy.data.objects['spin_feeder']
-    axes = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(coord.outputs['Object'], axes.inputs[0])
-    def math_node(op, a, b=None):
-        n = nt.nodes.new('ShaderNodeMath'); n.operation = op
-        for index, value in enumerate((a, b)):
-            if value is None: continue
-            if isinstance(value, (float, int)): n.inputs[index].default_value = value
-            else: nt.links.new(value, n.inputs[index])
-        return n.outputs[0]
-    angle = math_node('ARCTAN2', axes.outputs['Z'], axes.outputs['Y'])
-    stagger = math_node('MULTIPLY', axes.outputs['X'], 16.)
-    wave = math_node('COSINE', math_node('ADD', angle, stagger))
-    stripe = math_node('GREATER_THAN', wave, .986)
-    switch = nt.nodes.new('ShaderNodeValue')
-    amount = math_node('MULTIPLY', stripe, switch.outputs[0])
-    mix = nt.nodes.new('ShaderNodeMixRGB')
-    mix.inputs[1].default_value = (.012, .012, .013, 1)
-    mix.inputs[2].default_value = (.48, .37, .10, 1)
-    nt.links.new(amount, mix.inputs[0]); nt.links.new(mix.outputs[0], bsdf(mat).inputs['Base Color'])
-    for o in bpy.data.objects:
-        if o.type == 'MESH' and part_of(o) == '48mm Gecko Wheel':
-            for slot in o.material_slots:
-                if slot.material == rubber:
-                    slot.link = 'OBJECT'; slot.material = mat
-    return switch.outputs[0]
-
-feeder_mark = feeder_indices()
-
 # ---------------------------------------------------------------- the garage, built round the line of sight of the hero shot
 AZ = -40
 az = math.radians(AZ)
@@ -530,7 +497,6 @@ def state(i):
 def apply_state(i, which):
     s = state(i); base = which == 'base'
     close_feeder = shot_of(i)[0] == 'feeder'
-    feeder_mark.default_value = float(close_feeder)
     feeder_fill.hide_render = not (close_feeder and base)
     scene.render.motion_blur_shutter = .18 if close_feeder else .5
     for b_, v in zip(BARS, s['bars']): strength(b_['m'], v if base else 0.0)
@@ -648,13 +614,26 @@ def meta(i):
         out['cables'].append([px(p) for p in pts])
     return out
 
-if MODE == 'surface':
+if MODE == 'breakdown':
+    # Bake the original procedural camera onto the inspection copy so its
+    # timeline, lens keys and rotating shaft parents work in the Blender UI.
+    for i in range(NF):
+        pose(i)
+        cam.keyframe_insert('location', frame=i)
+        cam.keyframe_insert('rotation_euler', frame=i)
+        cd.keyframe_insert('lens', frame=i)
+    scene.frame_start = 0; scene.frame_end = NF - 1; scene.render.fps = FPS
+    scene.frame_set(200); apply_state(200, 'base')
+    destination = os.path.join(WORK, 'out', 'breakdown')
+    os.makedirs(destination, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(destination, 'Kilowatt Chaos - Intro Rig.blend'))
+elif MODE == 'surface':
     sys.path.insert(0, HERE)
     from surface_current import strength as current_strength
-    from surface_pass import render_positions
+    from surface_pass import render_arcs
     frames = map(int, ARGS) if ARGS else range(NF)
-    active = (i for i in frames if current_strength(*shot_of(i), i, START['title'] + 26))
-    render_positions(scene, turn, pose, active, OUT)
+    active = ((i, power) for i in frames if (power := current_strength(*shot_of(i), i, START['title'] + 26)))
+    render_arcs(scene, turn, pose, active, OUT)
 elif MODE == 'meta':
     json.dump([meta(i) for i in range(NF)], open(f'{OUT}/meta.json', 'w'))
 elif MODE == 'still':
