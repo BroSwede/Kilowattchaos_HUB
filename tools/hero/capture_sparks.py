@@ -19,6 +19,7 @@ metadata = Path(os.environ.get('HERO_FRAMES', root / 'frames3'))
 passes = Path(os.environ['HERO_ARCS'])
 destination = Path(os.environ.get('BREAKDOWN_SPARKS', root / 'out/breakdown/sparks'))
 destination.mkdir(exist_ok=True, parents=True)
+show_python = os.environ.get('BREAKDOWN_PYTHON_VIEW') == '1'
 window = bpy.context.window_manager.windows[0]
 scene = window.scene
 area = next(a for a in window.screen.areas if a.type == 'VIEW_3D')
@@ -84,7 +85,7 @@ def build_curves(source):
 stage_frames = 88
 pass_frames = 40
 index = int(os.environ.get('SPARK_FIRST', 0))
-end = int(os.environ.get('SPARK_END', stage_frames + pass_frames))
+end = int(os.environ.get('SPARK_END', 64 if show_python else stage_frames + pass_frames))
 previous = None
 image_data = None
 
@@ -104,7 +105,10 @@ def capture():
             offset = Vector((math.cos(theta), math.sin(theta), .46 - .17 * u))
             view.view_rotation = (-offset).to_track_quat('-Z','Y')
             view.view_location = (0, 0, .148)
-            view.view_distance = .83 - .17 * u
+            view.view_distance = .86 - .12 * u if show_python else .83 - .17 * u
+            if show_python:
+                text_space.top = bow_line - 24 if index < 34 else branch_line - 24
+                code.cursor_set(bow_line if index < 34 else branch_line)
         else:
             source = 211 + 2 * (index - stage_frames)
             scene.frame_set(source)
@@ -127,7 +131,8 @@ def capture():
         current_region = next(r for r in area.regions if r.type == 'WINDOW')
         with bpy.context.temp_override(window=window,area=area,region=current_region):
             bpy.ops.wm.redraw_timer(type='DRAW_WIN_SWAP', iterations=1)
-            result = bpy.ops.screen.screenshot(filepath=str(destination / f's_{index:04d}.png'))
+            prefix = 'py' if show_python else 's'
+            result = bpy.ops.screen.screenshot(filepath=str(destination / f'{prefix}_{index:04d}.png'))
         if 'FINISHED' not in result:
             raise RuntimeError(str(result))
         index += 1
@@ -140,4 +145,30 @@ def capture():
         bpy.ops.wm.quit_blender()
         return None
 
-bpy.app.timers.register(capture, first_interval=2.)
+def open_source():
+    before = set(window.screen.areas)
+    with bpy.context.temp_override(window=window, area=area):
+        bpy.ops.screen.area_split(direction='VERTICAL', factor=.62)
+    other = next(a for a in window.screen.areas if a not in before)
+    bpy.app.timers.register(lambda: setup_source(other),first_interval=.35)
+
+def setup_source(other):
+    global area, view, text_space, code, bow_line, branch_line
+    smaller, larger = sorted((area,other),key=lambda a:a.width)
+    area = larger
+    view = larger.spaces.active.region_3d
+    smaller.type = 'TEXT_EDITOR'
+    text_space = smaller.spaces.active
+    code = bpy.data.texts.new('air_arcs.py')
+    code.from_string(Path(__file__).with_name('air_arcs.py').read_text(encoding='utf-8'))
+    text_space.text = code
+    text_space.show_line_numbers = True
+    text_space.show_word_wrap = True
+    text_space.show_syntax_highlight = True
+    text_space.font_size = 10
+    lines = code.as_string().splitlines()
+    bow_line = next(i for i,line in enumerate(lines) if 'arch*=' in line)
+    branch_line = next(i for i,line in enumerate(lines) if 'fork_power=' in line)
+    bpy.app.timers.register(capture, first_interval=.5)
+
+bpy.app.timers.register(open_source if show_python else capture, first_interval=2.)

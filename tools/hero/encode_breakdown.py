@@ -25,16 +25,23 @@ def caption(canvas, title, detail):
     draw.text((48,919), detail, font=font(21), fill="#c2c7bf")
     draw.text((1410,880), "Kilowatt Chaos  /  FTC 37690", font=font(22), fill="#c2c7bf", anchor="ra")
 
-def insert_sparks(encoder, canvas, directory):
+def insert_sparks(encoder, canvas, directory, breakdown):
     chapters = {
         0: ("Spark paths on the chassis", "The blue curves follow the film’s 3D spark paths. Each arc leaves the metal and bends back to a contact."),
         62: ("Peak charge", "The timeline pauses at frame 289. Watch the gap between the sparks and the metal as the view turns."),
         88: ("Isolated spark pass", "Blender’s Image Editor shows the light from those arcs before it is added to the garage render."),
+        128: ("Compositing the sparks", "This node study combines two production passes. Watch the Spark strength factor and the live preview above it."),
+        192: ("Python inside Blender", "The 3D viewport runs the air_arcs.py function shown beside it. Its curve height grows as the chassis charges."),
     }
-    for i in range(128):
+    for i in range(256):
         if i in chapters:
             caption(canvas, *chapters[i])
-        path = directory / f's_{i:04}.png'
+        if i < 128:
+            path = directory / f's_{i:04}.png'
+        elif i < 192:
+            path = breakdown / 'compositor' / f'node_{i-128:04}.png'
+        else:
+            path = breakdown / 'python' / f'py_{i-192:04}.png'
         with Image.open(path) as source:
             if source.size != (1440, 860):
                 raise ValueError(f"Unexpected Blender window size in {path}: {source.size}")
@@ -73,7 +80,7 @@ def main():
         try:
             for frame in range(finished_start + 72):
                 if frame == 102:
-                    insert_sparks(encoder, canvas, spark_directory)
+                    insert_sparks(encoder, canvas, spark_directory, captures.parent)
                 stage = sum(frame >= boundary for boundary in (48, 102, 150, 210, 266, native_frames, clay_start, finished_start))
                 if stage != last_stage:
                     caption(canvas, *stages[stage])
