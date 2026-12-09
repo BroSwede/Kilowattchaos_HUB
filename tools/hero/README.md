@@ -25,3 +25,11 @@ python film.py 0 303 intro.mp4
 The feeder insert occupies frames 72â€“95. Its camera focuses on a 48 mm Gecko wheel, and the short shutter and grazing light reveal the rotating treads. To render an insert separately, set `HERO_FRAMES` to a new directory for both the render and grade commands.
 
 `intro.py surface` samples contact points on the chassis with Blender ray casts. Animated 3D filaments bridge nearby contacts, bow outward and return to the robot. The spark pass uses the original camera and a depth buffer from the full CAD mesh so parts in front hide the filaments. It saves scene-linear RGB to `arc_###.exr` for the compositor. Pass frame numbers after the sample count to render a selection.
+
+## Behind the scenes
+
+Run the same scene with `intro.py breakdown 1920 1080 1` to save the animated Blender project under `HERO_WORK/out/breakdown`. Open it in a Blender window sized 1440 × 860 and run `capture_breakdown.py` with `BREAKDOWN_FRAMES` pointing to the capture directory. It records the real solid viewport, feeder pivot and keyed camera from the .blend file. To assemble those images with the final graded frames, run:
+
+```
+python encode_breakdown.py <capture-directory> <graded-frame-directory> blender-breakdown.mp4
+```
