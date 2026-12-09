@@ -5,9 +5,11 @@ import { createStage, loadParts, THREE, clamp } from './kit.js';
 
 // Four groups in an order that hooks a new student: start with what moves and scores, then what drives it,
 // then the brain and sensors, then the code and math. The topics below are listed in the same order.
+// The launcher and troubleshooting explainers were taken off the site on 2026-12-08 (not about the problems the team
+// actually has). Their files (launcher.js, fix.js) are still here: add the two lines back to TOPICS to bring them back.
 export const LEVELS = [
-  ['made', 'How it’s made and how it works', 'Open up the motor and the battery, then see how the wheels, gears, frame, intake and launcher do their jobs'],
-  ['elec', 'Sensors and electronics', 'The Control Hub, the sensors, the power, and fixing problems'],
+  ['made', 'How it’s made and how it works', 'Open up the motor and the battery, then see how the wheels, gears, frame and intake do their jobs'],
+  ['elec', 'Sensors and electronics', 'The Control Hub, the sensors and where the power goes'],
   ['code', 'Code and math', 'The loop, the math that steers the robot, and how the code runs a match'],
 ];
 const TOPICS = {
@@ -16,12 +18,10 @@ const TOPICS = {
   wheels: { load: () => import('./wheels.js'), name: 'Mecanum wheels', sys: 'drivetrain', blurb: 'Why our robot can drive sideways', kind: 'works', level: 'made', icon: 'focus', tabs: [['roller', 'The rollers'], ['four', 'Four wheels'], ['tank', 'Tank or mecanum']] },
   gears: { load: () => import('./gears.js'), name: 'Gears', sys: 'drivetrain', blurb: 'Trading speed for muscle', kind: 'works', level: 'made', icon: 'reset', tabs: [['ratio', 'Speed or muscle'], ['drive', 'Why 19.2 to 1?']] },
   frame: { load: () => import('./frame.js'), name: 'Frame', sys: 'structure', blurb: 'From red rock to a drilled channel', kind: 'made', level: 'made', icon: 'home', tabs: [['ore', 'Rock to metal'], ['extrude', 'Squeeze it'], ['holes', 'Add the holes'], ['finish', 'Finish it'], ['shape', 'Why a U?']] },
-  intake: { load: () => import('./intake.js'), name: 'Intake and ball path', sys: 'intake', blurb: 'Soft wheels that grab a ball and feed it to the launcher', kind: 'works', level: 'made', icon: 'layers', tabs: [['grab', 'The squeeze'], ['speed', 'Fast enough?'], ['path', 'One at a time'], ['jam', 'Jams']] },
-  launcher: { load: () => import('./launcher.js'), name: 'The launcher', sys: 'launcher', blurb: 'How a spinning wheel throws a ball', kind: 'works', level: 'made', icon: 'flag', tabs: [['speed', 'Wheel to ball'], ['arc', 'Angle and arc'], ['recover', 'Spin back up'], ['steady', 'Same shot every time']] },
+  intake: { load: () => import('./intake.js'), name: 'Intake and ball path', sys: 'intake', blurb: 'Soft wheels that grab a ball and feed it up to be launched', kind: 'works', level: 'made', icon: 'layers', tabs: [['grab', 'The squeeze'], ['speed', 'Fast enough?'], ['path', 'One at a time'], ['jam', 'Jams']] },
   hubs: { load: () => import('./hubs.js'), name: 'Control Hub and Driver Hub', sys: 'hardware', blurb: 'The robot\u2019s brain, and how a stick push reaches a wheel', kind: 'works', level: 'elec', icon: 'bot', tabs: [['signal', 'Stick to wheel'], ['ports', 'Ports tour'], ['inside', 'Open it up'], ['motor', 'Motor port'], ['servo', 'Servo port'], ['sensor', 'Sensor ports']] },
   sensors: { load: () => import('./sensors.js'), name: 'Sensors', sys: 'intake', blurb: 'How the robot feels the world', kind: 'works', level: 'elec', icon: 'zap', tabs: [['enc', 'Encoder'], ['imu', 'IMU (gyro)'], ['dist', 'Distance'], ['color', 'Colour']] },
   power: { load: () => import('./power.js'), name: 'Power budget', sys: 'power', blurb: 'Amps, the 20 amp fuse, and how long a battery lasts', kind: 'works', level: 'elec', icon: 'sun', tabs: [['one', 'One motor'], ['budget', 'Power budget'], ['match', 'Will it last?']] },
-  fix: { load: () => import('./fix.js'), name: 'Troubleshooting', sys: 'structure', blurb: 'What to check first, and how to find the one broken part', kind: 'works', level: 'elec', icon: 'wrench', tabs: [['find', 'What do I check?'], ['swap', 'Swap one thing']] },
   math: { load: () => import('./math.js'), name: 'Code and math', sys: 'ballpath', blurb: 'The loop, control that steers itself, and names that must match', kind: 'works', level: 'code', icon: 'code', tabs: [['stick', 'Joystick math'], ['loop', 'The loop'], ['pid', 'Turn to 90\u00b0'], ['drive', 'Drive a distance'], ['names', 'Names must match'], ['plan', 'Plan an autonomous']] },
 };
 const KIND = { made: 'How it\u2019s made and how it works', works: 'How it works' };
@@ -31,9 +31,9 @@ export const DIVES = Object.entries(TOPICS).map(([key, t]) => ({ key, name: t.na
 // Every part type on the StarterBot has one, so any part you click can open an explainer.
 const PART_DIVE = {
   '12V Battery': ['battery'], 'Battery Mount': ['power', 'budget'],
-  'Drive Motor': ['motor'], 'Intake Motor': ['motor', 'robot'], 'Launcher Motor': ['launcher', 'steady'],
+  'Drive Motor': ['motor'], 'Intake Motor': ['motor', 'robot'], 'Launcher Motor': ['motor', 'robot'],
   'Mecanum Wheel': ['wheels'],
-  'Flywheel': ['launcher'], 'Launcher Mount': ['launcher', 'arc'],
+  'Flywheel': ['intake', 'path'], 'Launcher Mount': ['frame', 'holes'],
   'Intake Roller': ['intake'], '48mm Gecko Wheel': ['intake'], '72mm Gecko Wheel': ['intake'],
   'Hopper Panel': ['intake', 'path'], 'Ramp Panel': ['intake', 'path'],
   'Hopper Servo': ['hubs', 'servo'], 'Speed Servo': ['hubs', 'servo'], 'Compact ServoBlock': ['hubs', 'servo'],
@@ -46,7 +46,8 @@ const PART_DIVE = {
 const MOVED = {
   'code': ['math', 'names'], 'code:clock': ['math', 'loop'], 'code:names': ['math', 'names'], 'code:plan': ['math', 'plan'],
   'battery:robot': ['power', 'budget'], 'wheels:size': ['sensors', 'enc'], 'gears:planet': ['motor', 'gears'],
-  'hubs:two': ['hubs', 'signal'], 'motor:cut': ['motor', 'wind'], 'hubs:power': ['hubs', 'ports'], 'frame:stamp': ['frame', 'extrude'], 'fix:safe': ['fix', 'swap'],
+  'hubs:two': ['hubs', 'signal'], 'motor:cut': ['motor', 'wind'], 'hubs:power': ['hubs', 'ports'], 'frame:stamp': ['frame', 'extrude'],
+  'launcher': ['intake', 'path'], 'fix': ['hubs', 'signal'],
 };
 /** Where a dive key (and chapter) lives now: [key, chapter] or null when there is no such dive. */
 export function resolveDive(key, chapter) {
@@ -112,7 +113,7 @@ export const isDiveOpen = () => !!open;
 
 /**
  * Open a deep dive.
- * @param {string} key      'battery' | 'motor' | 'frame' | 'hubs' | 'wheels' | 'sensors' | 'math' | 'launcher' | 'intake' | 'gears' | 'power' | 'fix'
+ * @param {string} key      'battery' | 'motor' | 'frame' | 'hubs' | 'wheels' | 'sensors' | 'math' | 'intake' | 'gears' | 'power'
  * @param {object} [opts]   { part: {name, sku, sys}, real: () => Object3D|null, startAt: chapter id,
  }
  */

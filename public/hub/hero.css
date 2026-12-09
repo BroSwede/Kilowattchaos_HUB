@@ -1,0 +1,23 @@
+/* The intro film: a black splash over the whole page that plays once, then fades to the tour (hero.js).
+   The film is a 2.39:1 picture inside a 16:9 frame, so it is never cropped into the picture: windows between those
+   two shapes fill edge to edge, every other shape shows the whole frame on black. Upright screens get the tall cut. */
+.intro { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #000; opacity: 1; transition: opacity 1100ms ease; }
+.intro[hidden] { display: none; }
+.intro.is-out { opacity: 0; pointer-events: none; }
+html:has(.intro:not([hidden])) { overflow: hidden; }
+.intro-vid { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; background: #000; }
+@media (min-aspect-ratio: 16/9) and (max-aspect-ratio: 239/100) { .intro-vid { object-fit: cover; } }
+.intro-skip.btn { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); height: 44px; padding: 0 20px;
+  background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 14px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.intro-skip.btn:hover { background: rgba(255, 255, 255, 0.22); }
+.intro-play.btn { grid-area: 1 / 1; z-index: 1; height: 56px; padding: 0 28px; background: var(--volt); color: var(--ink); font-size: 17px; font-weight: 600; }
+.intro-play.btn[hidden] { display: none; }
+.intro .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* The button in the top bar that plays it again. */
+.tour-acts { display: flex; align-items: center; gap: 10px; }
+.tour-introbtn.btn { height: 48px; padding: 0 18px; background: var(--frame); color: #fff; font-size: 15px; }
+@media (max-width: 899px) {
+  .tour-introbtn.btn { width: 42px; height: 42px; padding: 0; }
+  .tour-introbtn span { display: none; }
+}
