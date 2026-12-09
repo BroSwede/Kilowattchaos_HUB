@@ -237,7 +237,7 @@ export function mountGame(host, opts = {}) {
       <h3>Ready to start?</h3>
       <ol class="pp-steps">
         <li><b>Autonomous, 30 seconds.</b> <span data-o="preAuto">The robot drives itself. Hands off.</span></li>
-        <li><b>TeleOp, 2 minutes.</b> You drive. Score in the raised end of the red HIVE.</li>
+        <li><b>TeleOp, 2 minutes.</b> Tap a FLOWER tower or drive the front rollers to its base to collect. Launch into the raised end of the red HIVE.</li>
       </ol>
       <div class="pe-btns"><button class="btn primary pill sm" type="button" data-act="go">Start match</button><button class="btn ghost pill sm" type="button" data-act="goTele">Skip autonomous</button><button class="btn ghost pill sm" type="button" data-act="freeDrive">Free drive</button></div>
     </div>
@@ -247,7 +247,11 @@ export function mountGame(host, opts = {}) {
       <div class="pe-table" data-o="endTable"></div>
       <div class="pe-btns"><button class="btn primary pill sm" type="button" data-act="again">Play again</button><button class="btn ghost pill sm" type="button" data-act="closeEnd">Close</button></div>
     </div>
-    <div class="play-keys cap" data-o="keys"${coarse ? ' hidden' : ''}>${coarse ? '' : '<b>W A S D</b> drive &middot; <b>Q E</b> turn &middot; <b>hold F</b> aim at the HIVE &middot; <b>Space</b> launch &middot; <b>I</b> intake &middot; <b>1 2 3</b> emotes &middot; <b>C</b> camera &middot; <b>click the floor</b> to drive there'}</div>
+    <div class="play-extras" role="group" aria-label="Game options">
+      <button class="btn soft pill sm" type="button" data-act="unlimited" aria-pressed="false">Unlimited balls</button>
+      <button class="btn soft pill sm" type="button" data-act="flipEmote" aria-label="Flip emote" title="Flip the robot (4)">Flip</button>
+    </div>
+    <div class="play-keys cap" data-o="keys"${coarse ? ' hidden' : ''}>${coarse ? '' : '<b>W A S D</b> drive &middot; <b>Q E</b> turn &middot; <b>hold F</b> aim at the HIVE &middot; <b>Space</b> launch &middot; <b>tap a tower</b> to collect &middot; <b>I</b> rollers &middot; <b>1 2 3 4</b> emotes &middot; <b>C</b> camera &middot; <b>click the floor</b> to drive there'}</div>
     <div class="play-info glass" data-o="info" hidden aria-label="What the robot is doing">
       <div class="pi-wheels">${['FL', 'FR', 'BL', 'BR'].map((k, i) => `<div class="pi-w"><span>${k}</span><div class="pi-bar"><i data-pw="${i}"></i></div></div>`).join('')}</div>
       <div class="pi-row"><span>Flywheel</span><b data-o="piRpm">0</b></div>
@@ -260,7 +264,7 @@ export function mountGame(host, opts = {}) {
       <div class="play-tbtns">
         <button class="play-tbtn big" type="button" data-act="shoot" aria-label="Launch">${ic('zap', 'i')}<span>Launch</span></button>
         <button class="play-tbtn" type="button" data-act="aim" aria-label="Hold to aim at the hive">Aim</button>
-        <button class="play-tbtn" type="button" data-act="intake" aria-pressed="true">Intake</button>
+        <button class="play-tbtn" type="button" data-act="intake" aria-pressed="true" title="Tap a FLOWER tower or drive the front rollers to its base">Rollers on</button>
         <button class="play-tbtn" type="button" data-act="emote" aria-label="Emote">Emote</button>
       </div>
     </div>
@@ -275,7 +279,7 @@ export function mountGame(host, opts = {}) {
     <button class="btn ghost pill sm" type="button" data-act="code" aria-pressed="false" title="Run your own FTC Java on this robot">${ic('code')}Your code</button>
     <span class="cap" data-o="best"></span>
     <span class="play-spacer"></span>
-    <button class="btn ghost pill sm" type="button" data-act="intake2" aria-pressed="true">${ic('zap')}Intake on</button>
+    <button class="btn ghost pill sm" type="button" data-act="intake2" aria-pressed="true">${ic('zap')}Rollers on</button>
   </div>`;
 
   const $o = (k) => host.querySelector(`[data-o="${k}"]`);
@@ -366,7 +370,16 @@ export function mountGame(host, opts = {}) {
   scene.add(robot);
   const ghost = new THREE.Mesh(new THREE.BoxGeometry(2 * HALF, 0.3, 2 * HALF), new THREE.MeshStandardMaterial({ color: '#E8F542', transparent: true, opacity: 0.35, roughness: 0.6 }));
   ghost.position.y = 0.15;
-  robot.add(ghost);
+  const bodyMotion = new THREE.Group();
+  bodyMotion.name = 'Robot emotes';
+  // Rotate the robot about its center while its ground shadow and tracking ring stay on the field.
+  const centerHeight = 0.14;
+  const bodyContents = new THREE.Group();
+  bodyContents.position.y = -centerHeight;
+  bodyMotion.position.y = centerHeight;
+  bodyMotion.add(bodyContents);
+  robot.add(bodyMotion);
+  bodyContents.add(ghost);
   const shadow = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d'); const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -461,7 +474,7 @@ export function mountGame(host, opts = {}) {
         partsData = data;
         const b = makeBot(gl);
         driveModel = b.root; wheelPivots = b.wheels;
-        robot.add(driveModel);
+        bodyContents.add(driveModel);
         ghost.visible = false;
         loadBar.style.transform = 'scaleX(1)'; loadLbl.textContent = 'Robot ready';
         host.querySelector('.play-load').classList.add('is-done');
@@ -480,7 +493,7 @@ export function mountGame(host, opts = {}) {
       if (destroyed) return;
       partsData = data;
       model = copyRobot(shared);
-      robot.add(model);
+      bodyContents.add(model);
       ghost.visible = false;
       loadBar.style.transform = 'scaleX(1)';
       loadLbl.textContent = 'Robot ready';
@@ -539,11 +552,18 @@ export function mountGame(host, opts = {}) {
   const COL = { pollen: new THREE.Color(BALLS_SPEC.pollen.color), red: new THREE.Color(BALLS_SPEC.nectarRed.color), blue: new THREE.Color(BALLS_SPEC.nectarBlue.color) };
   // st: floor (loose, on the ground or rolling), air, flower (stacked in a FLOWER), cell (in a HIVE cell), held, off (unused)
   const balls = Array.from({ length: MAX_BALLS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: POLLEN_R, m: POLLEN_M, kind: 'pollen', st: 'off', fl: -1, slot: 0, cell: null, moved: false, by: null }));
-  function addBall(kind, x, y, z, st = 'floor') {
-    const b = balls.find((q) => q.st === 'off');
+  let bonusSerial = 0;
+  function addBall(kind, x, y, z, st = 'floor', bonus = false) {
+    // Reuse the oldest loose practice ball once the fixed mobile rendering pool fills up.
+    let b = balls.find((q) => q.st === 'off');
+    if (!b) {
+      for (const q of balls) {
+        if (q.bonus && q.st === 'floor' && (!b || q.bonus < b.bonus)) b = q;
+      }
+    }
     if (!b) return null;
     b.kind = kind; b.r = kind === 'pollen' ? POLLEN_R : NECTAR_R; b.m = kind === 'pollen' ? POLLEN_M : NECTAR_M;
-    b.p.set(x, y, z); b.v.set(0, 0, 0); b.st = st; b.fl = -1; b.slot = 0; b.cell = null; b.moved = false; b.by = null; b.shot = null;
+    b.p.set(x, y, z); b.v.set(0, 0, 0); b.st = st; b.fl = -1; b.slot = 0; b.cell = null; b.moved = false; b.by = null; b.shot = null; b.bonus = bonus ? ++bonusSerial : 0; b.feeder = null;
     colorDirty = true;
     return b;
   }
@@ -606,7 +626,7 @@ export function mountGame(host, opts = {}) {
       h.K = 0.85 * load / Math.sin(rad(HIVE_STOP));   // the arm's own weight holds it down until just before this load
       h.w = -h.dir * 0.3;                             // the last ball's knock
       h.mass = 0; h.cellBalls = 0;
-      event(h.alliance === 'red' ? 'tip' : 'tipBlue');
+      hud();
     }
     h.t += dt;
     const ph = rad(h.tilt), ex = Math.cos(ph), ey = Math.sin(ph), psi = h.dir * h.tilt;   // psi: how high the loaded end is
@@ -651,7 +671,7 @@ export function mountGame(host, opts = {}) {
   // ---------------------------------------------------------------- State
   const S = {
     x: START.x, z: START.z, th: START.th, vx: 0, vy: 0, w: 0,   // vx = right, vy = forward (robot frame)
-    wheels: [0, 0, 0, 0], wheelV: [0, 0, 0, 0], flip: true, held: 0, load: [], intake: true, score: 0, shots: 0,
+    wheels: [0, 0, 0, 0], wheelV: [0, 0, 0, 0], flip: true, unlimited: false, held: 0, load: [], intake: true, score: 0, shots: 0,
     rpmTarget: 3000, rpm: 0, flyOn: true, cooldown: 0, assist: true,
     pts: { tips: 0, cell: 0, garden: 0, park: 0 },
     fieldCentric: true, speed: 1, arc: true, auto: null, stop: 0,
@@ -667,7 +687,7 @@ export function mountGame(host, opts = {}) {
     S.x = START.x; S.z = START.z; S.th = START.th; S.vx = S.vy = S.w = 0;
     S.score = 0; S.shots = 0; S.cooldown = 0; S.clock = MATCH_S; S.running = true;
     S.garden = { red: 0, blue: 0 }; S.leave = S.autoPark = S.telePark = false; S.t = 0; S.auto = null; S.emote = null;
-    S.endSaid = false; S.lastSec = -1;
+    S.lastSec = -1;
     const match = S.mode === 'match', vs = match && S.tier !== 'solo';
     S.phase = match ? 'pre' : 'idle';
     S.ai = match ? makeAi('auto') : null;
@@ -694,28 +714,11 @@ export function mountGame(host, opts = {}) {
       if (balls.some((b) => b.st === 'floor' && Math.hypot(b.p.x - x, b.p.z - z) < 0.2)) continue;
       addBall('pollen', x, POLLEN_R, z); i++;
     }
-    // Like a real match, the robot starts loaded.
-    S.load = ['pollen', 'pollen', 'pollen']; S.held = 3;
-    if (!match) say('You start with 3 POLLEN. Back up to the raised end of the red HIVE in the middle and launch.');
+    // Free drive leaves room to try the rollers immediately. A match uses all three preloads.
+    S.load = Array(match ? HOLD : 1).fill('pollen'); S.held = S.load.length;
     hud();
   }
-  // Big moments: a message, the HUD, and a sketch effect.
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  function event(type, b) {
-    if (type === 'score') {
-      fx.add('score', { at: b.p.clone(), text: '+2' });
-      const h = hives.red, need = Math.max(0, TIP_MASS - h.mass - h.staged * NECTAR_M);
-      say(need > 0 ? `In the CELL, +2. About ${Math.ceil(need / POLLEN_M)} more POLLEN and the HIVE tips.` : 'In the CELL, +2.');
-    } else if (type === 'tip') {
-      fx.add('tip', { at: hives.red.cellAt.c.clone() });
-      say('HIVE TIP, +20. Everything falls out and the other end of the arm goes up: score there next.', 4500);
-    } else if (type === 'tipBlue') {
-      fx.add('score', { at: hives.blue.cellAt.c.clone(), text: '+20' });
-      say('The blue alliance tipped their HIVE: +20 for them.');
-    }
-    hud();
-  }
-
   // ---------------------------------------------------------------- Input
   const keys = new Set();
   const stick = { move: { x: 0, y: 0 }, turn: { x: 0, y: 0 } };
@@ -741,7 +744,7 @@ export function mountGame(host, opts = {}) {
     if (e.code === 'Space') { wantShot = true; e.preventDefault(); return; }
     if (e.code === 'KeyI') { setIntake(!S.intake); return; }
     if (e.code === 'KeyV') { if (S.cam !== 'follow') setCam('follow'); else setFlip(!S.flip); return; }
-    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { emote(EMOTES[+e.code.slice(5) - 1]); return; }
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') { emote(EMOTES[+e.code.slice(5) - 1]); return; }
     if (e.code === 'KeyC') { setCam({ driver: 'follow', follow: 'top', top: 'driver' }[S.cam]); return; }
     if (GAME_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
   }
@@ -933,50 +936,67 @@ export function mountGame(host, opts = {}) {
   }
   function launch(auto, raw) {
     // raw: fed by the player's own code, so no aim help. The ball leaves at whatever speed the wheel has.
-    if (S.held <= 0) { if (!auto && !raw) say('Nothing to launch. Drive the front of the robot into a ball first.'); return; }
+    if (!S.unlimited && S.held <= 0) { if (!auto && !raw) say('Drive the front rollers into the foot of a FLOWER tower or over a loose ball.'); return; }
     if (S.cooldown > 0) return;
-    const kind = S.load.shift() || 'pollen';
+    const kind = S.unlimited ? 'pollen' : S.load[0];
     const [fx, fz] = fwd(), [rx, rz] = right();
     const sh = shotFor(S.x, S.z, S.th, hives.red, raw ? false : S.assist || !!auto);
     if (sh.assisted) S.rpm = (sh.v / (0.5 * Math.PI * FLY_D)) * 60;
-    const b = addBall(kind, sh.ex.x, sh.ex.y, sh.ex.z, 'air');
+    const b = addBall(kind, sh.ex.x, sh.ex.y, sh.ex.z, 'air', S.unlimited);
     if (!b) return;
     const hzv = sh.v * Math.cos(LAUNCH_ANG);
     // The StarterBot throws over its back, away from the intake.
     b.v.set(sh.dx * hzv + (fx * S.vy + rx * S.vx), sh.v * Math.sin(LAUNCH_ANG), sh.dz * hzv + (fz * S.vy + rz * S.vx));
     b.v.x += (Math.random() - 0.5) * 0.1; b.v.z += (Math.random() - 0.5) * 0.1;
     b.moved = true; b.by = 'you'; b.shot = 'red';
-    S.held--; S.shots++;
+    if (!S.unlimited) { S.load.shift(); S.held = S.load.length; }
+    S.shots++;
     S.rpm *= 0.86; // the ball takes energy out of the wheel
     S.cooldown = 0.3;
-    event('launch');
     hud();
   }
 
   function take(b, o = S) {
-    if (b.st === 'flower') {
+    const fromTower = b.st === 'flower';
+    if (fromTower) {
       // The rest of the stack drops down one slot.
       for (const q2 of balls) if (q2.st === 'flower' && q2.fl === b.fl && q2.slot > b.slot) q2.slot--;
     }
-    b.st = 'off'; colorDirty = true;
+    b.st = fromTower ? 'feeding' : 'off'; b.feeder = fromTower ? o : null; b.feedTime = 0;
+    colorDirty = true;
     o.load.push(b.kind); o.held++;
     if (o !== S) return;
-    event('pick', b.kind);
-    if (S.held === HOLD && S.phase !== 'auto') say(`Full: ${HOLD} balls. Back the robot up to the raised end of the red HIVE and launch.`);
+    hud();
   }
 
   function stepBalls(dt) {
     for (const o of live) { const sn = Math.sin(o.th), cs = Math.cos(o.th); o.fx = sn; o.fz = cs; o.rx = -cs; o.rz = sn; o.rvx = sn * o.vy - cs * o.vx; o.rvz = cs * o.vy + sn * o.vx; }
     for (const b of balls) {
       if (b.st === 'off' || b.st === 'cell') continue;
+      if (b.st === 'feeding') {
+        const o = b.feeder;
+        b.feedTime += dt;
+        const t = Math.min(1, dt / Math.max(dt, 0.18 - b.feedTime));
+        b.p.x += (o.x + o.fx * (HALF - 0.065) - b.p.x) * t;
+        b.p.z += (o.z + o.fz * (HALF - 0.065) - b.p.z) * t;
+        b.p.y += (0.055 - b.p.y) * t;
+        if (b.feedTime >= 0.18) { b.st = 'off'; b.feeder = null; }
+        continue;
+      }
       if (b.st === 'flower') {
         const y = slotY(b.slot);
         if (b.p.y > y) b.p.y = Math.max(y, b.p.y - dt * 1.2);
         // the bottom one can be picked up through the opening at the foot of the FLOWER
-        if (b.slot === 0) for (const o of live) {
+        if (b.slot === 0 && b.p.y <= y + 0.004 && !balls.some(q => q.st === 'feeding' && q.fl === b.fl)) for (const o of live) {
           if (!o.intake || o.held >= HOLD || (o === S && S.parts)) continue;
-          const qx = b.p.x - o.x, qz = b.p.z - o.z, lx = qx * o.rx + qz * o.rz, lz = qx * o.fx + qz * o.fz;
-          if (lz > HALF - 0.12 && lz < HALF + b.r + 0.09 && Math.abs(lx) < 0.16) { take(b, o); break; }
+          const ax = FLOWERS[b.fl], onZ = Math.abs(ax.z) > Math.abs(ax.x);
+          const nx = onZ ? 0 : Math.sign(ax.x), nz = onZ ? Math.sign(ax.z) : 0;
+          if (o.fx * nx + o.fz * nz < 0.32) continue;
+          // Check the full width of the rollers against the field-facing opening, including angled approaches.
+          const dx = ax.x - nx * FLOWER.retrievalDepthIn * IN * 0.5 - o.x;
+          const dz = ax.z - nz * FLOWER.retrievalDepthIn * IN * 0.5 - o.z;
+          const across = dx * o.rx + dz * o.rz, forward = dx * o.fx + dz * o.fz;
+          if (Math.abs(across) <= 0.19 + b.r && forward > HALF - 0.11 && forward <= HALF + 0.13) { take(b, o); break; }
         }
         continue;
       }
@@ -1014,7 +1034,7 @@ export function mountGame(host, opts = {}) {
           const dd = 0.1 + Math.random() * 0.16, ss = (Math.random() - 0.5) * 0.36;
           b.p.set(c.x - n.x * dd - up.x * 0.1 + rt.x * ss, c.y - n.y * dd - up.y * 0.1 + rt.y * ss, c.z - n.z * dd - up.z * 0.1 + rt.z * ss);
           h.mass += b.m; h.cellBalls++;
-          if (h.alliance === 'red') event('score', b); else hud();
+          hud();
           break;
         }
       }
@@ -1236,7 +1256,7 @@ export function mountGame(host, opts = {}) {
         model = copyRobot({ gltf: gl, base: null });
         tourWheels = wheelPivots; wheelPivots = keep;
         model.visible = S.parts; driveModel.visible = !S.parts;
-        robot.add(model);
+        bodyContents.add(model);
         warmBoxes();
         if (S.parts) goStop(S.stop);
       }).catch(() => {});
@@ -1294,6 +1314,21 @@ export function mountGame(host, opts = {}) {
       if (Math.abs(err) < 0.03 || a.t > 4) { launch(); S.auto = null; }
       return { x: 0, y: 0, r };
     }
+    if (a.type === 'tower') {
+      const axis = FLOWERS[a.fi], lane = flowerLane(a.fi);
+      const nx = lane.onZ ? 0 : Math.sign(axis.x), nz = lane.onZ ? Math.sign(axis.z) : 0;
+      if (S.held >= HOLD || !S.intake || a.t > 14 || !balls.some(b => b.st === 'flower' && b.fl === a.fi)) {
+        S.auto = null; hideGoto(); return null;
+      }
+      const turn = turnTo(Math.atan2(nx, nz), 2.2, 1);
+      if (Math.hypot(S.x-lane.x,S.z-lane.z) < 0.11 && Math.abs(turn.err) < 0.18) a.lined = true;
+      if (a.t >= a.replan) {
+        const target = a.lined ? [axis.x - nx * HALF, axis.z - nz * HALF] : route(S,lane.x,lane.z);
+        a.wx = target[0]; a.wz = target[1]; a.replan = a.t + 0.2;
+      }
+      const [x,z] = toLocal(a.wx,a.wz);
+      return { x: clamp(x*2.2,-0.75,0.75), y: clamp(z*2.2,-0.75,0.75), r: turn.r };
+    }
     if (a.type === 'goto' || a.type === 'auto') {
       const pt = a.type === 'goto' ? [a.x, a.z] : a.path[0];
       const [lx, lz] = toLocal(pt[0], pt[1]), d = Math.hypot(lx, lz);
@@ -1313,6 +1348,9 @@ export function mountGame(host, opts = {}) {
   scene.add(ring);
   function hideGoto() { ring.visible = false; }
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3();
+  const towerTargets = FLOWERS.map(ax => [
+    new THREE.Vector3(ax.x, 0, ax.z), new THREE.Vector3(ax.x, FLOWER_TOP, ax.z),
+  ]);
   let downAt = null;
   canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener('pointerup', (e) => {
@@ -1335,7 +1373,16 @@ export function mountGame(host, opts = {}) {
         return;
       }
     }
-    if (S.parts || !S.running || !hands()) return;
+    if (S.parts || !S.running || !hands() || coder) return;
+    const tower = towerTargets.findIndex(([base,top]) => raycaster.ray.distanceSqToSegment(base,top) < 0.105 ** 2);
+    if (tower !== -1) {
+      if (S.held >= HOLD || !balls.some(b => b.st === 'flower' && b.fl === tower)) return;
+      setIntake(true);
+      S.auto = { type: 'tower', fi: tower, t: 0, replan: 0, lined: false };
+      const lane = flowerLane(tower);
+      ring.position.set(lane.x, 0.005, lane.z); ring.visible = true;
+      return;
+    }
     if (raycaster.ray.intersectPlane(floorPlane, hitPt) && Math.abs(hitPt.x) < WALL - HALF && Math.abs(hitPt.z) < WALL - HALF) {
       S.auto = { type: 'goto', x: hitPt.x, z: hitPt.z, t: 0 };
       ring.position.set(hitPt.x, 0.005, hitPt.z); ring.visible = true;
@@ -1356,7 +1403,8 @@ export function mountGame(host, opts = {}) {
     const match = S.mode === 'match', vs = match && S.tier !== 'solo';
     if (vs) { S.blue = breakdown('blue').total; $o('score').innerHTML = `<i class="pl-red">${S.score}</i><i class="pl-blue">${S.blue}</i>`; } else $o('score').textContent = S.score;
     $o('scoreCap').textContent = vs ? 'Red \u00b7 Blue' : 'Score';
-    $o('held').textContent = `${S.held}/${HOLD}`;
+    $o('held').textContent = S.unlimited ? '\u221e' : `${S.held}/${HOLD}`;
+    $o('held').title = S.unlimited ? 'Unlimited balls' : S.held === HOLD ? 'Hopper full' : 'Balls in the hopper';
     $o('clockBox').hidden = !match;
     $o('clockCap').textContent = { pre: 'Match', count: 'Starting', auto: 'Autonomous', ready: 'Get ready', teleop: 'TeleOp', over: 'Final' }[S.phase] || 'Time';
     const c = Math.max(0, Math.ceil(S.phase === 'ready' || S.phase === 'count' ? S.trans : S.clock));
@@ -1517,11 +1565,6 @@ export function mountGame(host, opts = {}) {
     const k = side(o.alliance), mate = live.find((r) => r !== o && r.alliance === o.alliance);
     return [k * (mate && o.x * k < mate.x * k ? -47 : -27) * IN, k * 59.5 * IN];
   };
-  const AUTO_SAY = {
-    shoot: 'Auto step: drive to the shooting spot and turn the launcher to the HIVE.',
-    seek: 'Auto step: collect more POLLEN with the intake.',
-    park: 'Auto step: park in the LOADING ZONE, off the wall, for LEAVE and PARK points.',
-  };
   function decide(o) {
     const ai = o.ai, k = ai.k;
     ai.frozen = k.hesitate > 0 && Math.random() < k.hesitate;
@@ -1542,7 +1585,6 @@ export function mountGame(host, opts = {}) {
     }
     if (mode !== ai.mode) {
       ai.mode = mode; ai.wait = k.react; ai.pickStand = true;
-      if (o === S && AUTO_SAY[mode]) say(AUTO_SAY[mode], 4500);
     }
     let g = [o.x, o.z];
     if (mode === 'seek') {
@@ -1573,8 +1615,9 @@ export function mountGame(host, opts = {}) {
     if (o === S) { launch(true); return; }
     const sh = shotFor(o.x, o.z, o.th, h, true);
     if (!sh.assisted) return;
-    const b = addBall(o.load.shift() || 'pollen', sh.ex.x, sh.ex.y, sh.ex.z, 'air');
+    const b = addBall(o.load[0] || 'pollen', sh.ex.x, sh.ex.y, sh.ex.z, 'air');
     if (!b) return;
+    o.load.shift();
     o.held--;
     const yaw = THREE.MathUtils.degToRad(gauss() * k.yaw), v = sh.v * (1 + gauss() * k.spd), cs = Math.cos(yaw), sn = Math.sin(yaw), hz = v * Math.cos(LAUNCH_ANG);
     b.v.set((sh.dx * cs - sh.dz * sn) * hz, v * Math.sin(LAUNCH_ANG), (sh.dx * sn + sh.dz * cs) * hz);
@@ -1647,16 +1690,11 @@ export function mountGame(host, opts = {}) {
     } else if (p === 'count') {
       S.trans = 3; S.lastSec = -1;
       stage.focus({ preventScroll: true }); stageActive = true;
-    } else if (p === 'auto') {
-      say(S.tier === 'solo' ? 'Autonomous: 30 seconds, hands off. The robot runs its own program.' : 'Autonomous: 30 seconds, hands off. You are 37690 with the yellow ring, ALLY is your partner, CPU 1 and CPU 2 play for blue.', 5200);
     } else if (p === 'ready') {
       S.trans = TRANS_S; S.clock = MATCH_S - AUTO_S; S.auto = null;
       for (const o of live) { o.leave = !touchingWall(o); o.autoPark = inZone(o); }
-      const r = breakdown('red');
-      say(`Autonomous is over${r.leave || r.apark ? `: +${r.leave * POINTS.leave + r.apark * POINTS.park} for LEAVE and PARK` : ''}. Drivers, pick up your controllers.`, TRANS_S * 1000);
     } else if (p === 'teleop') {
       fx.add('shout', { text: 'GO!' });
-      say('TeleOp: 2:00 of driving. Score in the raised end of the red HIVE.', 4200);
       stage.focus({ preventScroll: true }); stageActive = true;
     } else if (p === 'over') {
       for (const o of live) o.telePark = inZone(o);
@@ -1673,7 +1711,6 @@ export function mountGame(host, opts = {}) {
       S.clock = Math.max(0, S.clock - dt);
       if (S.phase === 'auto') { if (S.clock <= MATCH_S - AUTO_S) setPhase('ready'); }
       else if (S.clock <= 0) setPhase('over');
-      else if (S.clock < 20 && !S.endSaid) { S.endSaid = true; say('20 seconds left: finish your shots, then park in the LOADING ZONE for +5.', 5000); }
     }
     const sec = Math.ceil(S.phase === 'ready' || S.phase === 'count' ? S.trans : S.clock);
     if (sec !== S.lastSec) { S.lastSec = sec; hud(); }
@@ -1714,7 +1751,8 @@ export function mountGame(host, opts = {}) {
   function setIntake(on) {
     S.intake = on;
     for (const k of ['intake', 'intake2']) { const b = $a(k); b.setAttribute('aria-pressed', String(on)); }
-    $a('intake2').lastChild.textContent = on ? 'Intake on' : 'Intake off';
+    $a('intake2').lastChild.textContent = on ? 'Rollers on' : 'Rollers off';
+    $a('intake').textContent = on ? 'Rollers on' : 'Rollers off';
     mouth.visible = on;
   }
   function setFlip(on) {
@@ -1807,6 +1845,8 @@ export function mountGame(host, opts = {}) {
     else if (k === 'skipAuto') { if (S.phase === 'auto') { setPhase('ready'); S.trans = 3; hud(); } }
     else if (k === 'shoot') { wantShot = true; }
     else if (k === 'emote') emote();
+    else if (k === 'flipEmote') emote('flip');
+    else if (k === 'unlimited') { S.unlimited = !S.unlimited; a.setAttribute('aria-pressed', String(S.unlimited)); hud(); }
     else if (k === 'flip') setFlip(!S.flip);
     else if (k === 'info') setInfo(!S.info);
     else if (k === 'intake' || k === 'intake2') setIntake(!S.intake);
@@ -1826,20 +1866,21 @@ export function mountGame(host, opts = {}) {
   const ZERO = { x: 0, y: 0, r: 0, slow: false, robot: true };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), hidePos = new THREE.Vector3(0, -5, 0);
   // Emotes: 1 spin, 2 wiggle, 3 hop (d-pad left, right, down on a gamepad; the Emote button on a phone).
-  const EMOTES = ['spin', 'wiggle', 'hop'];
+  const EMOTES = ['spin', 'wiggle', 'hop', 'flip'];
   let emoteNext = 0;
   function emote(type) {
     if (S.parts || !S.running || S.emote || !hands() || coder) return;
-    type = type || EMOTES[emoteNext++ % 3];
+    type = type || EMOTES[emoteNext++ % EMOTES.length];
     S.emote = { type, t: 0, th0: S.th };
-    S.auto = null; hideGoto();
+    if (type !== 'flip') { S.auto = null; hideGoto(); }
   }
   function emoteInput(dt) {
     const e = S.emote;
     if (!e) return null;
     e.t += dt;
-    const dur = { spin: 1.25, wiggle: 1.0, hop: 0.9 }[e.type];
+    const dur = { spin: 1.25, wiggle: 1.0, hop: 0.9, flip: 1.0 }[e.type];
     if (e.t > dur) { S.emote = null; return null; }
+    if (e.type === 'flip') return null; // the driver keeps control underneath the visual jump
     if (e.type === 'spin') return { x: 0, y: 0, r: 1, robot: true, boost: 4.2 };
     if (e.type === 'wiggle') return { x: Math.sin(e.t * 22) * 0.9, y: 0, r: Math.sin(e.t * 22 + 1) * 0.5, robot: true };
     return { x: 0, y: 0, r: 0, robot: true };
@@ -1914,7 +1955,12 @@ export function mountGame(host, opts = {}) {
       S.bonk = 0;
     }
     const hop = S.emote && S.emote.type === 'hop' ? Math.abs(Math.sin((S.emote.t / 0.45) * Math.PI)) * 0.16 : 0;
-    robot.position.set(S.x, hop, S.z);
+    const flipT = S.emote?.type === 'flip' ? Math.min(S.emote.t, 1) : 0;
+    const arc = Math.sin(Math.PI * flipT);
+    bodyMotion.position.y = centerHeight + hop + 0.43 * arc * arc;
+    bodyMotion.rotation.x = flipT ? -Math.PI * 2 * flipT * flipT * (3 - 2 * flipT)
+      : hop ? Math.sin((S.emote.t / 0.45) * Math.PI * 2) * 0.08 : 0;
+    robot.position.set(S.x, 0, S.z);
     robot.rotation.y = S.th;
     // Each wheel turns at its own speed, from the same four powers the mecanum math gives.
     for (let i = 0; i < 4; i++) { const w = wheelPivots[i]; if (w) w.rotation.x += (S.wheelV[i] * VMAX / 0.052) * dt; }
@@ -1923,7 +1969,6 @@ export function mountGame(host, opts = {}) {
       b.g.position.set(b.x, 0, b.z); b.g.rotation.y = b.th;
       for (let i = 0; i < 4; i++) { const w = b.piv[i]; if (w) w.rotation.x += (b.wheelV[i] * VMAX / 0.052) * dt; }
     }
-    robot.rotation.x = hop ? Math.sin((S.emote.t / 0.45) * Math.PI * 2) * 0.08 : 0;
     mouth.material.opacity = S.intake && S.held < HOLD ? 0.35 + 0.25 * Math.sin(now / 160) : 0.12;
     for (let i = 0; i < balls.length; i++) {
       const b = balls[i];

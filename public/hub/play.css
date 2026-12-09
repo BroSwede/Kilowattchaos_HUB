@@ -352,3 +352,15 @@
   .play-app.is-touch .play-auto { grid-template-columns: auto auto auto; }
   .play-app.is-touch .play-auto .pa-text { display: none; }
 }
+
+/* These two controls stay on the field in fullscreen, on both touch and keyboard layouts. */
+.play-extras { position:absolute; z-index:4; display:flex; gap:5px; right:12px; bottom:12px; }
+.play-extras .btn { min-height:40px; padding:0 13px; }
+.play-extras [aria-pressed="true"] { color:var(--ink); background:var(--volt); }
+.play-stage:has(.play-touch:not([hidden])) .play-extras { right:auto; left:12px; bottom:170px; }
+.play-stage.is-parts .play-extras, .play-stage.is-coding .play-extras { display:none; }
+.play-touch [data-act="intake"] { line-height:1.14; padding:4px; }
+@media (max-height:520px) and (orientation:landscape) {
+  .play-stage:has(.play-touch:not([hidden])) .play-extras { left:10px; bottom:156px; }
+  .play-extras .btn { min-height:40px; padding:0 11px; font-size:12px; }
+}
