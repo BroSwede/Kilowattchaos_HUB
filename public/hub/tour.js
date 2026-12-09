@@ -63,13 +63,13 @@ const stepHtml = (s, i) => {
     <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
     <h1>Open up a robot</h1>
     <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
-    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a></div>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour${icon('arrow')}</button><a class="btn soft pill" href="/play">${icon('gamepad')}Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a></div>
   </section>`;
   if (s.key === 'play') return `<section class="tour-step tour-play" data-i="${i}">
     <div class="eyebrow">The last stop</div>
     <h2>Now drive it</h2>
     <p class="lead">Take the same robot onto the BIOBUZZ field. Scoop POLLEN, back up to the HIVE and launch. Play a full match with an autonomous start, a partner and robots to beat.</p>
-    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a></div>
+    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a><a class="btn soft pill" href="/shot-lab">Try the pollen shot lab</a></div>
     <p class="cap">Keyboard, gamepad or touch.</p>
   </section>`;
   if (s.key === 'next') return `<section class="tour-step tour-next" data-i="${i}" id="stop-next">
@@ -156,7 +156,7 @@ addEventListener('gamepadconnected', () => { document.documentElement.classList.
 requestAnimationFrame(pollPad);
 
 // ---------------------------------------------------------------- The robot
-let viewer = null, pending = null;
+let viewer = null, pending = null, aiming = false;
 const phone = matchMedia('(pointer: coarse)').matches || /[?&]lite/.test(location.search);
 // The add-on meshes from the team's Fusion export: the hubs are the orange, grey and label-coloured bodies.
 const HUB_MATS = new Set(['c(0.87, 0.16, 0.01)', 'c(0.83, 0.83, 0.83)', 'c(0.87, 0.85, 0.78)', 'c(0.79, 0.49, 0.01)', 'c(0.14, 0.15, 0.17)']);
@@ -175,7 +175,9 @@ function aim(s) {
   if (a.part) {
     viewer.focusSystem(null);
     const id = viewer.findPart(a.part);
-    if (id) { viewer.select(id, { frame: true }); return; }
+    // The viewer reports every selection, ours included: mark it so onPick doesn't treat it as a reader's tap
+    // (the sensors stop shows the launcher motor, which belongs to the launcher stop, and used to jump there).
+    if (id) { aiming = true; try { viewer.select(id, { frame: true }); } finally { aiming = false; } return; }
   }
   viewer.select(null);
   if (a.sys) viewer.focusSystem(a.sys);
@@ -196,6 +198,7 @@ if (!picked) { $('viewport').appendChild(hint); setTimeout(() => hint.classList.
 let pickT = 0;
 pickBtn.addEventListener('click', () => { const i = +pickBtn.dataset.i; pickBtn.hidden = true; if (i >= 0) go(i); });
 function onPick(info) {
+  if (aiming) return;
   if (info && hint.isConnected) { hint.remove(); try { sessionStorage.setItem('kwc-picked', '1'); } catch { /* private mode */ } }
   clearTimeout(pickT);
   const hit = info && chapterFor(info);
