@@ -1,7 +1,8 @@
+import { drawCad } from './cad';
 import { hive, radius, type Flight, type Point, type Settings } from './physics';
 
-export type View = 'Orbit' | 'Side' | 'Top';
-export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight, view: View, yaw: number, progress: number | null) {
+export type View = 'Orbit' | 'Robot' | 'Hive' | 'Side' | 'Top';
+export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight, view: View, yaw: number, pitch: number, progress: number | null) {
   const ctx = canvas.getContext('2d');
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!ctx || !w || !h) return;
@@ -13,19 +14,28 @@ export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight
   g.clearRect(0,0,w,h);
   type XYZ = [number,number,number];
   type XY = [number,number];
-  const turn = view === 'Orbit' ? yaw : 0;
-  const tilt = view === 'Orbit' ? 0.34 : view === 'Top' ? Math.PI/2 : 0;
+  const close = view==='Robot' || view==='Hive';
+  const turn = view === 'Orbit' || close ? yaw : 0;
+  const tilt = view === 'Orbit' || close ? pitch : view === 'Top' ? Math.PI/2 : 0;
   let scale = Math.min(w/(view === 'Top' ? 108 : 102), h/(view === 'Top' ? 66 : 83));
   let centerX=w/2, groundY=h*(view === 'Top' ? 0.53 : 0.86);
+  let focusX=45,focusY=hive.y,focusZ=0;
+  if(close) {
+    focusX=view==='Robot'?s.drive+8.9:74;
+    focusY=view==='Robot'?s.side:hive.y;
+    focusZ=view==='Robot'?5.8:43;
+    scale=view==='Robot'?Math.min(w/29,h/23):Math.min(w/64,h/74);
+    groundY=h*0.5;
+  }
   function project([x,y,z]: XYZ): XY {
-    x -= 38; y -= hive.y;
+    x -= focusX; y = focusY-y; z -= focusZ;
     const horizontal = x*Math.cos(turn) + y*Math.sin(turn);
     const depth = y*Math.cos(turn) - x*Math.sin(turn);
     return [centerX + scale*horizontal, groundY - scale*(depth*Math.sin(tilt)+z*Math.cos(tilt))];
   }
   // Widen the camera for long misses so the moving ball remains on screen.
   let left=0, right=w, top=0, bottom=h;
-  for(const p of flight.points) {
+  for(const p of close ? [] : flight.points) {
     const [x,y]=project([p.x,p.y,p.z]);
     left=Math.min(left,x-14); right=Math.max(right,x+14);
     top=Math.min(top,y-15); bottom=Math.max(bottom,y+15);
@@ -42,18 +52,13 @@ export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight
     g.fillStyle=fill; g.fill();
     if(edge){g.strokeStyle=edge; g.lineWidth=weight; g.stroke();}
   }
-  function box(x: number,y: number,z: number,dx: number,dy: number,dz: number,colors: string[]) {
-    const a: XYZ=[x,y,z], b: XYZ=[x+dx,y,z], c: XYZ=[x+dx,y+dy,z], d: XYZ=[x,y+dy,z];
-    const up = ([u,v,q]: XYZ): XYZ => [u,v,q+dz];
-    const left = Math.sin(turn) >= 0;
-    polygon(left?[a,d,up(d),up(a)]:[b,c,up(c),up(b)],colors[0]);
-    polygon([a,b,up(b),up(a)],colors[1]);
-    polygon([up(a),up(b),up(c),up(d)],colors[2]);
-  }
   const floor = '#2a3733', seam = '#46544a';
   const bg = g.createLinearGradient(0,0,0,h);
   bg.addColorStop(0,'#141d1b'); bg.addColorStop(0.68,'#22312c'); bg.addColorStop(1,'#34423a');
   g.fillStyle=bg; g.fillRect(0,0,w,h);
+  const wash=g.createRadialGradient(w*0.7,-h*0.14,0,w*0.7,-h*0.14,w*0.75);
+  wash.addColorStop(0,'rgba(165,192,168,.35)');wash.addColorStop(1,'rgba(165,192,168,0)');
+  g.fillStyle=wash;g.fillRect(0,0,w,h);
   // Field tiles and the two alliance tape marks anchor the robot to a fixed wall.
   const wall = hive.y-72;
   polygon([[-240,wall,0],[240,wall,0],[240,wall+180,0],[-240,wall+180,0]],floor);
@@ -73,52 +78,30 @@ export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight
   }
   polygon([[0,wall+38,0.1],[1,wall+38,0.1],[1,wall+99,0.1],[0,wall+99,0.1]],'#ab7758');
   polygon([[47,wall+33,0.1],[72,wall+33,0.1],[72,wall+34,0.1],[47,wall+34,0.1]],'#778c97');
-  const graphite = ['#253331','#35443f','#65736b'];
-  const steel = ['#48534f','#758078','#b1b8a6'];
-  const post = hive.x+13;
-  box(post-8,hive.y-12,0.1,16,24,1.6,graphite);
-  for (const y of [hive.y+8,hive.y-8]) {
-    box(post-1,y-0.6,1.7,2,1.2,48,steel);
-    for(let z=3;z<46;z+=3) line([post-0.45,y-0.65,z],[post+0.45,y-0.65,z],'#26352f',1.5);
+  function shadow(x:number,y:number,span:number){
+    const [px,py]=project([x,y,0]);
+    g.save();g.translate(px,py);g.scale(1,Math.max(0.13,Math.sin(tilt)));
+    const blur=g.createRadialGradient(0,0,0,0,0,span*scale);
+    blur.addColorStop(0,'rgba(4,10,9,.63)');blur.addColorStop(.65,'rgba(4,10,9,.32)');blur.addColorStop(1,'rgba(4,10,9,0)');
+    g.fillStyle=blur;g.fillRect(-span*scale,-span*scale,2*span*scale,2*span*scale);g.restore();
   }
-  for(let z=4;z<44;z+=10) {
-    line([post,hive.y-8,z],[post,hive.y+8,z+8],'#718277',1.6);
-    line([post,hive.y+8,z],[post,hive.y-8,z+8],'#627066',1.6);
-  }
-  // Build the five-sided opening and bucket from the same dimensions used for scoring.
-  const face: XYZ[] = [[0,-10],[0,10],[0.55,10],[1,0],[0.55,-10]].map(([u,y])=>[hive.x+u*hive.run,hive.y+y,hive.lip+u*hive.rise]);
-  const rear: XYZ[] = face.map(([x,y,z])=>[x+hive.depth,y,z-hive.drop]);
-  polygon(rear,'#7b5529','#c89952');
-  const shell = ['#936529','#6d491f','#c9923d','#e7b256','#a77836'];
-  for(let i=0;i<5;i++){
-    const j=(i+1)%5;
-    polygon([face[i],face[j],rear[j],rear[i]],shell[i],'#f1c378',1);
-  }
-  polygon(face,'#503b24','#ffdb86',2.3);
-  const inner: XYZ[] = face.map(([x,y,z])=>[hive.x+(x-hive.x)*0.78+0.8,hive.y+(y-hive.y)*0.78,hive.lip+(z-hive.lip)*0.78+1.3]);
-  polygon(inner,'#302b20','#c2934f',1);
-  for(let i=0;i<face.length;i++) line(face[i],inner[i],'#dda34b');
-  // Mecanum wheels, perforated chassis rails, launcher plates and flywheel.
-  const robotX=s.drive, robotY=s.side-8.9;
-  for (const y of [robotY+16,robotY]) for(const x of [robotX+1,robotX+12]) {
-    box(x,y,0.2,4.4,2.2,4.5,['#101716','#131b18','#333d38']);
-    for(let k=0;k<4;k++) line([x+k,y-0.05,0.7],[x+k+1.3,y-0.05,3.7],'#8a9183',1.4);
-  }
-  box(robotX,robotY+2,2.3,17.8,13.8,2,steel);
-  box(robotX+4,robotY+3,4.3,8,10.5,2,graphite);
-  for (const y of [robotY+2,robotY+14]) {
-    polygon([[robotX+5,y,4],[robotX+13.3,y,4],[robotX+16.5,y,10.3],[robotX+13.5,y,11]],'#99a58b','#c4ceba');
-    line([robotX+7,y,5],[robotX+14.7,y,9.8],'#37473b',2);
-  }
-  box(robotX+1.4,robotY+1.8,3.8,7,0.6,2.4,['#737e25','#c4d83e','#e8f542']);
-  for(let i=0;i<13;i++) line([robotX+1+i*1.2,robotY+1.95,2.8],[robotX+1+i*1.2,robotY+1.95,3.3],'#283730',1.2);
-
+  shadow(s.drive+8.9,s.side,16);shadow(72,hive.y,21);
+  drawCad(g,project,turn,tilt,s.drive,s.side,view);
+  if(view==='Robot' && progress===null)return;
   const xyz = (p: Point): XYZ => [p.x,p.y,p.z];
   const points=flight.points;
   // Plot the centerline projected onto the tiles and the ball's actual flight above it.
   g.setLineDash([3,6]);
   line([points[0].x,points[0].y,0.15],[points.at(-1)!.x,points.at(-1)!.y,0.15],'#8c987b');
   g.setLineDash([]);
+  if(view!=='Side' && s.width>0){
+    for(const offset of [-s.width/2,s.width/2]){
+      const edge=points.map((p):XYZ=>[p.x,p.y+offset,p.z]);
+      g.beginPath(); edge.forEach((p,i)=>{const [x,y]=project(p);if(i)g.lineTo(x,y);else g.moveTo(x,y);});
+      g.strokeStyle='rgba(210,226,167,0.52)'; g.lineWidth=1; g.setLineDash([2,5]); g.stroke();
+    }
+    g.setLineDash([]);
+  }
   g.beginPath(); points.forEach((p,i)=>{const [x,y]=project(xyz(p));if(i)g.lineTo(x,y);else g.moveTo(x,y);});
   g.strokeStyle='#e8f542'; g.lineWidth=2.3; g.lineJoin='round';
   g.setLineDash(progress === null ? [5,4] : []); g.stroke(); g.setLineDash([]);
@@ -141,6 +124,6 @@ export function drawField(canvas: HTMLCanvasElement, s: Settings, flight: Flight
     g.strokeStyle='#91a296'; g.lineWidth=1; g.beginPath(); g.moveTo(x,y);g.lineTo(ex+(dir<0?width:0),ey+3);g.stroke();
     g.fillStyle='#deeadc'; g.fillText(txt,ex,ey);
   }
-  tag(face[3],'Upward cell',1,-12);
-  tag([robotX+2,s.side,4],'StarterBot',-1,24);
+  if(view!=='Robot')tag([hive.x+hive.run,hive.y,hive.lip+hive.rise],'Upward cell',1,-12);
+  if(!close)tag([s.drive+2,s.side,4],'StarterBot',-1,24);
 }

@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "build:shot-lab": "node scripts/build-shot-lab.mjs",
+    "prebuild": "npm run build:shot-lab",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -26,6 +28,7 @@
     "@types/node": "22.18.0",
     "@types/qrcode": "1.5.5",
     "@types/react": "19.2.2",
+    "esbuild": "0.25.12",
     "typescript": "5.9.3"
   }
 }
