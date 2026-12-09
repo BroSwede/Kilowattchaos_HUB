@@ -29,6 +29,14 @@
 .sl-field canvas { width: 100%; height: clamp(290px, 26vw, 380px); display: block; }
 .sl-field canvas.orbit { cursor: grab; touch-action: none; }
 .sl-field canvas.orbit:active { cursor: grabbing; }
+.sl-camera { position:relative; }
+.sl-camera .sl-still { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#25312e; pointer-events:none; }
+.sl-section-film { background:#f6f7ef; color:#263328; }
+.sl-section-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; padding:12px 15px 2px; }
+.sl-section-toolbar h2 { font-size:19px; }
+.sl-section-toolbar button { background:transparent; border:0; border-radius:20px; font-size:12px; padding:7px 10px; }
+.sl-section-toolbar button[aria-pressed=true] { background:#dae4ce; }
+.sl-section-film canvas { width:100%; height:160px; }
 .sl-legend { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px 15px; font-size: 11px; color: #dce5d9; background: #34423a; }
 .sl-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .sl-legend i { width: 24px; border-top: 2px dashed var(--volt); }

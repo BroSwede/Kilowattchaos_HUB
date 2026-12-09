@@ -85,10 +85,10 @@ export default function Lab({standalone=false,inline=false}:{standalone?:boolean
   return <main className={'shot-lab'+(inline?' sl-inline':'')}>
     {!inline && <nav className="sl-nav" aria-label="Kilowatt Chaos">
       <a className="sl-brand" href={standalone?'https://kilowatt-chaos.vercel.app/':'/'}><img src="/hub/play/kc-mark.png" alt="" width="44" height="40"/>Kilowatt Chaos</a>
-      <div className="sl-navlinks">{!standalone && <a href="/pollen-shot-lab.html" download>Save offline copy</a>}
+      <div className="sl-navlinks">{!standalone && <a href="/pollen-shot-lab-offline.html" download>Save offline copy</a>}
         <a href={source}>Original simulator <span aria-hidden="true">↗</span></a></div>
     </nav>}
-    <header className="sl-heading"><h1>Pollen shot lab</h1>{!inline && <p>Can you land a pollen ball in the upward hive cell? Tune the launcher, follow the arc, then see how many shots stick.</p>}</header>
+    <header className="sl-heading"><h1>Pollen shot lab</h1><p>Pick a release angle and a spot on the field. Predict where the ball will go, then launch it toward the upward hive cell.</p></header>
     <div className="sl-grid">
       <section ref={stage} className="sl-stage" aria-label="Shot preview">
         <Field settings={s} flight={flight} shot={shot} initialView={inline?'Robot':'Orbit'}/>
@@ -101,10 +101,10 @@ export default function Lab({standalone=false,inline=false}:{standalone?:boolean
       <section className="sl-settings" aria-labelledby="launcher">
         <div className="sl-sectionhead"><h2 id="launcher">Launcher</h2><button type="button" className="sl-reset" onClick={()=>update(defaults)}>Reset to measured setup</button></div>
         {slider('angle','Exit angle',56,80,0.5,'°',1)}
-        {s.linked?slider('ticks','Flywheel speed',800,2400,10,'ticks/s'):slider('speed','Exit speed',80,450,1,'in/s')}
         {slider('drive','Drive forward from wall',0,32,1,'in')}
-        <details className="sl-details"><summary>Position &amp; calibration</summary><div className="sl-inner">
-          {slider('side','Robot center from left wall',57,87,0.25,'in',2)}
+        {slider('side','Robot center from left wall',57,87,0.25,'in',2)}
+        {s.linked?slider('ticks','Flywheel speed',800,2400,10,'ticks/s'):slider('speed','Exit speed',80,450,1,'in/s')}
+        <details className="sl-details"><summary>Launcher calibration</summary><div className="sl-inner">
           <p>The cell center is {hive.y} in from the left wall. The measured release angle is 59°.</p>
           <label className="sl-check"><input type="checkbox" checked={s.linked} onChange={e=>update({linked:e.target.checked})}/> Use flywheel pulse model</label>
           {s.linked && <>{slider('calibration','Speed at 1,600 ticks/s',80,450,5,'in/s')}{slider('power','Feeder power',0.15,1,0.05,'',2)}{slider('pulse','Feed pulse',0.1,1.2,0.05,'s',2)}
@@ -131,7 +131,7 @@ export default function Lab({standalone=false,inline=false}:{standalone?:boolean
             </tr>)}</tbody></table>
         </div></details>
       </section>
-      <section><h2>Repeatability test</h2><p>The same setup can produce different shots. Check the edges of its range, then sample a batch.</p>
+      <section><h2>Repeatability test</h2><p>Run a batch, then change only the angle or the starting spot. Which setup catches more pollen? What would you ask the team to test on the real field?</p>
         <div className="sl-band"><b>{caughtCases} of 5 test paths fit</b><span>Each test includes the full {s.width.toFixed(1)} in lane.</span></div>
         <details className="sl-details"><summary>Five test paths</summary>
           <table className="sl-table"><thead><tr><th scope="col">Test</th><th scope="col">in/s</th><th scope="col">Angle</th><th scope="col">Lane result</th></tr></thead>
