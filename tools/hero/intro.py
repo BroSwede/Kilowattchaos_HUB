@@ -337,21 +337,6 @@ def bar(name, a, b_, color, kind='floor'):
     elif kind == 'up':
         cyl((a.x, a.y, 0), (a.x, a.y, 0.016), 0.09, fix_m, 40)
     BARS.append(dict(o=o, m=m, a=a, b=b_)); return o
-STANDS = []
-def stand(name, base, target, color, h):
-    base = Vector(base); top = base + Vector((0, 0, h))
-    cyl(base + Vector((0, 0, 0.02)), top, 0.011, fix_m); cyl(base + Vector((0, 0, 0.3)), base + Vector((0, 0, 0.62)), 0.015, fix_m)
-    for k in range(3):
-        a_ = math.radians(90 + 120 * k); foot = base + Vector((math.cos(a_) * 0.32, math.sin(a_) * 0.32, 0.008)); cyl(base + Vector((0, 0, 0.3)), foot, 0.008, fix_m, 12)
-    z = (Vector(target) - top).normalized(); x = z.cross(Vector((0, 0, 1))).normalized(); y = x.cross(z)
-    box(top - z * 0.03, x, y, z, (0.3, 0.2, 0.06), fix_m)
-    for sg in (-1, 1): box(top + z * 0.03 + x * sg * 0.17, (x + z * sg * -0.6), y, (z + x * sg * 0.6), (0.09, 0.2, 0.004), fix_m)
-    m = led_mat('kc_' + name, color, 'panel', 0.16); box(top + z * 0.002, x, y, z, (0.27, 0.17, 0.004), m).name = name
-    for sx, sy, sz in ((0.3, 0.012, 0.02), (0.012, 0.2, 0.02)):
-        for sg in (-1, 1): box(top + z * 0.008 + (y * sg * 0.094 if sx > 0.1 else x * sg * 0.144), x, y, z, (sx, sy, sz), fix_m)      # a bezel round the face
-    lamp = spot('lamp_' + name, top + z * 0.01, target, 1, color, 44, 0.5, 0.07)
-    STANDS.append(dict(m=m, lamp=lamp)); return lamp
-
 ICE, GOLD = (0.07, 0.5, 1.0), (1.0, 0.4, 0.05)
 if os.environ.get('PAL') == 'lime': GOLD = (0.55, 1.0, 0.2)
 bar('bar0', P(0.25, -1.35, 0), P(1.05, -0.62, 0), ICE)
@@ -502,7 +487,6 @@ def apply_state(i, which):
     for b_, v in zip(BARS, s['bars']): strength(b_['m'], v if base else 0.0)
     for o, k in ((KEY, 'key'), (TOP, 'top'), (RIML, 'rimL'), (RIMR, 'rimR'), (BACK, 'back')): o.data.energy = s[k]; o.hide_render = not base
     strength(hex_m, 1.4 * flick_on(i, 2, 77) * s['pw'] if base else 0.0)
-    for st, k in zip(STANDS, ('rimL', 'rimR')): strength(st['m'], s[k] / 300 * 9.0 if base else 0.0)
     for o, v in zip(BEAMS, s['beams']): o.data.energy = v; o.hide_render = not base
     for o in GLOW: o.data.energy = s['glow'] if base else 6.0; o.hide_render = which not in ('base', 'surge')
     for o in SURGE: o.hide_render = which != 'surge'
@@ -516,7 +500,6 @@ cd = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', cd); scene.c
 cd.sensor_width = 36; cd.dof.use_dof = True
 def lerp(a, b_, t): return a + (b_ - a) * t
 def polar(azd, dist, h): a = math.radians(azd); return Vector((math.sin(a) * dist, -math.cos(a) * dist, h))    # azd = AZ puts the camera on the hero line of sight
-def W_(p): return turn.matrix_world @ Vector(p)
 C_SIDE, C_FLY, C_GEAR, C_FEED = ctr('p119'), ctr('p135'), ctr('p107'), ctr('p094')
 feeder_fill = area('feeder_fill', C_FEED + Vector((-.12,-.25,.055)), C_FEED, (.22,.10), 1.1, (.78,.88,1))
 feeder_fill.visible_volume_scatter = False
@@ -606,10 +589,7 @@ def meta(i):
         lo_, hi_ = bbox([bpy.data.objects[nm]]); out['anch'][k] = px((lo_ + hi_) / 2)
     lo_, hi_ = bbox(bot_roots + add_roots)
     out['top'] = px(((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, hi_.z)); out['foot'] = px(turn.matrix_world @ Vector((0, 0, 0)))
-    dg = bpy.context.evaluated_depsgraph_get()
     for c in CABLES:
-        me = c['o'].evaluated_get(dg).to_mesh(); vs = np.array([v.co[:] for v in me.vertices]); c['o'].evaluated_get(dg).to_mesh_clear()
-        ring = 4 * (3 * 2 + 2) if False else None
         sp = c['o'].data.splines[0]; pts = [Vector(p.co[:3]) for p in sp.points]
         out['cables'].append([px(p) for p in pts])
     return out

@@ -23,7 +23,7 @@ root = bpy.data.objects['turn']
 pivots = [o for o in root.children if o.name.startswith('spin_')]
 rig = bpy.data.objects['spin_feeder']
 camera = scene.camera
-frame = 0
+frame = int(os.environ.get('BREAKDOWN_FIRST', 0))
 last_shot = None
 
 def parented_to(obj, ancestor):
@@ -33,6 +33,7 @@ def parented_to(obj, ancestor):
     return False
 
 def set_shot(shot):
+    whole_set = shot in ('garage','lights','floorplan')
     for ob in scene.objects:
         robot = parented_to(ob,root)
         visible = robot and ob.type == 'MESH'
@@ -44,9 +45,17 @@ def set_shot(shot):
             ob.show_in_front = ob == rig
         if shot == 'stage' and (ob == camera or ob.name in ('key','top','rimL','rimR','neon','words')):
             visible = True
+        if whole_set:
+            visible = ob.type in ('MESH','CURVE','FONT','LIGHT','CAMERA')
+            if ob.name == 'haze':
+                # A solid volume cube would conceal the set it fills.
+                ob.display_type = 'BOUNDS'
+            if ob.type in ('LIGHT','CAMERA'):
+                ob.show_name = shot == 'lights' and ob.name in ('key','top','rimL','rimR','cam')
         ob.hide_set(not visible)
         ob.select_set(False)
-    active = rig if shot == 'pivot' else camera if shot == 'stage' else root.children[0]
+    active = (rig if shot == 'pivot' else scene.objects['key'] if shot == 'lights'
+              else scene.objects['neon'] if shot == 'garage' else camera)
     if shot != 'clay':
         active.select_set(True)
         window.view_layer.objects.active=active
@@ -59,7 +68,7 @@ def set_shot(shot):
             if ob.type == 'MESH':
                 ob.show_wire = True
                 ob.show_all_edges = True
-    elif shot == 'stage':
+    elif shot == 'stage' or whole_set:
         for ob in rig.children_recursive:
             ob.show_wire = False
     space.overlay.show_cursor=False
@@ -78,7 +87,8 @@ def set_shot(shot):
 def tick():
     global frame,last_shot
     try:
-        shot = 'clay' if frame < 48 else 'pivot' if frame < 102 else 'stage'
+        shot = ('clay' if frame < 48 else 'pivot' if frame < 102 else 'stage' if frame < 150
+                else 'garage' if frame < 210 else 'lights' if frame < 266 else 'floorplan')
         if shot != last_shot:
             set_shot(shot)
             last_shot=shot
@@ -92,11 +102,36 @@ def tick():
             target=Vector((-.02,-.13,.115))
             offset=Vector((-.52+.16*t,-.84,.12+.14*t)); distance=.53
             scene.frame_set(71+(frame-48))
-        else:
+        elif shot=='stage':
             t=(frame-102)/47
             target=Vector((-.32,-.38,.51))
             offset=Vector((1.1,-.85+.40*t,.72)); distance=4.60
             scene.frame_set(164+2*(frame-102))
+        else:
+            # The garage was built on a -40 degree sightline. These inspection
+            # angles stay on the open side of the actual 16-metre backdrop.
+            forward=Vector((.642788,.766044,0))
+            right=Vector((.766044,-.642788,0))
+            up=Vector((0,0,1))
+            if shot=='garage':
+                t=(frame-150)/59
+                ease=t*t*(3-2*t)
+                target=forward*.26+up*(1.6-.54*ease)
+                offset=-forward+right*(.75-.33*ease)+up*(.70-.24*ease)
+                distance=18.-12.6*ease
+                scene.frame_set(178+frame-150)
+            elif shot=='lights':
+                t=(frame-210)/55
+                target=forward*.26+up*1.00
+                offset=-forward+right*(.40-.72*t)+up*(.38+.23*t)
+                distance=5.3-.4*t
+                scene.frame_set(208+frame-210)
+            else:
+                t=(frame-266)/43
+                target=forward*.11+up*.65
+                offset=-forward*(.37+.18*t)+right*.16+up*1.35
+                distance=6.0-.5*t
+                scene.frame_set(178+2*(frame-266))
         view.view_location=target
         view.view_distance=distance
         view.view_rotation=(-offset).to_track_quat('-Z','Y')
@@ -106,7 +141,7 @@ def tick():
         if 'FINISHED' not in response: raise RuntimeError(str(response))
         frame+=1
         if frame%12==0: print('captured',frame,flush=True)
-        if frame>=150:
+        if frame>=310:
             bpy.ops.wm.quit_blender()
             return None
         return .015

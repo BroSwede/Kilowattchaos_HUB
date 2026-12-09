@@ -32,6 +32,11 @@ def main():
         ("Blender viewport", "The StarterBot and the club-built parts in solid shading."),
         ("Feeder rig", "One pivot turns the feeder wheels together. Watch its X rotation on the right."),
         ("Camera and lights", "The selected camera moves through the garage lighting rig as the timeline advances."),
+        ("The whole garage", "The backdrop, haze volume, overhead grid, neon sign and robot share one Blender scene."),
+        ("Lighting the set", "The key light faces the robot. The overhead spot and two rear rim lights shape its outline."),
+        ("Overhead layout", "Floor bars and their cable runs frame the robot. The selected camera follows its original animation."),
+        ("Garage under production lighting", "A wide Cycles render shows how the blue and amber lights meet around the robot."),
+        ("The original camera edit in clay", "All nine shots at their original timing, with neutral gray surfaces from Blender Workbench."),
         ("Finished shot", "The same assembly with its materials, lighting and animated sparks."),
     ]
     destination.parent.mkdir(exist_ok=True,parents=True)
@@ -39,29 +44,39 @@ def main():
     args = ["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-y","-f","rawvideo",
             "-pix_fmt","rgb24","-s","1440x960","-r","24","-i","-","-an","-c:v","libx264",
             "-threads","4","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",str(temp)]
-    film_start = 178
+    film_start = 218
+    native_frames = 310
+    clay_start = native_frames + 1
+    finished_start = clay_start + 304
     with subprocess.Popen(args,stdin=subprocess.PIPE) as encoder:
         last_stage = None
         canvas = Image.new("RGB",(1440,960))
         try:
-            for frame in range(150 + 72):
-                stage = 0 if frame < 48 else 1 if frame < 102 else 2 if frame < 150 else 3
+            for frame in range(finished_start + 72):
+                stage = sum(frame >= boundary for boundary in (48, 102, 150, 210, 266, native_frames, clay_start, finished_start))
                 if stage != last_stage:
                     caption(canvas, *stages[stage])
                     last_stage = stage
-                if stage < 3:
+                if frame < native_frames:
                     path = captures / f"b_{frame:04}.png"
                     with Image.open(path) as source:
                         if source.size != (1440,860): raise ValueError(f"Unexpected viewport size in {path}")
                         canvas.paste(source,(0,0))
                     repeats = 2
+                elif frame == native_frames:
+                    with Image.open(captures.parent / "wide-garage.png") as source:
+                        canvas.paste(source,(0,0))
+                    repeats = 60
                 else:
-                    path = film / f"c_{film_start + frame - 150:04}.png"
+                    clay = frame < finished_start
+                    path = (captures.parent / "clay-hero" / f"clay_{frame-clay_start:04}.png" if clay
+                            else film / f"c_{film_start + frame - finished_start:04}.png")
                     with Image.open(path) as source:
                         canvas.paste(source.resize((1440,810),Image.Resampling.LANCZOS),(0,25))
                     draw=ImageDraw.Draw(canvas)
-                    draw.rectangle((0,0,1439,24), fill="#000000")
-                    draw.rectangle((0,835,1439,859),fill="#000000")
+                    margin=25+(104 if clay else 0)
+                    draw.rectangle((0,0,1439,margin-1), fill="#000000")
+                    draw.rectangle((0,860-margin,1439,859),fill="#000000")
                     repeats = 1
                 rgb = canvas.tobytes()
                 for _ in range(repeats): encoder.stdin.write(rgb)

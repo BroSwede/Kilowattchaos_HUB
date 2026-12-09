@@ -18,7 +18,7 @@ const bundle = await build({
   legalComments: 'inline', define: { 'process.env.NODE_ENV': '"production"' },
 });
 let script=bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/[ \t]+(?=\r?\n)/g,'');
-for(const [asset,mime] of [['/hub/play/kc-mark.png','image/png'],['/hub/assets/shot-robot.webp','image/webp'],['/hub/assets/shot-hive.webp','image/webp']]){
+for(const [asset,mime] of [['/hub/assets/shot-robot.webp','image/webp'],['/hub/assets/shot-hive.webp','image/webp']]){
   script=script.replaceAll(asset,'data:'+mime+';base64,'+(await read('public'+asset)).toString('base64'));
 }
 const models={};
