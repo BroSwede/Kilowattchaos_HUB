@@ -21,7 +21,7 @@ const GUARDS = new URL('./assets/v27.glb', import.meta.url).href;
 
 // ---------------------------------------------------------------- download
 const bar = $('#load i b'), loadTxt = $('#load span');
-const got = { n: 0, total: (PHONE ? 9e6 : FULL.bytes) + (PHONE ? 1944475 : 7076467) + 1382892 };
+const got = { n: 0, total: (PHONE ? 3427011 : FULL.bytes) + (PHONE ? 1944475 : 7076467) + 1382892 };
 function tickLoad(n) { got.n += n; const p = Math.min(got.n / got.total, 0.999); bar.style.transform = `scaleX(${p})`; loadTxt.textContent = `Loading the full robot, ${(got.n / 1e6).toFixed(0)} of ${(got.total / 1e6).toFixed(0)} MB`; }
 async function fetchBytes(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(`${url} returned ${r.status}`);
