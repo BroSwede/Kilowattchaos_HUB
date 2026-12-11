@@ -271,7 +271,7 @@ const VIEWS = {
   top: [1.0, 0.95, 0.85, [0.19, 0.11, 0.0]],
 };
 function viewTo(v) { const [th, ph, r, t] = VIEWS[v]; aim(th, ph, r * fitK(), new THREE.Vector3(...t).add(new THREE.Vector3(0, 0, 0))); }
-function fitK() { const a = camera.aspect; return a < 0.8 ? 1.75 : a < 1.15 ? 1.3 : 1; }
+function fitK() { const a = camera.aspect; return a < 0.8 ? 2 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
 
 const BUILD = [
   ['The robot as it drives today', 'The hub’s robot with the team’s add-ons, minus the old guards. The mecanum wheels sit right at the edge of the frame, so the first thing another robot hits is a wheel.', 'hero'],
