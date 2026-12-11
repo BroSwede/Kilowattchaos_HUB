@@ -99,7 +99,7 @@ const MAT = {
 // Every guard piece has a home, a place it comes from while it is put on (away), and a place in the pulled-apart view.
 const items = [];
 function item(obj, away, apart, info = {}) {
-  const it = { obj, home: obj.position.clone(), away: obj.position.clone().add(away), apart: apart.clone(), t: 0, from: 0, to: 0, start: 0, dur: 900, spin: info.spin || null, q0: obj.quaternion.clone(), ...info };
+  const it = { obj, home: obj.position.clone(), away: obj.position.clone().add(away), apart: info.side === 'L' ? new THREE.Vector3() : apart.clone(), t: 0, from: 0, to: 0, start: 0, dur: 900, spin: info.spin || null, q0: obj.quaternion.clone(), ...info };
   obj.visible = false; items.push(it); return it;
 }
 const P = {};
@@ -460,7 +460,7 @@ new ResizeObserver(resize).observe(stage);
     if (/^(plate|lt|dmg)/.test(n)) { away = mm(75); apart = mm(APART.plate); }
     if (n.startsWith('post')) { away = mm(0, 70); apart = mm(APART.post[0], APART.post[1]); }
     if (n.startsWith('sign')) { away = mm(0, 90); apart = mm(APART.sign[0], APART.sign[1]); }
-    item(o, away, apart);
+    item(o, away, apart, { side: s > 0 ? 'R' : 'L' });
   }
   buildScrews();
 
