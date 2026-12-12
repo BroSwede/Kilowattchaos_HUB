@@ -373,6 +373,8 @@ function placePins(W, H) {
 const CARDS = {
   plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Each one is held by six cap screws into lock nuts trapped in the body, and the plate seam sits 32 mm away from the body joint so no crack can run straight through.', view: 'plate',
     acts: [['Swap a cracked plate', () => runSwap()], ['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
+  section: { title: 'Cut it open', text: 'Slide the cut along the robot to see the guard in section: the plate, the body and the side channel, and the gaps around each wheel.', view: 'right',
+    acts: [['Front wheel', () => cutAt(-144)], ['Middle', () => cutAt(-12)], ['Rear wheel', () => cutAt(120)]], open: () => cutAt(-144) },
   wheel: { title: 'Wheel cover', text: 'Over each wheel the plate thins to a 1.2 mm cover so the guard stays inside the 18 inch limit. Cut through it to see the clearances around a spinning wheel.', view: 'wheel',
     acts: [['Cut through the wheel', () => toggleCut()]] },
   joint: { title: 'Dovetail joint', text: 'The front and rear body halves lock together with a dovetail 20 mm behind the robot’s centre. Each half fits a 256 mm print bed, and together they act as one long part. Pull the whole guard apart to see every piece.', view: 'joint',
@@ -402,7 +404,7 @@ function openCard(id, extra) {
   const c = CARDS[id]; settle(); resetSub(); cardOpen = id;
   cardTitle.textContent = c.title; cardText.textContent = c.text; cardExtra.textContent = ''; cardExtra.hidden = true;
   cardActs.innerHTML = ''; c.acts.forEach(([label, fn], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (i === 0) b.className = 'run'; b.addEventListener('click', () => { fn(); markActs(); }); cardActs.append(b); });
-  card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; aim(c.view); showStep(scrub); markActs();
+  card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; aim(c.view); showStep(scrub); if (c.open) c.open(); markActs();
 }
 function openPart(x) {
   const n = x.obj.name || '';
@@ -434,9 +436,10 @@ function resetSub() {
 }
 function toggleCut() {
   if (sub.cut) { resetSub(); aim('wheel'); return; }
-  sub.cut = true; $('#cutbox').hidden = false; $('#cut').value = 120; setCut(120);
+  CUT.wide = false; sub.cut = true; $('#cutbox').hidden = false; $('#cut').value = 120; setCut(120);
 }
-const CUT = { y: 120 };
+const CUT = { y: 120, wide: false };
+function cutAt(y) { CUT.wide = true; sub.cut = true; $('#cutbox').hidden = false; $('#cut').value = y; setCut(y); }
 function setCut(y) {
   CUT.y = y; clip.constant = cadM.position.z - y / 1000; $('#cutv').textContent = `${Math.round(y)} mm`;
   const near = (c) => Math.abs(y - c) < 14;
@@ -444,7 +447,8 @@ function setCut(y) {
     ['3.2 mm', 'Around the tyre', cad(205, y, 56), 0], ['About 1.2 to 1.5 mm', 'Wheel to the 1.2 mm cover', cad(227.5, y, -6), 0],
     ['4 mm', 'Behind the wheel', cad(184, y, -30), 0], ['0.3 mm', 'Plate seat on the body', cad(221.5, y, 61.5), 0]]);
   else setTags([['Outer plate', 'Takes the hits', cad(226, y, 30), 1], ['Body half', 'Carries everything', cad(200, y, 20), 1], ['Side channel', 'goBILDA frame', cad(170, y, 10), 0]]);
-  aim({ theta: 0.22, phi: 1.36, radius: 0.4 * fitK(), target: cad(200, y, 15) });
+  if (CUT.wide) aim({ theta: 0.3, phi: 1.3, radius: 0.72 * fitK(), target: cad(120, y, 30) });
+  else aim({ theta: 0.22, phi: 1.36, radius: 0.4 * fitK(), target: cad(200, y, 15) });
 }
 $('#cut').addEventListener('input', (e) => setCut(+e.target.value));
 function toggleApart() {
@@ -502,7 +506,8 @@ function setStyle(s) {
   csDirty = true; wake();
 }
 document.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { setStyle(b.dataset.s); markActs(); }));
-$('#leftbtn').addEventListener('click', () => { closeCard(); followCam = false; aim('left'); });
+$('#leftbtn').addEventListener('click', () => { closeCard(); followCam = false; spinHold = performance.now() + 10000; aim('left'); });
+$('#cutbtn').addEventListener('click', () => openCard('section'));
 
 // ---------------------------------------------------------------- picking: hover lights a guard part, a click names it
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
