@@ -526,6 +526,66 @@ let hoverRaf = 0;
 function hover(e) { if (PHONE || drag) return; if (hoverRaf) return; hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; setHover(pickAt(e)); }); }
 function clickAt(e) { const x = pickAt(e); if (x) openPart(x); else if (cardOpen === 'part') { closeCard(); } }
 
+
+// ---------------------------------------------------------------- the parts shelf under the viewer: every part, tap to find it on the robot
+const SHELF = [
+  { key: 'body_front', nodes: ['body_front_R'], count: '2 per robot', size: '241 × 42 × 86 mm' },
+  { key: 'body_rear', nodes: ['body_rear_R'], count: '2 per robot', size: '172 × 41 × 86 mm' },
+  { key: 'plate_front', nodes: ['plate_front_R'], count: '2 per robot', size: '203 mm long' },
+  { key: 'plate_rear', nodes: ['plate_rear_R'], count: '2 per robot', size: '208 mm long' },
+  { key: 'lt_front', nodes: ['lt_front_R_black', 'lt_front_R_white', 'lt_front_R_yellow', 'lt_front_R_blue'], count: 'Bonus, 4 colours', size: 'Swaps for the orange plate', lt: true },
+  { key: 'lt_rear', nodes: ['lt_rear_R_black', 'lt_rear_R_white', 'lt_rear_R_yellow', 'lt_rear_R_blue'], count: 'Bonus, 4 colours', size: 'Swaps for the orange plate', lt: true },
+  { key: 'post', nodes: ['post1_R'], count: '4 per robot', size: '16 × 16 × 34 mm' },
+  { key: 'sign', nodes: ['sign_plate_R', 'sign_digits_R'], count: '2 per robot', size: '6 mm higher than before' },
+  { key: 'cracked', nodes: ['dmg_front_R', 'dmgwear_front_R'], count: 'After a hard match', size: 'Tap to swap it', title: 'Cracked plate', text: 'What a plate looks like after other robots have run into it.' },
+  { key: 'screw', kind: 'screw', count: '24 per robot', size: 'M4 × 16' },
+  { key: 'frame', kind: 'frame', count: '8 per robot', size: 'M4 × 16' },
+  { key: 'hidden', kind: 'hidden', count: '8 per robot', size: 'M4 × 12' },
+  { key: 'postScrew', kind: 'postScrew', count: '4 per robot', size: 'M4 × 16' },
+  { key: 'nut', kind: 'nut', count: '24 per robot', size: 'M4 lock nut' },
+];
+function buildShelf() {
+  const host = $('#shelf'); if (!host) return;
+  const S = 360, rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const ts = new THREE.Scene(); ts.environment = scene.environment; ts.environmentIntensity = 0.75;
+  const k2 = new THREE.DirectionalLight(0xffffff, 2.2); k2.position.set(1, 2, 1.5); ts.add(k2);
+  const tc = new THREE.PerspectiveCamera(26, 1, 0.001, 10);
+  const px = new Uint8Array(S * S * 4), cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'); const id = cx.createImageData(S, S);
+  const prevTM = renderer.toneMapping;
+  for (const e of SHELF) {
+    const g = new THREE.Group();
+    const src = e.kind ? [items.find((x) => x.kind === e.kind && x.side === 'R').obj] : e.nodes.map((n) => P[n]).filter(Boolean);
+    if (!src.length) continue;
+    for (const o of src) { const c = o.clone(true); c.visible = true; c.traverse((m) => { m.visible = true; if (m.isMesh) { const mat = m.userData.base || m.material; m.material = mat.clone(); m.material.clippingPlanes = null; } }); o.updateWorldMatrix(true, false); c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); g.add(c); }
+    ts.add(g);
+    const b = new THREE.Box3().setFromObject(g), ctr = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    const dir = new THREE.Vector3(1, 0.55, e.kind ? 0.35 : 0.8).normalize();
+    tc.position.copy(ctr).addScaledVector(dir, r / Math.sin(THREE.MathUtils.degToRad(13)) * 1.02); tc.lookAt(ctr); tc.near = r * 0.1; tc.far = r * 20; tc.updateProjectionMatrix();
+    renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 0); renderer.clear(); renderer.render(ts, tc); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px); renderer.setRenderTarget(null);
+    for (let y = 0; y < S; y++) id.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+    cx.putImageData(id, 0, 0);
+    ts.remove(g);
+    const info = PART_INFO[e.key] || [e.title, e.text];
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tile' + (e.lt ? ' bonus' : '');
+    btn.innerHTML = '<img alt=""><b></b><span></span><em></em>';
+    btn.querySelector('img').src = cv.toDataURL('image/png'); btn.querySelector('b').textContent = e.title || info[0];
+    btn.querySelector('span').textContent = e.count; btn.querySelector('em').textContent = e.size;
+    btn.addEventListener('click', () => shelfPick(e));
+    btn.addEventListener('pointerenter', () => { const x = shelfItem(e); if (x && !cardOpen) setHover(x); });
+    btn.addEventListener('pointerleave', () => { if (!cardOpen) setHover(null); });
+    host.append(btn);
+  }
+  renderer.setClearColor(0x000000, 0); renderer.toneMapping = prevTM; rt.dispose();
+}
+function shelfItem(e) { return e.kind ? items.find((x) => x.kind === e.kind && x.side === 'R' && (x.kind !== 'screw' || x.half === 'front')) : it(e.nodes[0]); }
+function shelfPick(e) {
+  stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  if (e.key === 'cracked') { openCard('plate'); runSwap(); markActs(); return; }
+  if (e.lt && style !== 'lt') setStyle('lt'); else if (/^plate/.test(e.key) && style !== 'plate') setStyle('plate');
+  settle(); const x = shelfItem(e); if (!x) return;
+  openPart(x); aim({ theta: 1.25, phi: 1.2, radius: (e.kind || e.key === 'post' ? 0.32 : 0.6) * fitK(), target: new THREE.Box3().setFromObject(x.obj).getCenter(new THREE.Vector3()) });
+}
+
 // ---------------------------------------------------------------- loop
 let visible = true, awake = 0, raf = 0, last = performance.now();
 new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(stage);
@@ -618,6 +678,7 @@ new ResizeObserver(resize).observe(stage);
   $('#load').hidden = true; stage.classList.add('ready');
   const h = viewParams('hero'); view.theta = goal.theta = h.theta - 0.5; view.phi = goal.phi = h.phi; view.radius = h.radius * 1.15; goal.radius = h.radius; view.target.copy(h.target); goal.target.copy(h.target);
   spinHold = performance.now() + 2500;
-  ready = true; applyScrub(7); applied = 7; showStep(7); range.value = 7;
+  ready = true; applyScrub(7); applied = 7;
+  try { buildShelf(); } catch (err) { console.error(err); } showStep(7); range.value = 7;
   wake();
 })().catch((e) => { loadTxt.textContent = 'The robot could not load here: ' + e.message; console.error(e); });

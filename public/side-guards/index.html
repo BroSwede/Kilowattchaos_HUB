@@ -88,6 +88,14 @@ input[type=range]{width:100%;accent-color:var(--red)}
 #stage.narrow #stepline{font-size:14px}
 #stage.narrow #spec{max-width:calc(100% - 150px);left:14px;top:14px}#stage.narrow #stepname{font-size:22px}#stage.narrow .tr{right:12px;top:14px}#stage.narrow .seg button{padding:0 9px;font-size:13px}
 #stage.narrow #pins span{display:none}#stage.narrow .dock{left:12px;right:12px;gap:10px}#stage.narrow #play{width:64px}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+#shelf:empty::before{content:"Loading the parts";color:var(--mute);font-size:14px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;height:auto;min-height:0;padding:10px 12px 14px;background:#fff;border:1px solid var(--rule);text-align:left;white-space:normal;color:var(--ink);transition:border-color .15s,transform .15s,box-shadow .15s}
+.tile:hover{background:#fff;color:var(--ink);border-color:var(--ink);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.tile img{width:100%;aspect-ratio:1;object-fit:contain;background:radial-gradient(circle at 50% 45%,#fff 40%,var(--floor));margin-bottom:8px}
+.tile b{font:650 15px/1.2 var(--display)}.tile span{font-size:13px;color:var(--ink-2)}.tile em{font-style:normal;font-size:12.5px;color:var(--mute)}
+.tile.bonus b{color:var(--red)}
+@media (max-width:640px){#shelf{grid-template-columns:repeat(2,1fr);gap:8px}.tile{padding:8px 8px 10px}}
 main section{padding-block:44px 6px}
 h2{font:720 clamp(24px,3vw,34px)/1.08 var(--display);font-stretch:110%;letter-spacing:-.01em;margin:0 0 16px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border-top:1.5px solid var(--ink)}
@@ -129,25 +137,8 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
 </div>
 <main class="band">
   <section>
-    <h2>Bolt-on guards built from replaceable plates</h2>
-    <div class="figs">
-      <div><b>4</b><span>body halves</span></div><div><b>4</b><span>outer plates</span></div><div><b>4</b><span>number plate posts</span></div>
-      <div><b>44</b><span>M4 screws, both sides</span></div><div><b>12</b><span>screws to change one side’s plates</span></div>
-    </div>
-  </section>
-  <section>
-    <h2>Why it is split this way</h2>
-    <div class="cols">
-      <div><h3>The body is the structure</h3><p>A front and a rear half per side, joined with a dovetail, bolted to the side channel with four frame bolts and four screws from inside the channel.</p></div>
-      <div><h3>The plates take the hits</h3><p>Thin, quick to print and held by twelve screws. A cracked plate is swapped in the pit without touching the wheels, the bodies or the number plate.</p></div>
-      <div><h3>Seams never line up</h3><p>The bodies meet 20 mm behind the robot’s centre and the plates meet 12 mm in front of it, so a plate always bridges the body joint.</p></div>
-      <div><h3>Everything fits the printer</h3><p>The longest part is 241 mm, so every piece prints on a 256 mm bed, and the posts are their own small parts.</p></div>
-    </div>
-  </section>
-  <section>
-    <h2>The lightning plates</h2>
-    <p><span class="sw"><i style="background:#111214"></i>Black plate</span><span class="sw"><i style="background:#f2f2ee"></i>White KILOWATT</span><span class="sw"><i style="background:#e6ef2c"></i>Yellow CHAOS and bolts</span><span class="sw"><i style="background:#1f7be8"></i>Blue electricity</span></p>
-    <p style="max-width:68ch;color:var(--ink-2)">Same shape and the same twelve screws as the orange plates. The art is cut 0.6 mm into the outside face and the plate prints face down on the P1S with the AMS, so the four colours land in the first three layers.</p>
+    <h2>Every part</h2>
+    <div id="shelf" aria-label="Guard parts. Tap one to find it on the robot."></div>
   </section>
 </main>
 <footer class="band">FTC team 37690. Robot from the hub’s StarterBot model with the team’s own add-ons. The V27 guards are designed and fit-checked in CAD; they are not on the robot for this competition.</footer>
