@@ -190,7 +190,7 @@ const wrap = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI)
 function fitK() { const a = camera.aspect; return a < 0.8 ? 1.55 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
 // views: [theta, phi, radius, target in CAD mm]
 const VIEWS = {
-  hero: [0.9, 1.18, 1.2, [70, 0, 60]],
+  hero: [1.2, 1.2, 1.2, [90, 0, 60]],
   rightLow: [1.15, 1.4, 0.74, [200, -40, 10]],
   right: [1.45, 1.33, 0.8, [205, -10, 15]],
   top: [1.02, 0.98, 0.78, [195, 0, 70]],
@@ -335,12 +335,14 @@ function showStep(s) {
   range.value = s.toFixed(3); stage.style.setProperty('--prog', (s / 7 * 100).toFixed(2) + '%');
   ticks.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('done', k <= s + 0.001); b.setAttribute('aria-current', String(k === i)); });
   if (i !== lastStep) {
-    lastStep = i; stepName.textContent = STEPS[i].name; stepLine.textContent = STEPS[i].line;
-    if (!cardOpen) setTags(STEPS[i].tag && Math.abs(s - i) < 0.5 ? [STEPS[i].tag()] : []);
+    lastStep = i; const fin = i === 7 && !playing;
+    stepName.textContent = fin ? 'Side guards, version 27' : STEPS[i].name;
+    stepLine.textContent = fin ? 'Bolt-on guards that wrap the wheels, with the number plate on top. Drag the bar to build them, or tap a red dot to fly to a detail.' : STEPS[i].line;
+    if (!cardOpen) setTags(!fin && STEPS[i].tag && Math.abs(s - i) < 0.5 ? [STEPS[i].tag()] : []);
   }
   pinsEl.classList.toggle('on', s > 6.98 && !cardOpen && !playing);
 }
-function stopPlay() { playing = false; playBtn.textContent = 'Play'; playBtn.setAttribute('aria-label', 'Play the build'); }
+function stopPlay() { if (playing) lastStep = -1; playing = false; playBtn.textContent = 'Play'; playBtn.setAttribute('aria-label', 'Play the build'); }
 playBtn.addEventListener('click', () => {
   if (playing) { stopPlay(); scrubGoal = scrub; return; }
   closeCard(); followCam = true;
