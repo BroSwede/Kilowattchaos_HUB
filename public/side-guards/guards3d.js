@@ -189,10 +189,28 @@ const goal = { theta: 0.95, phi: 1.2, radius: 1.1, target: new THREE.Vector3(0, 
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 function aim(theta, phi, radius, target) { goal.theta = view.theta + ((((theta - view.theta) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; goal.phi = phi; goal.radius = radius; goal.target.copy(target); wake(); }
 let drag = null, spinHold = 0;
-canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; spinHold = Infinity; });
-canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; goal.theta -= dx * 0.008; goal.phi = Math.min(1.62, Math.max(0.2, goal.phi - dy * 0.006)); wake(); });
-const endDrag = () => { drag = null; canvas.style.cursor = ''; spinHold = performance.now() + 6000; };
+// one finger or the mouse turns the robot; two fingers pinch to zoom; the mouse wheel or a trackpad pinch zooms on desktop
+const ptrs = new Map(); let pinch = 0;
+const zoomTo = (r) => { goal.radius = Math.min(2.6, Math.max(0.22, r)); spinHold = performance.now() + 6000; wake(); };
+const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', (e) => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); spinHold = Infinity;
+  if (ptrs.size === 2) { drag = null; pinch = spread(); } else if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY }; canvas.style.cursor = 'grabbing'; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { if (e.pointerType !== 'touch') { const d = spread(); if (pinch > 0 && d > 0) zoomTo(goal.radius * (pinch / d)); pinch = d; } return; }
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  goal.theta -= dx * 0.008; goal.phi = Math.min(1.62, Math.max(0.2, goal.phi - dy * 0.006)); wake();
+});
+const endDrag = (e) => { ptrs.delete(e.pointerId); pinch = 0; if (ptrs.size === 1) { const [p] = ptrs.values(); drag = { x: p.x, y: p.y }; } else { drag = null; canvas.style.cursor = ''; spinHold = performance.now() + 6000; } };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+// on touch screens the page keeps one-finger vertical scrolling, so the pinch is read from touch events, which can stop the browser's own zoom
+let tpinch = 0; const tspread = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { tpinch = tspread(e.touches); drag = null; e.preventDefault(); } }, { passive: false });
+canvas.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { e.preventDefault(); const d = tspread(e.touches); if (tpinch > 0 && d > 0) zoomTo(goal.radius * (tpinch / d)); tpinch = d; } }, { passive: false });
+canvas.addEventListener('touchend', (e) => { if (e.touches.length < 2) tpinch = 0; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; zoomTo(goal.radius * Math.exp(e.deltaY * k * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
 canvas.addEventListener('keydown', (e) => { const k = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key]; if (k) { goal.theta += k[0]; goal.phi = Math.min(1.62, Math.max(0.2, goal.phi + k[1])); e.preventDefault(); wake(); } });
 $('#zin').addEventListener('click', () => { goal.radius = Math.max(0.28, goal.radius * 0.8); wake(); });
 $('#zout').addEventListener('click', () => { goal.radius = Math.min(2.4, goal.radius * 1.25); wake(); });
