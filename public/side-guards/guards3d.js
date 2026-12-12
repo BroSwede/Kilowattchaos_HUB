@@ -334,6 +334,7 @@ function setMode(m) {
   stage.dataset.mode = m;
   document.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
   if (RUN[m]) { RUN[m].enter(); RUN[m].step(0); setSteps(RUN[m].list, 0); }
+  if (m === 'build') { const L = BUILD.length - 1; built(L, true); setSteps(BUILD, L); }   // the guard starts finished, number plate on; Play walks through it
   if (m === 'apart') {
     built(7, true); setGhost(true); explGoal = 1;
     say('The guard, pulled apart', 'Every part of the right side guard, in the order it goes on. The robot fades back to an outline so the guard reads on its own.');
@@ -406,7 +407,7 @@ function tick(t) {
   raf = 0; const dt = Math.min(0.05, (t - last) / 1000); last = t; now = t;
   if (expl !== explGoal) { expl = Math.abs(expl - explGoal) < 0.002 ? explGoal : damp(expl, explGoal, 5, dt); csDirty = true; }
   const busy = stepItems() || expl !== explGoal;
-  const idleSpin = mode === 'build' && step === 0 && !drag && t > spinHold && !reduce;
+  const idleSpin = mode === 'build' && (step === 0 || step === BUILD.length - 1) && !timer && !drag && t > spinHold && !reduce;
   if (idleSpin) goal.theta += dt * 0.12;
   view.theta = damp(view.theta, goal.theta, 5, dt); view.phi = damp(view.phi, goal.phi, 5, dt); view.radius = damp(view.radius, goal.radius, 5, dt);
   view.target.set(damp(view.target.x, goal.target.x, 5, dt), damp(view.target.y, goal.target.y, 5, dt), damp(view.target.z, goal.target.z, 5, dt));
@@ -486,4 +487,8 @@ new ResizeObserver(resize).observe(stage);
   view.theta = goal.theta = VIEWS.hero[0]; view.phi = goal.phi = VIEWS.hero[1]; view.radius = goal.radius = VIEWS.hero[2] * fitK(); view.target.set(...VIEWS.hero[3]); goal.target.copy(view.target);
   spinHold = performance.now() + 1500;
   setMode('build');
+  // open on the finished guard, number plate on; Play or Back walks through how it goes on
+  setSteps(BUILD, BUILD.length - 1); built(BUILD.length - 1, true);
+  say('Side guards, version 27', 'Bolt-on guards that wrap the mecanum wheels, with the number plate on its posts. Press Play to watch them go on, or pull them apart to see every part.', '');
+  viewTo('hero');
 })().catch((e) => { loadTxt.textContent = 'The robot could not load here: ' + e.message; console.error(e); });
