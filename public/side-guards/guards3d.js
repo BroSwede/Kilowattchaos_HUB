@@ -187,7 +187,7 @@ const view = { theta: 0.95, phi: 1.2, radius: 1.1, target: new THREE.Vector3(0, 
 const goal = { theta: 0.95, phi: 1.2, radius: 1.1, target: new THREE.Vector3(0, 0.09, 0) };
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const wrap = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-function fitK() { const a = camera.aspect; return a < 0.8 ? 2 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
+function fitK() { const a = camera.aspect; return a < 0.8 ? 1.55 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
 // views: [theta, phi, radius, target in CAD mm]
 const VIEWS = {
   hero: [0.9, 1.18, 1.2, [70, 0, 60]],
