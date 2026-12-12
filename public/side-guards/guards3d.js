@@ -189,7 +189,7 @@ const wrap = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI)
 function fitK() { const a = camera.aspect; return a < 0.8 ? 2 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
 // views: [theta, phi, radius, target in CAD mm]
 const VIEWS = {
-  hero: [0.85, 1.2, 1.05, [0, 0, 70]],
+  hero: [0.9, 1.18, 1.2, [70, 0, 60]],
   rightLow: [1.15, 1.4, 0.74, [200, -40, 10]],
   right: [1.45, 1.33, 0.8, [205, -10, 15]],
   top: [1.02, 0.98, 0.78, [195, 0, 70]],
@@ -276,7 +276,7 @@ function setGhost(on) { for (const m of robotMeshes) m.material = on ? ghostMat 
 const it = (n) => items.find((x) => x.obj.name === n);
 const S2 = ['R', 'L'];
 const lts = (h, s) => ['black', 'white', 'yellow', 'blue'].map((c) => it(`lt_${h}_${s}_${c}`)).filter(Boolean);
-const dmg = () => ['dmg_front_R', 'dmg_rear_R', 'dmgwear_front_R', 'dmgwear_rear_R'].map(it);
+const dmg = () => ['dmg_front_R', 'dmg_rear_R', 'dmgwear_front_R', 'dmgwear_rear_R'].map(it).filter(Boolean);
 const posts = () => items.filter((x) => /^post\d/.test(x.obj.name));
 const signs = () => items.filter((x) => /^sign_/.test(x.obj.name));
 let style = 'plate';
@@ -285,8 +285,8 @@ function plateSet(h, s) { return style === 'lt' ? lts(h, s) : [it(`plate_${h}_${
 // ---------------------------------------------------------------- the build scrubber: one number from 0 (bare robot) to 7 (finished)
 const STEPS = [
   { name: 'Bare robot', line: 'The hub’s robot with the team’s add-ons. The mecanum wheels sit right at the edge of the frame, so a wheel is the first thing another robot hits.', view: 'hero' },
-  { name: 'Front body', line: 'Slides onto the side channel and wraps both wheel bays, 3.2 mm clear of the tyre. Two M4 screws come in from inside the channel.', view: 'rightLow', tag: () => ['Front body half', '241 mm, 4 walls of PETG', boxPoint(P.body_front_R, 1, 0.8, 0.35), 1] },
-  { name: 'Rear body', line: 'Locks to the front half with a dovetail, so each half fits a 256 mm print bed but they act as one part.', view: 'right', tag: () => ['Rear body half', 'Dovetails into the front half', boxPoint(P.body_rear_R, 1, 0.8, 0.6), 1] },
+  { name: 'Front body', line: 'Slides onto the side channel and wraps both wheel bays, 3.2 mm clear of the tyre. Two M4 screws come in from inside the channel.', view: 'rightLow', tag: () => ['Front body half', '241 mm, 4 walls of PETG', boxPoint(P.body_front_R, 1, 0.8, 0.7), 1] },
+  { name: 'Rear body', line: 'Locks to the front half with a dovetail, so each half fits a 256 mm print bed but they act as one part.', view: 'right', tag: () => ['Rear body half', 'Dovetails into the front half', boxPoint(P.body_rear_R, 1, 0.8, 0.35), 1] },
   { name: 'Frame bolts', line: 'Four M4 × 16 bolts into the side channel’s own holes. The heads end up under the plates, so nothing sticks out to snag.', view: 'right', tag: () => ['Frame bolts', '4 × M4 × 16 per side', wpos(G.frame[0].obj), 1] },
   { name: 'Outer plates', line: 'The part that takes the hits. They seat on the body with a 0.3 mm gap and cover the wheels from outside.', view: 'right', tag: () => ['Outer plates', 'Replaceable, 12 screws a side', boxPoint(P[style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'], 1, 0.7, 0.4), 1] },
   { name: 'Plate screws', line: 'Twelve flush cap screws per side into lock nuts trapped in the body. These are the only screws you touch to change a plate.', view: 'right', tag: () => ['Plate screws', '12 × M4 × 16, flush', wpos(G.screws[0].obj), 1] },
@@ -524,7 +524,7 @@ function tick(t) {
   if (playing) { scrubGoal = 7; scrub = Math.min(7, scrub + dt / (reduce ? 0.01 : 2.4)); if (scrub >= 7) { scrub = 7; stopPlay(); } }
   else if (scrub !== scrubGoal) { scrub = Math.abs(scrub - scrubGoal) < 0.002 ? scrubGoal : damp(scrub, scrubGoal, 3.2, dt); }
   const scrubbing = playing || scrub !== scrubGoal;
-  if (scrubbing || applied !== scrub) { applyScrub(scrub); applied = scrub; showStep(scrub); if (followCam) { const c = camAt(scrub); goal.theta = wrap(view.theta, c.theta); goal.phi = c.phi; goal.radius = c.radius; goal.target.copy(c.target); } }
+  if (ready && (scrubbing || applied !== scrub)) { applyScrub(scrub); applied = scrub; showStep(scrub); if (followCam) { const c = camAt(scrub); goal.theta = wrap(view.theta, c.theta); goal.phi = c.phi; goal.radius = c.radius; goal.target.copy(c.target); } }
   if (expl !== explGoal) { expl = Math.abs(expl - explGoal) < 0.002 ? explGoal : damp(expl, explGoal, 5, dt); csDirty = true; }
   const busy = stepItems() || expl !== explGoal || scrubbing;
   const idleSpin = !cardOpen && !playing && scrub > 6.98 && !drag && t > spinHold && !reduce;
@@ -539,7 +539,7 @@ function tick(t) {
   const W = canvas.clientWidth, H = canvas.clientHeight; placeTags(W, H); placePins(W, H);
   if (visible && (busy || moving || idleSpin || t < awake || csDirty)) raf = requestAnimationFrame(tick);
 }
-let applied = -1;
+let applied = -1, ready = false;
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); stage.classList.toggle('narrow', w < 640); wake(); }
 new ResizeObserver(resize).observe(stage);
 
@@ -602,6 +602,6 @@ new ResizeObserver(resize).observe(stage);
   $('#load').hidden = true; stage.classList.add('ready');
   const h = viewParams('hero'); view.theta = goal.theta = h.theta - 0.5; view.phi = goal.phi = h.phi; view.radius = h.radius * 1.15; goal.radius = h.radius; view.target.copy(h.target); goal.target.copy(h.target);
   spinHold = performance.now() + 2500;
-  applyScrub(7); applied = 7; showStep(7); range.value = 7;
+  ready = true; applyScrub(7); applied = 7; showStep(7); range.value = 7;
   wake();
 })().catch((e) => { loadTxt.textContent = 'The robot could not load here: ' + e.message; console.error(e); });
