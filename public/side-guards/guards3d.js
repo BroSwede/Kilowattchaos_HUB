@@ -583,7 +583,13 @@ function shelfPick(e) {
   if (e.key === 'cracked') { openCard('plate'); runSwap(); markActs(); return; }
   if (e.lt && style !== 'lt') setStyle('lt'); else if (/^plate/.test(e.key) && style !== 'plate') setStyle('plate');
   settle(); const x = shelfItem(e); if (!x) return;
-  openPart(x); aim({ theta: 1.25, phi: 1.2, radius: (e.kind || e.key === 'post' ? 0.32 : 0.6) * fitK(), target: new THREE.Box3().setFromObject(x.obj).getCenter(new THREE.Vector3()) });
+  openPart(x);
+  const small = !!e.kind || e.key === 'post';
+  if (small) {   // small parts sit inside or behind others: fade everything else so the part shows where it lives
+    sub.see = true; setGhost(true);
+    for (const y of items) if (y !== x) y.obj.traverse((m) => { if (m.isMesh && y.obj.name) m.material = guardGhost; });
+  }
+  aim({ theta: 1.2, phi: 1.15, radius: (small ? 0.5 : 0.75) * fitK(), target: new THREE.Box3().setFromObject(x.obj).getCenter(new THREE.Vector3()) });
 }
 
 // ---------------------------------------------------------------- loop
