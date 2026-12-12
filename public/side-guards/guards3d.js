@@ -78,6 +78,7 @@ const ghostMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, clipping: true, clippingPlanes: [clip], side: THREE.DoubleSide,
 });
 
+const guardGhost = ghostMat.clone(); guardGhost.uniforms = { color: { value: new THREE.Color(0xc4501a) }, amount: { value: 2.2 } };
 // ---------------------------------------------------------------- materials
 const phys = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.5, ...o });
 const MAT = {
@@ -196,7 +197,7 @@ const VIEWS = {
   plate: [1.42, 1.38, 0.66, [215, -80, 20]],
   wheel: [1.62, 1.42, 0.5, [215, 120, 5]],
   joint: [1.05, 0.9, 0.42, [205, 20, 55]],
-  sign: [0.95, 1.05, 0.55, [205, 0, 110]],
+  sign: [1.2, 1.1, 0.75, [200, 0, 105]],
   hidden: [0.55, 1.25, 0.55, [185, -168, 10]],
   apart: [1.18, 1.16, 1.15, [260, -10, 60]],
   left: [-1.45, 1.33, 0.8, [-205, -10, 15]],
@@ -425,7 +426,7 @@ function resetSub() {
   if (sub.cut) { clip.constant = 10; $('#cutbox').hidden = true; }
   if (sub.apart) { explGoal = 0; setGhost(false); }
   if (sub.lift) go(signs().concat(posts(), G.postScrews), 1, 0, 0, 700);
-  if (sub.see) { setGhost(false); for (const x of G.hidden.concat(G.frame)) x.obj.children[0].material = x.obj.children[1].material = MAT.steel; }
+  if (sub.see) { setGhost(false); for (const x of items) if (x.obj.name) x.obj.traverse((m) => { if (m.isMesh && m.userData.base) m.material = m.userData.base; }); for (const x of G.hidden.concat(G.frame)) x.obj.children[0].material = x.obj.children[1].material = MAT.steel; }
   if (sub.swap) { clearTimeout(swapTimer); applyScrub(7); }
   for (const k in sub) sub[k] = false; setTags([]);
 }
@@ -441,7 +442,7 @@ function setCut(y) {
     ['3.2 mm', 'Around the tyre', cad(205, y, 56), 0], ['About 1.2 to 1.5 mm', 'Wheel to the 1.2 mm cover', cad(227.5, y, -6), 0],
     ['4 mm', 'Behind the wheel', cad(184, y, -30), 0], ['0.3 mm', 'Plate seat on the body', cad(221.5, y, 61.5), 0]]);
   else setTags([['Outer plate', 'Takes the hits', cad(226, y, 30), 1], ['Body half', 'Carries everything', cad(200, y, 20), 1], ['Side channel', 'goBILDA frame', cad(170, y, 10), 0]]);
-  aim({ theta: 0.36 + (y > 0 ? 0 : 0), phi: 1.38, radius: 0.6 * fitK(), target: cad(205, y, 10) });
+  aim({ theta: 0.22, phi: 1.36, radius: 0.4 * fitK(), target: cad(200, y, 15) });
 }
 $('#cut').addEventListener('input', (e) => setCut(+e.target.value));
 function toggleApart() {
@@ -465,6 +466,7 @@ function toggleLift() {
 function toggleSee() {
   if (sub.see) { resetSub(); return; }
   sub.see = true; setGhost(true);
+  for (const x of items) if (x.obj.name) x.obj.traverse((m) => { if (m.isMesh) m.material = guardGhost; });
   for (const x of G.hidden.concat(G.frame)) x.obj.children[0].material = x.obj.children[1].material = MAT.hot;
   setTags([['Hidden screws', 'From inside the channel, behind the wheel', wpos(G.hidden.find((x) => x.side === 'R' && x.half === 'front').obj), 1], ['Frame bolts', 'Under the plates', wpos(G.frame.find((x) => x.side === 'R').obj), 1]]);
   aim({ theta: 0.75, phi: 1.2, radius: 0.85 * fitK(), target: cad(190, -40, 15) });
