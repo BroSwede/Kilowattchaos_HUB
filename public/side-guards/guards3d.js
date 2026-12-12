@@ -96,7 +96,7 @@ const MAT = {
   steel: cappable(new THREE.MeshStandardMaterial({ color: 0xb9bcc1, roughness: 0.28, metalness: 1 }), 0x777b80),
   nut: cappable(new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 1 }), 0x8a6d2c),
   dark: new THREE.MeshBasicMaterial({ color: 0x141516, clippingPlanes: [clip] }),
-  hot: cappable(new THREE.MeshStandardMaterial({ color: 0xe8f542, emissive: 0xe8f542, emissiveIntensity: 0.18, roughness: 0.5 }), 0xe8f542),
+  hot: cappable(new THREE.MeshStandardMaterial({ color: 0xe2231a, emissive: 0xe2231a, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.3 }), 0xe2231a),
 };
 
 // ---------------------------------------------------------------- parts: home, where they come from, where they go when pulled apart
@@ -510,7 +510,9 @@ function pickAt(e) {
   ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(pickables.filter((m) => m.visible && m.parent.visible && (!m.parent.parent || m.parent.parent.visible)), false).find((h) => clip.constant > 5 || clip.distanceToPoint(h.point) >= 0);
   if (!hit) return null; let o = hit.object; while (o && !o.userData.item) o = o.parent; return o ? o.userData.item : null;
 }
-function paint(x, on) { if (!x) return; x.obj.traverse((m) => { if (m.isMesh && m.userData.base) m.material = on ? MAT.hot : m.userData.base; }); }
+const litCache = new Map();
+function lit(m) { let c = litCache.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.emissive = new THREE.Color(0xe2231a); c.emissiveIntensity = 0.22; litCache.set(m, c); } return c; }
+function paint(x, on) { if (!x) return; x.obj.traverse((m) => { if (m.isMesh && m.userData.base) m.material = on ? lit(m.userData.base) : m.userData.base; }); }
 function setHover(x) { if (x === hovered) return; if (hovered && hovered !== selected) paint(hovered, false); hovered = x; if (x) paint(x, true); canvas.style.cursor = x ? 'pointer' : ''; wake(); }
 function select(x) { if (selected && selected !== x) paint(selected, false); selected = x; if (x) paint(x, true); wake(); }
 let hoverRaf = 0;
