@@ -556,7 +556,7 @@ function buildShelf() {
     const g = new THREE.Group();
     const src = e.kind ? [items.find((x) => x.kind === e.kind && x.side === 'R').obj] : e.nodes.map((n) => P[n]).filter(Boolean);
     if (!src.length) continue;
-    for (const o of src) { const c = o.clone(true); c.visible = true; c.traverse((m) => { m.visible = true; if (m.isMesh) { const mat = m.userData.base || m.material; m.material = mat.clone(); m.material.clippingPlanes = null; } }); o.updateWorldMatrix(true, false); c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); g.add(c); }
+    for (const o of src) { o.updateWorldMatrix(true, true); o.traverse((m) => { if (!m.isMesh) return; const mat = (m.userData.base || m.material).clone(); mat.clippingPlanes = null; const c = new THREE.Mesh(m.geometry, mat); c.matrixAutoUpdate = false; c.matrix.copy(m.matrixWorld); g.add(c); }); }
     ts.add(g);
     const b = new THREE.Box3().setFromObject(g), ctr = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
     const dir = new THREE.Vector3(1, 0.55, e.kind ? 0.35 : 0.8).normalize();
