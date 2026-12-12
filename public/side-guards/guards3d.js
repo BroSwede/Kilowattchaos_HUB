@@ -253,7 +253,7 @@ const tv = new THREE.Vector3();
 function placeTags(W, H) {
   if (!tags.length) return;
   const narrow = W < 640;
-  const x0 = W - (narrow ? 128 : 230), gap = narrow ? 30 : 44, top = 90, bot = H - (narrow ? 190 : 150);
+  const x0 = W - (narrow ? 128 : 230), gap = narrow ? 30 : 44, top = 90, bot = narrow && cardOpen ? card.offsetTop - 16 : H - (narrow ? 190 : 150);
   const ys = tags.map((t) => { tv.copy(typeof t.at === 'function' ? t.at() : t.at); tv.project(camera); t.x = (tv.x * 0.5 + 0.5) * W; t.y = (-tv.y * 0.5 + 0.5) * H; return t.y; });
   const order = tags.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
   const ly = order.map((i) => Math.max(top, ys[i]));
@@ -536,7 +536,11 @@ function tick(t) {
   if (idleSpin) goal.theta += dt * 0.1;
   view.theta = damp(view.theta, goal.theta, 4, dt); view.phi = damp(view.phi, goal.phi, 4, dt); view.radius = damp(view.radius, goal.radius, 4, dt);
   view.target.set(damp(view.target.x, goal.target.x, 4, dt), damp(view.target.y, goal.target.y, 4, dt), damp(view.target.z, goal.target.z, 4, dt));
-  const moving = Math.abs(view.theta - goal.theta) + Math.abs(view.phi - goal.phi) + Math.abs(view.radius - goal.radius) + view.target.distanceTo(goal.target) > 1e-4;
+  const moving = Math.abs(vlift - (stage.classList.contains('narrow') && cardOpen ? 0.2 : 0)) + Math.abs(view.theta - goal.theta) + Math.abs(view.phi - goal.phi) + Math.abs(view.radius - goal.radius) + view.target.distanceTo(goal.target) > 1e-4;
+  // on a phone the card sits over the lower half, so the picture slides up out of its way
+  const lift = stage.classList.contains('narrow') && cardOpen ? 0.2 : 0; vlift = damp(vlift, lift, 5, dt); if (Math.abs(vlift - lift) < 1e-3) vlift = lift;
+  const W0 = canvas.clientWidth, H0 = canvas.clientHeight;
+  if (vlift > 0) camera.setViewOffset(W0, H0, 0, H0 * vlift, W0, H0); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   camera.position.setFromSphericalCoords(view.radius, view.phi, view.theta).add(view.target); camera.lookAt(view.target);
   if (busy) csDirty = true;
   if (csDirty && !busy) drawShadow();
@@ -544,7 +548,7 @@ function tick(t) {
   const W = canvas.clientWidth, H = canvas.clientHeight; placeTags(W, H); placePins(W, H);
   if (visible && (busy || moving || idleSpin || t < awake || csDirty)) raf = requestAnimationFrame(tick);
 }
-let applied = -1, ready = false;
+let applied = -1, ready = false, vlift = 0;
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); stage.classList.toggle('narrow', w < 640); wake(); }
 new ResizeObserver(resize).observe(stage);
 
