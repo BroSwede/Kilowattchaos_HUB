@@ -394,8 +394,9 @@ const PART_INFO = {
   nut: ['Lock nut', 'Trapped in the body, so it never falls into the robot.'],
   postScrew: ['Post screw', 'M4 × 16 from the top of the post into the body.'],
 };
+function settle() { stopPlay(); if (scrub !== 7 || applied !== 7) { scrub = scrubGoal = 7; applyScrub(7); applied = 7; } }
 function openCard(id, extra) {
-  const c = CARDS[id]; resetSub(); cardOpen = id; stopPlay();
+  const c = CARDS[id]; settle(); resetSub(); cardOpen = id;
   cardTitle.textContent = c.title; cardText.textContent = c.text; cardExtra.textContent = ''; cardExtra.hidden = true;
   cardActs.innerHTML = ''; c.acts.forEach(([label, fn], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (i === 0) b.className = 'run'; b.addEventListener('click', () => { fn(); markActs(); }); cardActs.append(b); });
   card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; aim(c.view); showStep(scrub); markActs();
@@ -404,7 +405,7 @@ function openPart(x) {
   const n = x.obj.name || '';
   const key = !n ? x.kind : /^post/.test(n) ? 'post' : /^sign/.test(n) ? 'sign' : n.replace(/^dmg(wear)?_/, 'plate_').split('_').slice(0, 2).join('_');
   const info = PART_INFO[key] || ['Guard part', ''];
-  resetSub(); cardOpen = 'part'; stopPlay();
+  stopPlay(); scrubGoal = scrub; resetSub(); cardOpen = 'part';
   cardTitle.textContent = info[0]; cardText.textContent = info[1]; cardExtra.hidden = true; cardActs.innerHTML = '';
   card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; select(x);
   const b = new THREE.Box3().setFromObject(x.obj), c = b.getCenter(new THREE.Vector3());
@@ -524,7 +525,7 @@ function tick(t) {
   if (playing) { scrubGoal = 7; scrub = Math.min(7, scrub + dt / (reduce ? 0.01 : 2.4)); if (scrub >= 7) { scrub = 7; stopPlay(); } }
   else if (scrub !== scrubGoal) { scrub = Math.abs(scrub - scrubGoal) < 0.002 ? scrubGoal : damp(scrub, scrubGoal, 3.2, dt); }
   const scrubbing = playing || scrub !== scrubGoal;
-  if (ready && (scrubbing || applied !== scrub)) { applyScrub(scrub); applied = scrub; showStep(scrub); if (followCam) { const c = camAt(scrub); goal.theta = wrap(view.theta, c.theta); goal.phi = c.phi; goal.radius = c.radius; goal.target.copy(c.target); } }
+  if (ready && !cardOpen && (scrubbing || applied !== scrub)) { applyScrub(scrub); applied = scrub; showStep(scrub); if (followCam) { const c = camAt(scrub); goal.theta = wrap(view.theta, c.theta); goal.phi = c.phi; goal.radius = c.radius; goal.target.copy(c.target); } }
   if (expl !== explGoal) { expl = Math.abs(expl - explGoal) < 0.002 ? explGoal : damp(expl, explGoal, 5, dt); csDirty = true; }
   const busy = stepItems() || expl !== explGoal || scrubbing;
   const idleSpin = !cardOpen && !playing && scrub > 6.98 && !drag && t > spinHold && !reduce;
