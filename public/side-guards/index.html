@@ -21,39 +21,71 @@ header a{color:var(--mute);font:500 14px var(--text);text-decoration:none}header
 #stage.ready #c{opacity:1}
 #load{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(360px,80%);font-size:14px;color:var(--ink-2);text-align:center}
 #load i{display:block;height:2px;margin-top:10px;background:var(--rule);overflow:hidden}#load i b{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);transition:transform .2s linear}
-#spec{position:absolute;left:max(4vw,16px);top:22px;max-width:min(430px,calc(100% - 300px));pointer-events:none}
-#stage.narrow #spec{max-width:calc(100% - 32px);right:16px}
-#ttl{display:block;font:720 clamp(24px,2.6vw,34px)/1.08 var(--display);font-stretch:110%;letter-spacing:-.01em;margin:0 0 8px}
-#cap{margin:0;font-size:15px;line-height:1.5;color:var(--ink-2);text-shadow:0 0 4px #fff,0 0 4px #fff}
-#cnt{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-variant-numeric:tabular-nums}
-#steps{display:flex;gap:6px;margin-top:12px;pointer-events:auto}
-#stage:not([data-mode=build]):not([data-mode=swap]) #steps,#stage:not([data-mode=build]):not([data-mode=swap]) #cnt{display:none}
-#cutbox{display:none;margin-top:12px;pointer-events:auto;max-width:360px}
-#stage[data-mode=section] #cutbox{display:block}
-#cutbox label{font-size:13px;color:var(--mute)}
-input[type=range]{width:100%;height:40px;accent-color:var(--red)}
+#c.grabbing{cursor:grabbing}
 button{font:500 14px/1 var(--text);min-height:40px;padding:0 14px;background:rgba(255,255,255,.92);color:var(--ink);border:1px solid var(--ink);border-radius:0;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 button:hover{background:var(--ink);color:#fff}
 button[aria-pressed=true]{background:var(--ink);color:#fff}
-button:disabled{opacity:.3;pointer-events:none}
 button.run{background:var(--red);border-color:var(--red);color:#fff}
-.bar{position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:18px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;pointer-events:none}
-.grp{display:flex;flex-wrap:wrap;gap:6px;padding-top:18px;position:relative;pointer-events:auto}
-.grp::before{content:attr(data-label);position:absolute;left:1px;top:0;font-size:12px;line-height:1;color:var(--ink-2);white-space:nowrap}
-.grp.plates button:not([aria-pressed=true]){border-color:var(--red);color:var(--red);font-weight:600}.grp.plates button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
-.hint{font-size:12.5px;color:var(--ink-2);padding-bottom:12px;margin-left:auto}
-.zoom{position:absolute;right:16px;top:18px;display:flex;flex-direction:column;gap:6px}
-.zoom button{width:40px;padding:0;font-size:18px}
+/* top left: what you are looking at */
+#spec{position:absolute;left:max(4vw,16px);top:22px;max-width:min(400px,calc(100% - 120px));pointer-events:none;transition:opacity .3s}
+#stepname{display:block;font:720 clamp(24px,2.6vw,34px)/1.08 var(--display);font-stretch:110%;letter-spacing:-.01em;margin:0 0 8px}
+#stepline{margin:0;font-size:15px;line-height:1.5;color:var(--ink-2);text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 6px #fff}
+#stage.carded #spec{opacity:0}
+/* top right: style and side */
+.tr{position:absolute;right:16px;top:18px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.seg{display:flex}.seg button+button{border-left:0}
+.seg button[data-s=lt][aria-pressed=true]{background:var(--ink)}
+.zoom{display:flex;flex-direction:column;gap:6px;margin-top:6px}.zoom button{width:40px;padding:0;font-size:18px}
+/* hotspots */
+#pins{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
+#pins.on{opacity:1}#pins.on button{pointer-events:auto}
+#pins button{position:absolute;left:0;top:0;min-height:0;padding:0;border:0;background:none;display:flex;align-items:center;gap:8px;margin:-11px 0 0 -11px;color:var(--ink)}
+#pins button:hover{background:none;color:var(--ink)}
+#pins i{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--red);box-shadow:0 1px 6px rgba(0,0,0,.18);position:relative;flex:none}
+#pins i::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--red)}
+#pins i::before{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--red);opacity:0;animation:ping 2.4s ease-out infinite}
+#pins button:nth-child(2) i::before{animation-delay:.5s}#pins button:nth-child(3) i::before{animation-delay:1s}#pins button:nth-child(4) i::before{animation-delay:1.5s}#pins button:nth-child(5) i::before{animation-delay:2s}
+@keyframes ping{0%{opacity:.7;transform:scale(.6)}80%,100%{opacity:0;transform:scale(1.5)}}
+#pins span{font:600 13px var(--text);background:rgba(255,255,255,.94);padding:4px 8px;border:1px solid var(--rule);opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .2s;pointer-events:none}
+#pins button:hover span,#pins button:focus-visible span{opacity:1;transform:none}
+@media (pointer:coarse){#pins span{opacity:1;transform:none;font-size:12px;padding:3px 6px}}
+/* the card */
+#card{position:absolute;left:max(4vw,16px);top:22px;width:min(360px,calc(100% - 100px));background:rgba(255,255,255,.95);border:1px solid var(--rule);border-top:3px solid var(--red);padding:18px 20px 18px;box-shadow:0 10px 40px rgba(0,0,0,.08);animation:cardin .35s ease-out}
+@keyframes cardin{from{opacity:0;transform:translateY(-6px)}}
+#cardtitle{font:720 24px/1.1 var(--display);font-stretch:110%;margin:0 32px 8px 0}
+#cardtext{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+#cardextra{margin-top:12px;padding:10px 12px;background:var(--floor);font-size:14px;line-height:1.45;color:var(--ink-2)}#cardextra b{display:block;color:var(--ink);margin-bottom:2px}
+#cardacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}#cardacts:empty{display:none}
+#cardclose{position:absolute;right:8px;top:8px;width:34px;min-height:34px;padding:0;border:0;font-size:22px;background:none;color:var(--mute)}#cardclose:hover{color:var(--ink);background:none}
+#cutbox{margin-top:12px}#cutbox label{font-size:13px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--red)}
+/* bottom: the build scrubber */
+.dock{position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:16px;display:flex;align-items:center;gap:16px}
+#play{width:84px;flex:none}
+.track{position:relative;flex:1;padding-top:4px}
+#scrub{position:absolute;left:0;right:0;top:0;height:28px;margin:0;opacity:0;cursor:pointer;z-index:2}
+.rail{height:4px;background:var(--rule);margin:12px 11px 0;position:relative}
+.rail b{position:absolute;left:0;top:0;bottom:0;width:var(--prog,100%);background:var(--red)}
+#ticks{display:flex;justify-content:space-between;margin-top:-8px;position:relative;z-index:3;pointer-events:none}
+#ticks button{min-height:0;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:22px;pointer-events:auto;color:var(--mute);overflow:visible}
+#ticks button:hover{background:none;color:var(--ink)}
+#ticks i{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--rule);transition:border-color .2s,background .2s}
+#ticks button.done i{border-color:var(--red)}
+#ticks button[aria-current=true] i{background:var(--red);border-color:var(--red);transform:scale(1.25)}
+#ticks span{font-size:12px;white-space:nowrap}
+#ticks button[aria-current=true] span{color:var(--ink);font-weight:600}
+.dock .hint{font-size:12px;color:var(--mute);white-space:nowrap;align-self:flex-end;padding-bottom:2px}
 #labels{position:absolute;inset:0;pointer-events:none}
 #labels svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #labels line{stroke:var(--ink);stroke-width:1;opacity:.55}#labels circle{fill:var(--ink)}
 #labels p{position:absolute;left:0;top:0;margin:0;width:max-content;max-width:220px;font-size:13px;line-height:1.3;color:var(--ink-2);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
 #labels p b{display:block;color:var(--ink);font-weight:650}#labels p.mine b{color:var(--red)}
-#stage.narrow #labels p{font-size:11.5px;max-width:120px}
-#stage.narrow #labels p span{display:none}
-#stage.narrow .hint{display:none}
-#stage.narrow .bar{gap:8px 12px;bottom:12px}
-#stage.narrow button{min-height:38px;padding:0 10px;font-size:13px}
+#stage.narrow #labels p{font-size:11.5px;max-width:120px}#stage.narrow #labels p span{display:none}
+#stage.narrow .dock .hint{display:none}
+#stage.narrow #ticks span{display:none}
+#stage.narrow #ticks button[aria-current=true] span{display:block;position:absolute;top:22px;transform:translateX(-30%)}
+#stage.narrow #card{left:12px;right:12px;width:auto;top:auto;bottom:84px;max-height:52%;overflow:auto}
+#stage.narrow #stepline{font-size:14px}
 main section{padding-block:44px 6px}
 h2{font:720 clamp(24px,3vw,34px)/1.08 var(--display);font-stretch:110%;letter-spacing:-.01em;margin:0 0 16px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border-top:1.5px solid var(--ink)}
@@ -69,27 +101,27 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header class="band"><span>Kilowatt Chaos</span><a href="/">Back to the hub</a></header>
-<div id="stage" data-mode="build">
-  <canvas id="c" tabindex="0" aria-label="3D model of the robot with its V27 side guards. Drag to turn it, scroll or pinch to zoom."></canvas>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="3D model of the robot with its V27 side guards. Drag to turn it, scroll or pinch to zoom, click a guard part to name it."></canvas>
   <div id="labels" aria-hidden="true"><svg></svg></div>
-  <div id="spec" aria-live="polite">
-    <span id="cnt"></span>
-    <b id="ttl">Side guards, version 27</b>
-    <p id="cap">Loading the robot.</p>
-    <div id="steps"><button id="prev">Back</button><button id="play" class="run">Play</button><button id="next">Next</button></div>
-    <div id="cutbox">
-      <label for="cut">Cut position from the robot’s centre: <b id="cutv">−144 mm</b></label>
-      <input id="cut" type="range" min="-212" max="192" step="1" value="-144">
-      <div class="grp" data-label="Jump to" style="padding-top:16px"><button data-cut="-144">Front wheel</button><button data-cut="-12">Middle</button><button data-cut="120">Rear wheel</button></div>
-    </div>
+  <div id="pins" aria-label="Places to look at"></div>
+  <div id="spec" aria-live="polite"><b id="stepname">Side guards, version 27</b><p id="stepline">Loading the robot.</p></div>
+  <div id="card" hidden role="dialog" aria-labelledby="cardtitle">
+    <button id="cardclose" aria-label="Close">×</button>
+    <h3 id="cardtitle"></h3><p id="cardtext"></p>
+    <div id="cardextra" hidden aria-live="polite"></div>
+    <div id="cutbox" hidden><label for="cut">Cut position along the robot: <b id="cutv">120 mm</b></label><input id="cut" type="range" min="-212" max="192" step="1" value="120"></div>
+    <div id="cardacts"></div>
   </div>
-  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-  <div class="bar" role="toolbar" aria-label="Guard views">
-    <span class="grp" data-label="See the guard"><button data-m="build" aria-pressed="true">Put it on</button><button data-m="apart">Pull it apart</button></span>
-    <span class="grp" data-label="After a match"><button data-m="swap">Swap a cracked plate</button></span>
-    <span class="grp" data-label="Inspect"><button data-m="section">Cut it open</button><button data-v="left">Left side</button></span>
-    <span class="grp plates" data-label="Outer plates"><button data-s="plate" aria-pressed="true">Orange</button><button data-s="lt">Lightning</button></span>
-    <span class="hint">Drag to turn, scroll or pinch to zoom.</span>
+  <div class="tr">
+    <div class="seg" role="group" aria-label="Outer plates"><button data-s="plate" aria-pressed="true">Orange</button><button data-s="lt" aria-pressed="false">Lightning</button></div>
+    <button id="leftbtn">Left side</button>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+  </div>
+  <div class="dock">
+    <button id="play" class="run" aria-label="Play the build">Play</button>
+    <div class="track"><input id="scrub" type="range" min="0" max="7" step="0.001" value="7" aria-label="Build the guard step by step"><div class="rail"><b></b></div><div id="ticks"></div></div>
+    <span class="hint">Drag to turn, scroll or pinch to zoom.<br>Tap a dot or a part to learn more.</span>
   </div>
   <div id="load"><span>Loading the full robot</span><i><b></b></i></div>
 </div>

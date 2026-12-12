@@ -2,6 +2,11 @@
 // The robot is the hub's full StarterBot model (every part from goBILDA's STEP, nothing decimated) plus the team's add-ons
 // from its Fusion assembly, loaded from the same files the hub uses. Only the old guards, sign cradles, posts and signs are
 // taken out; Eric's V27 guards go in their place. Phones get the hub's own light copy, as the hub does.
+//
+// How it works for the viewer:
+//   one scrubber at the foot builds the guard; dragging it moves every part and glides the camera with it, both ways
+//   hotspots on the finished guard fly the camera to that spot and open a card with what it is and something to do there
+//   any guard part can be clicked to name it
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -14,14 +19,14 @@ const stage = $('#stage'), canvas = $('#c');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 
-const FULL = { parts: [0, 1, 2, 3].map((i) => `/hub/model/starterbot-full.glb.gz.part${i}.bin`), bytes: 107308093, glb: 186775304 };
-const LITE = { parts: ['/hub/play/model/lite.glb.gz.bin'], bytes: 0 };
+const FULL = [0, 1, 2, 3].map((i) => `/hub/model/starterbot-full.glb.gz.part${i}.bin`);
+const LITE = ['/hub/play/model/lite.glb.gz.bin'];
 const ADDONS = PHONE ? '/hub/play/model/addons.glb.gz.bin' : '/hub/play/model/addons-full.glb.gz.bin';
 const GUARDS = new URL('./assets/v27.glb', import.meta.url).href;
 
 // ---------------------------------------------------------------- download
 const bar = $('#load i b'), loadTxt = $('#load span');
-const got = { n: 0, total: (PHONE ? 3427011 : FULL.bytes) + (PHONE ? 1944475 : 7076467) + 1382892 };
+const got = { n: 0, total: (PHONE ? 3427011 : 107308093) + (PHONE ? 1944475 : 7076467) + 1382892 };
 function tickLoad(n) { got.n += n; const p = Math.min(got.n / got.total, 0.999); bar.style.transform = `scaleX(${p})`; loadTxt.textContent = `Loading the full robot, ${(got.n / 1e6).toFixed(0)} of ${(got.total / 1e6).toFixed(0)} MB`; }
 async function fetchBytes(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(`${url} returned ${r.status}`);
@@ -38,7 +43,7 @@ async function gunzipParts(urls) {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const parse = (buf) => loader.parseAsync(buf, '');
 
-// ---------------------------------------------------------------- renderer and scene (the wrist viewer's white-page look)
+// ---------------------------------------------------------------- renderer and scene
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.setClearColor(0x000000, 0);
@@ -52,23 +57,20 @@ const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(-1.8, 1.
 scene.add(key, rim);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 30);
 
-// everything lives in the hub's frame: robot bottom centre at the origin, y up, front of the robot toward +z
 const world = new THREE.Group(); scene.add(world);
-const cadM = new THREE.Group(); world.add(cadM);                   // the CAD frame in metres (x right, y up, z = -CAD y)
+const cadM = new THREE.Group(); world.add(cadM);                   // CAD frame in metres (x right, y up, z = -CAD y), in the hub frame
 const cadMM = new THREE.Group(); cadMM.rotation.x = -Math.PI / 2; cadMM.scale.setScalar(0.001); cadM.add(cadMM);   // CAD millimetres, z up
 const cad = (x, y, z) => new THREE.Vector3(x / 1000, z / 1000, -y / 1000).add(cadM.position);
 
-// ---------------------------------------------------------------- section plane and the ghost look
+// ---------------------------------------------------------------- section plane, ghost look
 const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10);
 function cappable(m, cap) {
   m.clippingPlanes = [clip]; m.side = THREE.DoubleSide;
   const c = new THREE.Color(cap);
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.capColor = { value: c }; sh.fragmentShader = 'uniform vec3 capColor;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(!gl_FrontFacing){ gl_FragColor = vec4(capColor, 1.0); }'); };
+  m.onBeforeCompile = (sh) => { sh.uniforms.capColor = { value: c }; sh.fragmentShader = 'uniform vec3 capColor;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(!gl_FrontFacing){ gl_FragColor = vec4(capColor, 1.0); }'); };
   m.customProgramCacheKey = () => 'cap1';
   return m;
 }
-// the wrist viewer's x-ray: only the silhouette edges of the robot stay, so the guard parts read on their own
 const ghostMat = new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(0x24272c) }, amount: { value: 1 } },
   vertexShader: 'varying vec3 vN; varying vec3 vV;\n#include <clipping_planes_pars_vertex>\nvoid main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv;\n vec4 mvPosition = mv;\n#include <clipping_planes_vertex>\n}',
@@ -76,7 +78,7 @@ const ghostMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, clipping: true, clippingPlanes: [clip], side: THREE.DoubleSide,
 });
 
-// ---------------------------------------------------------------- the guard's own materials
+// ---------------------------------------------------------------- materials
 const phys = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.5, ...o });
 const MAT = {
   body: cappable(phys(0x2a2d31, { roughness: 0.58 }), 0x8b9197),
@@ -93,42 +95,39 @@ const MAT = {
   steel: cappable(new THREE.MeshStandardMaterial({ color: 0xb9bcc1, roughness: 0.28, metalness: 1 }), 0x777b80),
   nut: cappable(new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 1 }), 0x8a6d2c),
   dark: new THREE.MeshBasicMaterial({ color: 0x141516, clippingPlanes: [clip] }),
+  hot: cappable(new THREE.MeshStandardMaterial({ color: 0xe8f542, emissive: 0xe8f542, emissiveIntensity: 0.18, roughness: 0.5 }), 0xe8f542),
 };
 
-// ---------------------------------------------------------------- part bookkeeping
-// Every guard piece has a home, a place it comes from while it is put on (away), and a place in the pulled-apart view.
+// ---------------------------------------------------------------- parts: home, where they come from, where they go when pulled apart
 const items = [];
 function item(obj, away, apart, info = {}) {
-  const it = { obj, home: obj.position.clone(), away: obj.position.clone().add(away), apart: info.side === 'L' ? new THREE.Vector3() : apart.clone(), t: 0, from: 0, to: 0, start: 0, dur: 900, spin: info.spin || null, q0: obj.quaternion.clone(), ...info };
+  const it = { obj, home: obj.position.clone(), away0: away.clone(), away: obj.position.clone().add(away), apart: info.side === 'L' ? new THREE.Vector3() : apart.clone(), t: 0, from: 0, to: 0, start: 0, dur: 900, q0: obj.quaternion.clone(), spin: null, ...info };
   obj.visible = false; items.push(it); return it;
 }
 const P = {};
-let expl = 0, explGoal = 0;
-let now = 0;
+let expl = 0, explGoal = 0, now = 0;
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 function place(it) {
   const e = ease(it.t);
   it.obj.position.lerpVectors(it.away, it.home, e).addScaledVector(it.apart, expl);
   if (it.spin) it.obj.quaternion.copy(it.q0).multiply(new THREE.Quaternion().setFromAxisAngle(it.spin, (1 - e) * 24));
+  it.obj.visible = it.t > 0.001 && it.shown !== false;
 }
 function go(list, to, delay = 0, stagger = 0, dur) {
-  [].concat(list).filter(Boolean).forEach((it, i) => { it.from = it.t; it.to = to; it.start = now + delay + i * stagger; if (dur) it.dur = dur; if (to > 0) it.obj.visible = true; });
+  [].concat(list).filter(Boolean).forEach((it, i) => { it.from = it.t; it.to = to; it.start = now + delay + i * stagger; if (dur) it.dur = dur; });
 }
-function setNow(list, t) { [].concat(list).filter(Boolean).forEach((it) => { it.t = it.from = it.to = t; it.obj.visible = t > 0.001; place(it); }); }
+function setT(list, t) { [].concat(list).filter(Boolean).forEach((it) => { it.t = it.from = it.to = t; place(it); }); }
 function stepItems() {
   let busy = false;
   for (const it of items) {
-    if (it.t !== it.to && now >= it.start) {
-      const k = Math.min(1, (now - it.start) / (reduce ? 1 : it.dur)); it.t = it.from + (it.to - it.from) * k;
-      if (k >= 1) { it.t = it.to; if (it.t === 0) it.obj.visible = false; }
-      busy = true;
-    } else if (it.t !== it.to) busy = true;
+    if (it.t !== it.to) { busy = true; if (now >= it.start) { const k = Math.min(1, (now - it.start) / (reduce ? 1 : it.dur)); it.t = it.from + (it.to - it.from) * k; if (k >= 1) it.t = it.to; } }
     place(it);
   }
   return busy;
 }
 
-// ---------------------------------------------------------------- screws, in CAD mm
+// ---------------------------------------------------------------- screws (CAD mm)
 const SG = {
   head: new THREE.CylinderGeometry(3.5, 3.5, 4, 32).rotateZ(-Math.PI / 2).translate(-2, 0, 0),
   sock: new THREE.CylinderGeometry(1.6, 1.6, 0.4, 6).rotateZ(-Math.PI / 2).translate(-4.05, 0, 0),
@@ -146,24 +145,23 @@ const COLS = { front: [-205, -83, -35.7], rear: [11.7, 59, 181] };
 const ROWS = [50, -12];
 const POSTS = [[195, -32.9], [195, 36]];
 const XO = 228.56;
-// how far each layer moves out in the pulled-apart view (CAD mm, along +x on the right side)
 const APART = { body: 40, frame: 70, hidden: -40, plate: 120, screw: 175, nut: 40, post: [70, 60], sign: [70, 120] };
 const G = { hidden: [], frame: [], screws: [], nuts: [], postScrews: [] };
 function buildScrews() {
   for (const s of [1, -1]) {
     const S = s > 0 ? 'R' : 'L';
-    for (const [y, z] of HIDDEN) G.hidden.push(item(screw(V(s * 177.6, y, z), V(s, 0, 0), 12), V(-s * 45, 0, 0), V(s * APART.hidden, 0, 0), { side: S, half: y < 20 ? 'front' : 'rear', spin: V(1, 0, 0) }));
-    for (const [y, z] of FRAME) G.frame.push(item(screw(V(s * 188.2, y, z), V(-s, 0, 0), 16), V(s * 45, 0, 0), V(s * APART.frame, 0, 0), { side: S, spin: V(1, 0, 0) }));
+    for (const [y, z] of HIDDEN) G.hidden.push(item(screw(V(s * 177.6, y, z), V(s, 0, 0), 12), V(-s * 45, 0, 0), V(s * APART.hidden, 0, 0), { side: S, half: y < 20 ? 'front' : 'rear', spin: V(1, 0, 0), kind: 'hidden' }));
+    for (const [y, z] of FRAME) G.frame.push(item(screw(V(s * 188.2, y, z), V(-s, 0, 0), 16), V(s * 45, 0, 0), V(s * APART.frame, 0, 0), { side: S, spin: V(1, 0, 0), kind: 'frame' }));
     for (const half of ['front', 'rear']) for (const y of COLS[half]) for (const z of ROWS) {
-      G.screws.push(item(screw(V(s * (XO - 4.6), y, z), V(-s, 0, 0), 16), V(s * 55, 0, 0), V(s * APART.screw, 0, 0), { side: S, half, spin: V(1, 0, 0) }));
+      G.screws.push(item(screw(V(s * (XO - 4.6), y, z), V(-s, 0, 0), 16), V(s * 55, 0, 0), V(s * APART.screw, 0, 0), { side: S, half, spin: V(1, 0, 0), kind: 'screw' }));
       const n = new THREE.Mesh(SG.nut, MAT.nut); n.position.set(s * 212.2, y, z); cadMM.add(n);
-      G.nuts.push(item(n, V(0, 0, z > 0 ? 40 : -40), V(s * APART.nut, 0, 0), { side: S, half }));
+      G.nuts.push(item(n, V(0, 0, z > 0 ? 40 : -40), V(s * APART.nut, 0, 0), { side: S, half, kind: 'nut' }));
     }
-    for (const [kx, ky] of POSTS) G.postScrews.push(item(screw(V(s * kx, ky, 57), V(0, 0, -1), 16), V(0, 0, 80), V(s * APART.post[0], 0, APART.post[1] + 40), { side: S, spin: V(1, 0, 0) }));
+    for (const [kx, ky] of POSTS) G.postScrews.push(item(screw(V(s * kx, ky, 57), V(0, 0, -1), 16), V(0, 0, 80), V(s * APART.post[0], 0, APART.post[1] + 40), { side: S, spin: V(1, 0, 0), kind: 'postScrew' }));
   }
 }
 
-// ---------------------------------------------------------------- contact shadow (the wrist viewer's, drawn once per change)
+// ---------------------------------------------------------------- contact shadow
 const CS = { size: 1.6, res: PHONE ? 256 : 512, far: 0.4, blur: 2.6, darkness: 1.25, opacity: 0.55 };
 const csGroup = new THREE.Group(); csGroup.position.y = 0.0006; scene.add(csGroup);
 const rtA = new THREE.WebGLRenderTarget(CS.res, CS.res), rtB = new THREE.WebGLRenderTarget(CS.res, CS.res);
@@ -183,45 +181,69 @@ function drawShadow() {
   blur(CS.blur); blur(CS.blur * 0.4); renderer.setRenderTarget(null); renderer.localClippingEnabled = lc; csPlane.visible = true; csDirty = false;
 }
 
-// ---------------------------------------------------------------- camera: an orbit of our own (the page keeps the mouse wheel)
+// ---------------------------------------------------------------- camera: orbit of our own, flights between views
 const view = { theta: 0.95, phi: 1.2, radius: 1.1, target: new THREE.Vector3(0, 0.09, 0) };
 const goal = { theta: 0.95, phi: 1.2, radius: 1.1, target: new THREE.Vector3(0, 0.09, 0) };
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
-function aim(theta, phi, radius, target) { goal.theta = view.theta + ((((theta - view.theta) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; goal.phi = phi; goal.radius = radius; goal.target.copy(target); wake(); }
-let drag = null, spinHold = 0;
-// one finger or the mouse turns the robot; two fingers pinch to zoom; the mouse wheel or a trackpad pinch zooms on desktop
+const wrap = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+function fitK() { const a = camera.aspect; return a < 0.8 ? 2 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
+// views: [theta, phi, radius, target in CAD mm]
+const VIEWS = {
+  hero: [0.85, 1.2, 1.05, [0, 0, 70]],
+  rightLow: [1.15, 1.4, 0.74, [200, -40, 10]],
+  right: [1.45, 1.33, 0.8, [205, -10, 15]],
+  top: [1.02, 0.98, 0.78, [195, 0, 70]],
+  plate: [1.42, 1.38, 0.66, [215, -80, 20]],
+  wheel: [1.62, 1.42, 0.5, [215, 120, 5]],
+  joint: [1.05, 0.9, 0.42, [205, 20, 55]],
+  sign: [0.95, 1.05, 0.55, [205, 0, 110]],
+  hidden: [0.55, 1.25, 0.55, [185, -168, 10]],
+  apart: [1.18, 1.16, 1.15, [260, -10, 60]],
+  left: [-1.45, 1.33, 0.8, [-205, -10, 15]],
+};
+function viewParams(v) { const [th, ph, r, t] = VIEWS[v]; return { theta: th, phi: ph, radius: r * fitK(), target: cad(...t) }; }
+function aim(v) { const p = typeof v === 'string' ? viewParams(v) : v; goal.theta = wrap(view.theta, p.theta); goal.phi = p.phi; goal.radius = p.radius; goal.target.copy(p.target); wake(); }
+
+let drag = null, spinHold = 0, downAt = null;
 const ptrs = new Map(); let pinch = 0;
-const zoomTo = (r) => { goal.radius = Math.min(2.6, Math.max(0.22, r)); spinHold = performance.now() + 6000; wake(); };
+const zoomTo = (r) => { goal.radius = Math.min(2.6, Math.max(0.2, r)); spinHold = performance.now() + 8000; wake(); };
 const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); spinHold = Infinity;
-  if (ptrs.size === 2) { drag = null; pinch = spread(); } else if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY }; canvas.style.cursor = 'grabbing'; }
+  if (ptrs.size === 2) { drag = null; pinch = spread(); downAt = null; } else if (ptrs.size === 1) { followCam = false; drag = { x: e.clientX, y: e.clientY }; downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!ptrs.has(e.pointerId)) { hover(e); return; }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { if (e.pointerType !== 'touch') { const d = spread(); if (pinch > 0 && d > 0) zoomTo(goal.radius * (pinch / d)); pinch = d; } return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) { downAt = null; canvas.classList.add('grabbing'); }
   goal.theta -= dx * 0.008; goal.phi = Math.min(1.62, Math.max(0.2, goal.phi - dy * 0.006)); wake();
 });
-const endDrag = (e) => { ptrs.delete(e.pointerId); pinch = 0; if (ptrs.size === 1) { const [p] = ptrs.values(); drag = { x: p.x, y: p.y }; } else { drag = null; canvas.style.cursor = ''; spinHold = performance.now() + 6000; } };
+const endDrag = (e) => {
+  ptrs.delete(e.pointerId); pinch = 0;
+  if (e.type === 'pointerup' && downAt && performance.now() - downAt.t < 450) clickAt(e);
+  downAt = null; canvas.classList.remove('grabbing');
+  if (ptrs.size === 1) { const [p] = ptrs.values(); drag = { x: p.x, y: p.y }; } else { drag = null; spinHold = performance.now() + 8000; }
+};
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
-// on touch screens the page keeps one-finger vertical scrolling, so the pinch is read from touch events, which can stop the browser's own zoom
+canvas.addEventListener('pointerleave', () => setHover(null));
 let tpinch = 0; const tspread = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { tpinch = tspread(e.touches); drag = null; e.preventDefault(); } }, { passive: false });
+canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { tpinch = tspread(e.touches); drag = null; downAt = null; e.preventDefault(); } }, { passive: false });
 canvas.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { e.preventDefault(); const d = tspread(e.touches); if (tpinch > 0 && d > 0) zoomTo(goal.radius * (tpinch / d)); tpinch = d; } }, { passive: false });
 canvas.addEventListener('touchend', (e) => { if (e.touches.length < 2) tpinch = 0; });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; zoomTo(goal.radius * Math.exp(e.deltaY * k * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); followCam = false; const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; zoomTo(goal.radius * Math.exp(e.deltaY * k * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
 canvas.addEventListener('keydown', (e) => { const k = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key]; if (k) { goal.theta += k[0]; goal.phi = Math.min(1.62, Math.max(0.2, goal.phi + k[1])); e.preventDefault(); wake(); } });
-$('#zin').addEventListener('click', () => { goal.radius = Math.max(0.28, goal.radius * 0.8); wake(); });
-$('#zout').addEventListener('click', () => { goal.radius = Math.min(2.4, goal.radius * 1.25); wake(); });
+$('#zin').addEventListener('click', () => zoomTo(goal.radius * 0.8));
+$('#zout').addEventListener('click', () => zoomTo(goal.radius * 1.25));
 
-// ---------------------------------------------------------------- callouts (the wrist viewer's named parts with leader lines)
+// ---------------------------------------------------------------- callouts with leader lines
 const labels = $('#labels'), lsvg = $('#labels svg'); const NSV = 'http://www.w3.org/2000/svg';
 let tags = [];
 function setTags(list) {
   for (const t of tags) { t.p.remove(); t.l.remove(); t.c.remove(); } tags = [];
   for (const [title, line, at, mine] of list) {
-    const p = document.createElement('p'); p.innerHTML = `<b></b><span></span>`; p.firstChild.textContent = title; p.lastChild.textContent = line; if (mine) p.className = 'mine'; labels.append(p);
+    const p = document.createElement('p'); p.innerHTML = '<b></b><span></span>'; p.firstChild.textContent = title; p.lastChild.textContent = line; if (mine) p.className = 'mine'; labels.append(p);
     const l = document.createElementNS(NSV, 'line'), c = document.createElementNS(NSV, 'circle'); c.setAttribute('r', '2.6'); lsvg.append(l, c);
     tags.push({ p, l, c, at });
   }
@@ -229,7 +251,8 @@ function setTags(list) {
 const tv = new THREE.Vector3();
 function placeTags(W, H) {
   if (!tags.length) return;
-  const narrow = W < 640, x0 = W - (narrow ? 128 : 230), gap = narrow ? 30 : 44, top = 70, bot = H - (narrow ? 150 : 110);
+  const narrow = W < 640;
+  const x0 = W - (narrow ? 128 : 230), gap = narrow ? 30 : 44, top = 90, bot = H - (narrow ? 190 : 150);
   const ys = tags.map((t) => { tv.copy(typeof t.at === 'function' ? t.at() : t.at); tv.project(camera); t.x = (tv.x * 0.5 + 0.5) * W; t.y = (-tv.y * 0.5 + 0.5) * H; return t.y; });
   const order = tags.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
   const ly = order.map((i) => Math.max(top, ys[i]));
@@ -242,162 +265,254 @@ function placeTags(W, H) {
     t.c.setAttribute('cx', t.x); t.c.setAttribute('cy', t.y);
   });
 }
-const centerOf = (obj) => () => new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
-const pointOn = (obj, fx, fy, fz) => () => { const b = new THREE.Box3().setFromObject(obj); return new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * fx, b.min.y + (b.max.y - b.min.y) * fy, b.min.z + (b.max.z - b.min.z) * fz); };
+const boxPoint = (obj, fx, fy, fz) => () => { const b = new THREE.Box3().setFromObject(obj); return new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * fx, b.min.y + (b.max.y - b.min.y) * fy, b.min.z + (b.max.z - b.min.z) * fz); };
+const wpos = (obj) => () => obj.getWorldPosition(new THREE.Vector3());
 
-// ---------------------------------------------------------------- robot look: real colours, or ghosted
+// ---------------------------------------------------------------- robot look
 let robotMeshes = [];
-let ghost = 0, ghostGoal = 0;
-function setGhost(on) {
-  ghostGoal = on ? 1 : 0;
-  for (const m of robotMeshes) m.material = on ? ghostMat : m.userData.real;
-  csDirty = true; wake();
-}
+function setGhost(on) { for (const m of robotMeshes) m.material = on ? ghostMat : m.userData.real; csDirty = true; wake(); }
 
-// ---------------------------------------------------------------- states
+// ---------------------------------------------------------------- lookups
 const it = (n) => items.find((x) => x.obj.name === n);
 const S2 = ['R', 'L'];
-const bodies = (h) => S2.map((s) => it(`body_${h}_${s}`));
-const plates = (h) => S2.map((s) => it(`plate_${h}_${s}`));
 const lts = (h, s) => ['black', 'white', 'yellow', 'blue'].map((c) => it(`lt_${h}_${s}_${c}`)).filter(Boolean);
 const dmg = () => ['dmg_front_R', 'dmg_rear_R', 'dmgwear_front_R', 'dmgwear_rear_R'].map(it);
 const posts = () => items.filter((x) => /^post\d/.test(x.obj.name));
 const signs = () => items.filter((x) => /^sign_/.test(x.obj.name));
-const pick = (list, f) => list.filter(f);
 let style = 'plate';
-function platesFor(h, s) { return style === 'lt' ? lts(h, s) : [it(`plate_${h}_${s}`)]; }
-function allPlateItems() { return items.filter((x) => /^(plate|lt|dmg|dmgwear)_/.test(x.obj.name)); }
+function plateSet(h, s) { return style === 'lt' ? lts(h, s) : [it(`plate_${h}_${s}`)]; }
 
-function built(n, quick) {
-  const f = quick ? (l, t) => setNow(l, t) : go;
-  const want = (k) => (k <= n ? 1 : 0);
-  f(bodies('front'), want(1), 0, 0, 900); f(pick(G.hidden, (x) => x.half === 'front'), want(1), want(1) ? 650 : 0, 90, 700);
-  f(bodies('rear'), want(2), 0, 0, 900); f(pick(G.hidden, (x) => x.half === 'rear'), want(2), want(2) ? 650 : 0, 90, 700);
-  f(G.frame, want(3), 0, 70, 700);
-  for (const x of allPlateItems()) { const [, h, s] = x.obj.name.match(/_(front|rear)_(R|L)/) || []; const mine = platesFor(h, s).includes(x); f(x, mine ? want(4) : 0, mine && h === 'rear' && !quick ? 250 : 0, 0, 900); }
-  f(G.screws, want(5), 0, 22, 650); f(G.nuts, want(5), 0, 22, 450);
-  f(posts(), want(6), 0, 90, 800); f(G.postScrews, want(6), want(6) ? 600 : 0, 90, 600);
-  f(signs(), want(7), 0, 0, 900);
-}
-
-const VIEWS = {
-  hero: [0.95, 1.18, 1.05, [0, 0.085, 0]],
-  right: [1.42, 1.32, 0.82, [0.2, 0.06, -0.01]],
-  rightLow: [1.12, 1.42, 0.78, [0.2, 0.05, 0.03]],
-  left: [-1.42, 1.32, 0.82, [-0.2, 0.06, -0.01]],
-  apart: [1.18, 1.16, 1.12, [0.24, 0.08, 0.0]],
-  top: [1.0, 0.95, 0.85, [0.19, 0.11, 0.0]],
-};
-function viewTo(v) { const [th, ph, r, t] = VIEWS[v]; aim(th, ph, r * fitK(), new THREE.Vector3(...t).add(new THREE.Vector3(0, 0, 0))); }
-function fitK() { const a = camera.aspect; return a < 0.8 ? 2 : a < 1.15 ? 1.5 : a < 1.5 ? 1.2 : 1.05; }
-
-const BUILD = [
-  ['The robot as it drives today', 'The hub’s robot with the team’s add-ons, minus the old guards. The mecanum wheels sit right at the edge of the frame, so the first thing another robot hits is a wheel.', 'hero'],
-  ['Front body half', 'Slides onto the side channel and wraps both wheel bays with 3.2 mm of air around the tyre. Two M4 × 12 screws come in from inside the channel, into nuts hidden in the body wall.', 'rightLow'],
-  ['Rear body half', 'Locks to the front half with a dovetail, so the two act like one long part but each fits a 256 mm print bed. Two more hidden screws hold it.', 'right'],
-  ['Frame bolts', 'Four M4 × 16 bolts go into the side channel’s own holes. Their heads end up under the plates, so nothing sticks out to snag.', 'right'],
-  ['Outer plates', 'The part that takes the hits. They seat on the body with a 0.3 mm gap, wrap the front and rear ends, and cover the wheels. Their seam sits 32 mm away from the body joint.', 'right'],
-  ['Plate screws', 'Twelve flush M4 × 16 cap screws per side bite into lock nuts trapped in the body. These are the only screws you touch to change a plate.', 'right'],
-  ['Number plate posts', 'Two posts per side drop into 16.4 mm sockets, one M4 screw each. A bent post is a small reprint, not a new guard.', 'top'],
-  ['Number plate', 'The team number goes back on the posts, 6 mm higher than before. Both sides together: 4 bodies, 4 plates, 4 posts, 44 screws.', 'hero'],
+// ---------------------------------------------------------------- the build scrubber: one number from 0 (bare robot) to 7 (finished)
+const STEPS = [
+  { name: 'Bare robot', line: 'The hub’s robot with the team’s add-ons. The mecanum wheels sit right at the edge of the frame, so a wheel is the first thing another robot hits.', view: 'hero' },
+  { name: 'Front body', line: 'Slides onto the side channel and wraps both wheel bays, 3.2 mm clear of the tyre. Two M4 screws come in from inside the channel.', view: 'rightLow', tag: () => ['Front body half', '241 mm, 4 walls of PETG', boxPoint(P.body_front_R, 1, 0.8, 0.35), 1] },
+  { name: 'Rear body', line: 'Locks to the front half with a dovetail, so each half fits a 256 mm print bed but they act as one part.', view: 'right', tag: () => ['Rear body half', 'Dovetails into the front half', boxPoint(P.body_rear_R, 1, 0.8, 0.6), 1] },
+  { name: 'Frame bolts', line: 'Four M4 × 16 bolts into the side channel’s own holes. The heads end up under the plates, so nothing sticks out to snag.', view: 'right', tag: () => ['Frame bolts', '4 × M4 × 16 per side', wpos(G.frame[0].obj), 1] },
+  { name: 'Outer plates', line: 'The part that takes the hits. They seat on the body with a 0.3 mm gap and cover the wheels from outside.', view: 'right', tag: () => ['Outer plates', 'Replaceable, 12 screws a side', boxPoint(P[style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'], 1, 0.7, 0.4), 1] },
+  { name: 'Plate screws', line: 'Twelve flush cap screws per side into lock nuts trapped in the body. These are the only screws you touch to change a plate.', view: 'right', tag: () => ['Plate screws', '12 × M4 × 16, flush', wpos(G.screws[0].obj), 1] },
+  { name: 'Posts', line: 'Two posts per side drop into sockets on top of the body, one screw each. A bent post is a small reprint.', view: 'top', tag: () => ['Number plate posts', '16 mm square, 16.4 mm sockets', boxPoint(P.post2_R, 0.5, 1, 0.5), 1] },
+  { name: 'Number plate', line: 'The team number goes back on, 6 mm higher than before. Both sides: 4 bodies, 4 plates, 4 posts, 44 screws.', view: 'hero', tag: () => ['Number plate', 'Same spot, 6 mm higher', boxPoint(P.sign_plate_R, 0.6, 0.9, 0.5), 0] },
 ];
-const SWAP = [
-  ['After a hard match', 'Scuffs along the plates, a crack running out from a screw hole, a cracked edge over the rear wheel and a chipped front corner. The body underneath is untouched, because the plates took the hit.', 'rightLow'],
-  ['Twelve screws out', 'Back out the twelve cap screws on that side. The lock nuts stay trapped in the body, so nothing falls into the robot.', 'right'],
-  ['Old plates off', 'The plates lift straight off. Wheels, bodies, posts and the number plate all stay where they are.', 'right'],
-  ['Fresh plates on', 'New plates seat on the body and the same twelve screws go back in. A spare set in the pit turns a cracked guard into a few minutes of work.', 'right'],
+function stepOf(x) {
+  const n = x.obj.name, k = x.kind;
+  if (n && n.startsWith('body_front')) return 1; if (n && n.startsWith('body_rear')) return 2;
+  if (k === 'hidden') return x.half === 'front' ? 1 : 2; if (k === 'frame') return 3;
+  if (n && /^(plate|lt)_/.test(n)) return 4; if (k === 'screw' || k === 'nut') return 5;
+  if ((n && n.startsWith('post')) || k === 'postScrew') return 6; if (n && n.startsWith('sign')) return 7;
+  return 0;
+}
+let scrub = 7, scrubGoal = 7, playing = false;
+function partT(x, s) {
+  const k = x.step; if (!k) return 0;
+  let u = clamp01(s - (k - 1));
+  if (x.order != null && x.count > 1) { const st = 0.55 / x.count; u = clamp01((u - x.order * st) / (1 - 0.55)); }
+  else if (x.lag) u = clamp01((u - x.lag) / (1 - x.lag));
+  return u;
+}
+function applyScrub(s) {
+  for (const x of items) {
+    if (!x.step) continue;
+    if (/^(plate|lt)_/.test(x.obj.name)) { const [, h, sd] = x.obj.name.match(/_(front|rear)_(R|L)/); if (!plateSet(h, sd).includes(x)) { x.t = x.to = 0; place(x); continue; } }
+    x.t = x.to = x.from = partT(x, s); place(x);
+  }
+  for (const x of dmg()) { x.t = x.to = 0; place(x); }
+  csDirty = true;
+}
+function camAt(s) {
+  const i = Math.min(STEPS.length - 2, Math.floor(s)), f = ease(clamp01(s - i));
+  const a = viewParams(STEPS[i].view), b = viewParams(STEPS[i + 1].view);
+  return { theta: a.theta + (wrap(a.theta, b.theta) - a.theta) * f, phi: a.phi + (b.phi - a.phi) * f, radius: a.radius + (b.radius - a.radius) * f, target: a.target.clone().lerp(b.target, f) };
+}
+const range = $('#scrub'), stepName = $('#stepname'), stepLine = $('#stepline'), playBtn = $('#play');
+const ticks = $('#ticks');
+ticks.innerHTML = STEPS.map((st, i) => `<button type="button" data-i="${i}"><i></i><span>${st.name}</span></button>`).join('');
+ticks.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { closeCard(); stopPlay(); scrubGoal = +b.dataset.i; followCam = true; wake(); }));
+let followCam = true, lastStep = -1;
+range.addEventListener('input', () => { closeCard(); stopPlay(); scrub = scrubGoal = +range.value; followCam = true; wake(); });
+function showStep(s) {
+  const i = Math.round(s);
+  range.value = s.toFixed(3); stage.style.setProperty('--prog', (s / 7 * 100).toFixed(2) + '%');
+  ticks.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('done', k <= s + 0.001); b.setAttribute('aria-current', String(k === i)); });
+  if (i !== lastStep) {
+    lastStep = i; stepName.textContent = STEPS[i].name; stepLine.textContent = STEPS[i].line;
+    if (!cardOpen) setTags(STEPS[i].tag && Math.abs(s - i) < 0.5 ? [STEPS[i].tag()] : []);
+  }
+  pinsEl.classList.toggle('on', s > 6.98 && !cardOpen && !playing);
+}
+function stopPlay() { playing = false; playBtn.textContent = 'Play'; playBtn.setAttribute('aria-label', 'Play the build'); }
+playBtn.addEventListener('click', () => {
+  if (playing) { stopPlay(); scrubGoal = scrub; return; }
+  closeCard(); followCam = true;
+  if (scrub > 6.98) { scrub = 0; applyScrub(0); }
+  playing = true; playBtn.textContent = 'Pause'; scrubGoal = 7; wake();
+});
+
+// ---------------------------------------------------------------- hotspots and the card
+const pinsEl = $('#pins'), card = $('#card'), cardTitle = $('#cardtitle'), cardText = $('#cardtext'), cardActs = $('#cardacts'), cardExtra = $('#cardextra');
+let cardOpen = null;
+const PINS = [
+  { id: 'plate', label: 'Outer plates', at: () => cad(229, -110, 32) },
+  { id: 'wheel', label: 'Wheel cover', at: () => cad(229, 120, 0) },
+  { id: 'joint', label: 'Dovetail joint', at: () => cad(208, 20, 62) },
+  { id: 'sign', label: 'Number plate', at: () => cad(215, 0, 140) },
+  { id: 'hidden', label: 'Hidden screws', at: () => cad(229, -168, -10) },
 ];
-let mode = 'build', step = 0, timer = 0;
-const spec = $('#spec'), ttl = $('#ttl'), cap = $('#cap'), cnt = $('#cnt');
-function say(t, c, n) { ttl.textContent = t; cap.textContent = c; cnt.textContent = n || ''; }
-function setSteps(list, i) {
-  step = Math.max(0, Math.min(list.length - 1, i));
-  const [t, c, v] = list[step]; say(t, c, `${step + 1} / ${list.length}`); viewTo(v);
-  $('#prev').disabled = step === 0; $('#next').disabled = step === list.length - 1;
+pinsEl.innerHTML = PINS.map((p) => `<button type="button" data-pin="${p.id}"><i></i><span>${p.label}</span></button>`).join('');
+pinsEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openCard(b.dataset.pin)));
+function placePins(W, H) {
+  if (!pinsEl.classList.contains('on')) return;
+  pinsEl.querySelectorAll('button').forEach((b, i) => {
+    tv.copy(PINS[i].at()).project(camera); const x = (tv.x * 0.5 + 0.5) * W, y = (-tv.y * 0.5 + 0.5) * H;
+    b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.style.visibility = tv.z < 1 && x > 10 && x < W - 10 && y > 60 && y < H - 120 ? '' : 'hidden';
+  });
 }
-function swapState(n) {
-  const fresh = [it('plate_front_R'), it('plate_rear_R')];
-  const scr = pick(G.screws, (x) => x.side === 'R');
-  const d = dmg();
-  if (n === 0) { built(7, true); setNow(fresh, 0); setNow(d, 1); setNow(scr, 1); d.forEach((x) => x.away.copy(x.home).add(new THREE.Vector3(0.075, 0, 0))); }
-  if (n === 1) { setNow(fresh, 0); setNow(d, 1); go(scr, 0, 0, 45, 700); }
-  if (n === 2) { setNow(scr, 0); setNow(fresh, 0); d.forEach((x) => x.away.copy(x.home).add(new THREE.Vector3(0.2, 0.09, 0.04))); go(d, 0, 0, 0, 1100); }
-  if (n === 3) { setNow(d, 0); go(fresh, 1, 0, 200, 1000); go(scr, 1, 1200, 40, 650); }
-}
-const RUN = {
-  build: { list: BUILD, enter() { setGhost(false); explGoal = 0; setTags([]); built(0, true); }, step(i) { built(i); } },
-  swap: { list: SWAP, enter() { setGhost(false); explGoal = 0; setTags([]); style = 'plate'; markStyle(); }, step(i) { swapState(i); } },
+// what each hotspot says, and what you can do there
+const CARDS = {
+  plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Each one is held by six cap screws into lock nuts trapped in the body, and the plate seam sits 32 mm away from the body joint so no crack can run straight through.', view: 'plate',
+    acts: [['Swap a cracked plate', () => runSwap()], ['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
+  wheel: { title: 'Wheel cover', text: 'Over each wheel the plate thins to a 1.2 mm cover so the guard stays inside the 18 inch limit. Cut through it to see the clearances around a spinning wheel.', view: 'wheel',
+    acts: [['Cut through the wheel', () => toggleCut()]] },
+  joint: { title: 'Dovetail joint', text: 'The front and rear body halves lock together with a dovetail 20 mm behind the robot’s centre. Each half fits a 256 mm print bed, and together they act as one long part. Pull the whole guard apart to see every piece.', view: 'joint',
+    acts: [['Pull the guard apart', () => toggleApart()]] },
+  sign: { title: 'Number plate', text: 'The team number rides on two posts per side that drop into 16.4 mm sockets on top of the body, one M4 screw each. It sits 6 mm higher than before, in the same spot the judges expect.', view: 'sign',
+    acts: [['Lift it off', () => toggleLift()]] },
+  hidden: { title: 'Hidden screws', text: 'Behind each wheel, M4 × 12 screws go in from inside the side channel into nuts dropped into slots in the body wall. Four frame bolts sit under the plates. From outside you never see any of them.', view: 'hidden',
+    acts: [['See through the robot', () => toggleSee()]] },
 };
-function setMode(m) {
-  clearInterval(timer); timer = 0; $('#play').textContent = 'Play';
-  mode = m; clip.constant = 10;
-  stage.dataset.mode = m;
-  document.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
-  if (RUN[m]) { RUN[m].enter(); RUN[m].step(0); setSteps(RUN[m].list, 0); }
-  if (m === 'build') { const L = BUILD.length - 1; built(L, true); setSteps(BUILD, L); }   // the guard starts finished, number plate on; Play walks through it
-  if (m === 'apart') {
-    built(7, true); setGhost(true); explGoal = 1;
-    say('The guard, pulled apart', 'Every part of the right side guard, in the order it goes on. The robot fades back to an outline so the guard reads on its own.');
-    const r = (n) => P[n];
-    setTags([
-      ['Outer plates', 'Take the hits, swap in minutes', pointOn(r(style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'), 1, 0.75, 0.3), 1],
-      ['Plate screws', '12 × M4 × 16, flush', () => G.screws.find((x) => x.side === 'R' && x.half === 'front').obj.getWorldPosition(new THREE.Vector3()), 1],
-      ['Number plate', 'Same spot, 6 mm higher', pointOn(r('sign_plate_R'), 0.5, 0.9, 0.5), 0],
-      ['Posts', 'Drop into 16.4 mm sockets', centerOf(r('post2_R')), 1],
-      ['Body halves', 'Dovetailed, one per print bed', pointOn(r('body_front_R'), 1, 0.85, 0.35), 1],
-      ['Frame bolts', '4 × M4 × 16 into the channel', () => G.frame.find((x) => x.side === 'R').obj.getWorldPosition(new THREE.Vector3()), 1],
-      ['Hidden screws', '4 × M4 × 12 from inside the channel', () => G.hidden.find((x) => x.side === 'R').obj.getWorldPosition(new THREE.Vector3()), 1],
-    ]);
-    viewTo('apart');
-  }
-  if (m === 'section') {
-    built(7, true); setGhost(false); explGoal = 0; setCut(CUT.y, true);
-    say('Cut it open', 'Slide the cut along the robot. Coloured faces are where the cut passes through a part. The tight spots are over the wheels, where the cover must clear a spinning tyre and stay inside the 18 inch limit.');
-  }
-  if (m !== 'section') { if (m !== 'apart') setTags([]); }
-  wake();
+const PART_INFO = {
+  body_front: ['Front body half', 'Wraps both wheel bays and carries the posts. 241 × 42 × 86 mm.'],
+  body_rear: ['Rear body half', 'Dovetails into the front half. 172 × 41 × 86 mm.'],
+  plate_front: ['Front outer plate', 'Covers the front wheel and wraps the front end. 203 mm long, six screws.'],
+  plate_rear: ['Rear outer plate', 'Covers the rear wheel and wraps the rear end. 208 mm long, six screws.'],
+  lt_front: ['Front lightning plate', 'Black plate with white, yellow and blue art set 0.6 mm into the face.'],
+  lt_rear: ['Rear lightning plate', 'Black plate with white, yellow and blue art set 0.6 mm into the face.'],
+  post: ['Number plate post', '16 × 16 × 34 mm, drops into a 16.4 mm socket, one M4 screw from the top.'],
+  sign: ['Number plate', 'The team’s 37690 plate, 6 mm higher than before.'],
+  screw: ['Plate screw', 'M4 × 16 cap screw, flush in a 7.9 mm counterbore. Twelve per side.'],
+  frame: ['Frame bolt', 'M4 × 16 into the side channel’s own holes. Four per side.'],
+  hidden: ['Hidden screw', 'M4 × 12 from inside the channel, behind the wheel. Four per side.'],
+  nut: ['Lock nut', 'Trapped in the body, so it never falls into the robot.'],
+  postScrew: ['Post screw', 'M4 × 16 from the top of the post into the body.'],
+};
+function openCard(id, extra) {
+  const c = CARDS[id]; resetSub(); cardOpen = id; stopPlay();
+  cardTitle.textContent = c.title; cardText.textContent = c.text; cardExtra.textContent = ''; cardExtra.hidden = true;
+  cardActs.innerHTML = ''; c.acts.forEach(([label, fn], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (i === 0) b.className = 'run'; b.addEventListener('click', () => { fn(); markActs(); }); cardActs.append(b); });
+  card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; aim(c.view); showStep(scrub); markActs();
 }
-// section
-const CUT = { y: -144 };
-function setCut(y, fly) {
-  CUT.y = y; clip.constant = cadM.position.z - y / 1000;   // the plane keeps z <= constant: the part of the robot behind the cut
-  $('#cutv').textContent = `${Math.round(y)} mm`;
+function openPart(x) {
+  const n = x.obj.name || '';
+  const key = !n ? x.kind : /^post/.test(n) ? 'post' : /^sign/.test(n) ? 'sign' : n.replace(/^dmg(wear)?_/, 'plate_').split('_').slice(0, 2).join('_');
+  const info = PART_INFO[key] || ['Guard part', ''];
+  resetSub(); cardOpen = 'part'; stopPlay();
+  cardTitle.textContent = info[0]; cardText.textContent = info[1]; cardExtra.hidden = true; cardActs.innerHTML = '';
+  card.hidden = false; stage.classList.add('carded'); setTags([]); followCam = false; select(x);
+  const b = new THREE.Box3().setFromObject(x.obj), c = b.getCenter(new THREE.Vector3());
+  aim({ theta: view.theta, phi: view.phi, radius: Math.max(0.36, Math.min(goal.radius, 0.7)) * fitK(), target: c }); showStep(scrub);
+}
+function closeCard() { if (!cardOpen) return; resetSub(); cardOpen = null; card.hidden = true; stage.classList.remove('carded'); select(null); lastStep = -1; showStep(scrub); }
+$('#cardclose').addEventListener('click', () => { closeCard(); aim('hero'); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && cardOpen) { closeCard(); aim('hero'); } });
+
+// sub-actions, each a toggle that resetSub() undoes
+const sub = { swap: false, cut: false, apart: false, lift: false, see: false };
+function markActs() {
+  const on = { 'Cut through the wheel': sub.cut, 'Pull the guard apart': sub.apart, 'Lift it off': sub.lift, 'See through the robot': sub.see, 'Lightning version': style === 'lt' };
+  cardActs.querySelectorAll('button').forEach((b) => { if (b.textContent in on || b.dataset.k) b.setAttribute('aria-pressed', String(!!on[b.textContent])); });
+}
+function resetSub() {
+  if (sub.cut) { clip.constant = 10; $('#cutbox').hidden = true; }
+  if (sub.apart) { explGoal = 0; setGhost(false); }
+  if (sub.lift) go(signs().concat(posts(), G.postScrews), 1, 0, 0, 700);
+  if (sub.see) { setGhost(false); for (const x of G.hidden.concat(G.frame)) x.obj.children[0].material = x.obj.children[1].material = MAT.steel; }
+  if (sub.swap) { clearTimeout(swapTimer); applyScrub(7); }
+  for (const k in sub) sub[k] = false; setTags([]);
+}
+function toggleCut() {
+  if (sub.cut) { resetSub(); aim('wheel'); return; }
+  sub.cut = true; $('#cutbox').hidden = false; $('#cut').value = 120; setCut(120);
+}
+const CUT = { y: 120 };
+function setCut(y) {
+  CUT.y = y; clip.constant = cadM.position.z - y / 1000; $('#cutv').textContent = `${Math.round(y)} mm`;
   const near = (c) => Math.abs(y - c) < 14;
   if (near(-144) || near(120)) setTags([
-    ['3.2 mm', 'Around the tyre', cad(205, y, 56), 0],
-    ['About 1.2 to 1.5 mm', 'Wheel to the 1.2 mm cover', cad(227.5, y, -6), 0],
-    ['4 mm', 'Behind the wheel', cad(184, y, -30), 0],
-    ['0.3 mm', 'Plate seat on the body', cad(221.5, y, 61.5), 0],
-  ]);
-  else setTags([['Outer plate', 'Orange', cad(226, y, 30), 1], ['Body half', 'Charcoal', cad(200, y, 20), 1], ['Side channel', 'goBILDA', cad(170, y, 10), 0]]);
-  if (fly) aim(0.38, 1.38, 0.62 * fitK(), cad(205, y, 10));
-  wake();
+    ['3.2 mm', 'Around the tyre', cad(205, y, 56), 0], ['About 1.2 to 1.5 mm', 'Wheel to the 1.2 mm cover', cad(227.5, y, -6), 0],
+    ['4 mm', 'Behind the wheel', cad(184, y, -30), 0], ['0.3 mm', 'Plate seat on the body', cad(221.5, y, 61.5), 0]]);
+  else setTags([['Outer plate', 'Takes the hits', cad(226, y, 30), 1], ['Body half', 'Carries everything', cad(200, y, 20), 1], ['Side channel', 'goBILDA frame', cad(170, y, 10), 0]]);
+  aim({ theta: 0.36 + (y > 0 ? 0 : 0), phi: 1.38, radius: 0.6 * fitK(), target: cad(205, y, 10) });
 }
-function markStyle() { document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === style))); }
+$('#cut').addEventListener('input', (e) => setCut(+e.target.value));
+function toggleApart() {
+  if (sub.apart) { resetSub(); aim('joint'); return; }
+  sub.apart = true; explGoal = 1; setGhost(true); aim('apart');
+  setTags([
+    ['Outer plates', 'Take the hits, swap in minutes', boxPoint(P[style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'], 1, 0.75, 0.3), 1],
+    ['Plate screws', '12 × M4 × 16, flush', wpos(G.screws.find((x) => x.side === 'R' && x.half === 'front').obj), 1],
+    ['Number plate', 'Same spot, 6 mm higher', boxPoint(P.sign_plate_R, 0.5, 0.9, 0.5), 0],
+    ['Posts', 'Drop into 16.4 mm sockets', boxPoint(P.post2_R, 0.5, 0.5, 0.5), 1],
+    ['Body halves', 'Dovetailed, one per print bed', boxPoint(P.body_front_R, 1, 0.85, 0.35), 1],
+    ['Frame bolts', '4 × M4 × 16 into the channel', wpos(G.frame.find((x) => x.side === 'R').obj), 1],
+    ['Hidden screws', '4 × M4 × 12 from inside the channel', wpos(G.hidden.find((x) => x.side === 'R').obj), 1],
+  ]);
+}
+function toggleLift() {
+  if (sub.lift) { resetSub(); return; }
+  sub.lift = true; go(signs(), 0.25, 0, 0, 800); go(posts(), 0.35, 250, 60, 800); go(G.postScrews, 0.2, 0, 60, 600);
+  setTags([['Posts', 'Drop into 16.4 mm sockets', boxPoint(P.post2_R, 0.5, 0.3, 0.5), 1], ['Number plate', 'Rides on the posts', boxPoint(P.sign_plate_R, 0.6, 0.9, 0.5), 0]]);
+}
+function toggleSee() {
+  if (sub.see) { resetSub(); return; }
+  sub.see = true; setGhost(true);
+  for (const x of G.hidden.concat(G.frame)) x.obj.children[0].material = x.obj.children[1].material = MAT.hot;
+  setTags([['Hidden screws', 'From inside the channel, behind the wheel', wpos(G.hidden.find((x) => x.side === 'R' && x.half === 'front').obj), 1], ['Frame bolts', 'Under the plates', wpos(G.frame.find((x) => x.side === 'R').obj), 1]]);
+  aim({ theta: 0.75, phi: 1.2, radius: 0.85 * fitK(), target: cad(190, -40, 15) });
+}
+// the cracked plate swap, played as a short sequence in the card
+let swapTimer = 0;
+const SWAP = [
+  ['After a hard match', 'Scuffs, a crack running out from a screw hole, a cracked edge over the rear wheel and a chipped front corner. The body underneath is untouched.'],
+  ['Twelve screws out', 'The lock nuts stay trapped in the body, so nothing falls into the robot.'],
+  ['Old plates off', 'They lift straight off. Wheels, bodies, posts and the number plate stay put.'],
+  ['Fresh plates on', 'New plates seat on the body and the same twelve screws go back in. A spare set in the pit turns a cracked guard into a few minutes of work.'],
+];
+function runSwap() {
+  resetSub(); sub.swap = true; if (style !== 'plate') setStyle('plate');
+  const fresh = [it('plate_front_R'), it('plate_rear_R')], scr = G.screws.filter((x) => x.side === 'R'), d = dmg();
+  const say = (i) => { cardExtra.hidden = false; cardExtra.innerHTML = '<b></b><span></span>'; cardExtra.firstChild.textContent = SWAP[i][0]; cardExtra.lastChild.textContent = SWAP[i][1]; };
+  setT(fresh, 0); d.forEach((x) => x.away.copy(x.home).add(new THREE.Vector3(0.075, 0, 0))); setT(d, 1); setT(scr, 1); say(0); aim('rightLow');
+  setTags([['Cracks and scuffs', 'From other robots, all match', boxPoint(P.dmg_front_R, 1, 0.6, 0.55), 0]]);
+  const seq = [
+    [2600, () => { setTags([]); say(1); aim('right'); go(scr, 0, 0, 45, 700); }],
+    [2200, () => { say(2); d.forEach((x) => x.away.copy(x.home).add(new THREE.Vector3(0.2, 0.09, 0.04))); go(d, 0, 0, 0, 1100); }],
+    [1700, () => { say(3); go(fresh, 1, 0, 200, 1000); go(scr, 1, 1200, 40, 650); }],
+  ];
+  let i = 0; const next = () => { if (i >= seq.length || !sub.swap) return; const [wait, fn] = seq[i++]; swapTimer = setTimeout(() => { fn(); wake(); next(); }, wait); };
+  next(); wake();
+}
 function setStyle(s) {
-  style = s; markStyle();
-  if (mode === 'swap') setMode('build');
-  for (const h of ['front', 'rear']) for (const sd of S2) { const showOrange = s === 'plate'; setNow(it(`plate_${h}_${sd}`), showOrange ? 1 : 0); setNow(lts(h, sd), showOrange ? 0 : 1); }
-  setNow(dmg(), 0);
-  if (mode === 'build') { setSteps(BUILD, 7); built(7, true); }
-  if (mode === 'apart') setMode('apart');
-  if (s === 'lt') { say('Lightning plates', 'A drop-in set of outer plates in four colours: a black plate, white KILOWATT, yellow CHAOS and bolts, blue electricity. The art is 0.6 mm deep and prints face down, so the colours land in the first three layers.'); if (mode !== 'apart') viewTo('right'); }
+  style = s; document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === s)));
+  applyScrub(scrub); lastStep = -1; showStep(scrub);
+  if (s === 'lt' && !cardOpen) aim('right');
   csDirty = true; wake();
 }
-document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m)));
-document.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => setStyle(b.dataset.s)));
-document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => viewTo(b.dataset.v)));
-$('#prev').addEventListener('click', () => { stopPlay(); const r = RUN[mode]; if (r) { setSteps(r.list, step - 1); r.step(step); } });
-$('#next').addEventListener('click', () => { stopPlay(); const r = RUN[mode]; if (r) { setSteps(r.list, step + 1); r.step(step); } });
-function stopPlay() { clearInterval(timer); timer = 0; $('#play').textContent = 'Play'; }
-$('#play').addEventListener('click', () => {
-  const r = RUN[mode]; if (!r) return; if (timer) return stopPlay();
-  if (step >= r.list.length - 1) { setSteps(r.list, 0); r.step(0); }
-  $('#play').textContent = 'Pause';
-  timer = setInterval(() => { if (step >= r.list.length - 1) return stopPlay(); setSteps(r.list, step + 1); r.step(step); wake(); }, 3300);
-});
-$('#cut').addEventListener('input', (e) => setCut(+e.target.value));
-document.querySelectorAll('[data-cut]').forEach((b) => b.addEventListener('click', () => { $('#cut').value = b.dataset.cut; setCut(+b.dataset.cut, true); }));
+document.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { setStyle(b.dataset.s); markActs(); }));
+$('#leftbtn').addEventListener('click', () => { closeCard(); followCam = false; aim('left'); });
+
+// ---------------------------------------------------------------- picking: hover lights a guard part, a click names it
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let pickables = [], hovered = null, selected = null;
+function pickAt(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(pickables.filter((m) => m.visible && m.parent.visible && (!m.parent.parent || m.parent.parent.visible)), false).find((h) => clip.constant > 5 || clip.distanceToPoint(h.point) >= 0);
+  if (!hit) return null; let o = hit.object; while (o && !o.userData.item) o = o.parent; return o ? o.userData.item : null;
+}
+function paint(x, on) { if (!x) return; x.obj.traverse((m) => { if (m.isMesh && m.userData.base) m.material = on ? MAT.hot : m.userData.base; }); }
+function setHover(x) { if (x === hovered) return; if (hovered && hovered !== selected) paint(hovered, false); hovered = x; if (x) paint(x, true); canvas.style.cursor = x ? 'pointer' : ''; wake(); }
+function select(x) { if (selected && selected !== x) paint(selected, false); selected = x; if (x) paint(x, true); wake(); }
+let hoverRaf = 0;
+function hover(e) { if (PHONE || drag) return; if (hoverRaf) return; hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; setHover(pickAt(e)); }); }
+function clickAt(e) { const x = pickAt(e); if (x) openPart(x); else if (cardOpen === 'part') { closeCard(); } }
 
 // ---------------------------------------------------------------- loop
 let visible = true, awake = 0, raf = 0, last = performance.now();
@@ -405,47 +520,46 @@ new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) wa
 function wake() { awake = performance.now() + 700; if (!raf) raf = requestAnimationFrame(tick); }
 function tick(t) {
   raf = 0; const dt = Math.min(0.05, (t - last) / 1000); last = t; now = t;
+  // scrubber: playing walks it forward at an even pace; a tick click eases it to the step
+  if (playing) { scrubGoal = 7; scrub = Math.min(7, scrub + dt / (reduce ? 0.01 : 2.4)); if (scrub >= 7) { scrub = 7; stopPlay(); } }
+  else if (scrub !== scrubGoal) { scrub = Math.abs(scrub - scrubGoal) < 0.002 ? scrubGoal : damp(scrub, scrubGoal, 3.2, dt); }
+  const scrubbing = playing || scrub !== scrubGoal;
+  if (scrubbing || applied !== scrub) { applyScrub(scrub); applied = scrub; showStep(scrub); if (followCam) { const c = camAt(scrub); goal.theta = wrap(view.theta, c.theta); goal.phi = c.phi; goal.radius = c.radius; goal.target.copy(c.target); } }
   if (expl !== explGoal) { expl = Math.abs(expl - explGoal) < 0.002 ? explGoal : damp(expl, explGoal, 5, dt); csDirty = true; }
-  const busy = stepItems() || expl !== explGoal;
-  const idleSpin = mode === 'build' && (step === 0 || step === BUILD.length - 1) && !timer && !drag && t > spinHold && !reduce;
-  if (idleSpin) goal.theta += dt * 0.12;
-  view.theta = damp(view.theta, goal.theta, 5, dt); view.phi = damp(view.phi, goal.phi, 5, dt); view.radius = damp(view.radius, goal.radius, 5, dt);
-  view.target.set(damp(view.target.x, goal.target.x, 5, dt), damp(view.target.y, goal.target.y, 5, dt), damp(view.target.z, goal.target.z, 5, dt));
+  const busy = stepItems() || expl !== explGoal || scrubbing;
+  const idleSpin = !cardOpen && !playing && scrub > 6.98 && !drag && t > spinHold && !reduce;
+  if (idleSpin) goal.theta += dt * 0.1;
+  view.theta = damp(view.theta, goal.theta, 4, dt); view.phi = damp(view.phi, goal.phi, 4, dt); view.radius = damp(view.radius, goal.radius, 4, dt);
+  view.target.set(damp(view.target.x, goal.target.x, 4, dt), damp(view.target.y, goal.target.y, 4, dt), damp(view.target.z, goal.target.z, 4, dt));
   const moving = Math.abs(view.theta - goal.theta) + Math.abs(view.phi - goal.phi) + Math.abs(view.radius - goal.radius) + view.target.distanceTo(goal.target) > 1e-4;
   camera.position.setFromSphericalCoords(view.radius, view.phi, view.theta).add(view.target); camera.lookAt(view.target);
   if (busy) csDirty = true;
   if (csDirty && !busy) drawShadow();
   renderer.render(scene, camera);
-  placeTags(canvas.clientWidth, canvas.clientHeight);
+  const W = canvas.clientWidth, H = canvas.clientHeight; placeTags(W, H); placePins(W, H);
   if (visible && (busy || moving || idleSpin || t < awake || csDirty)) raf = requestAnimationFrame(tick);
 }
+let applied = -1;
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); stage.classList.toggle('narrow', w < 640); wake(); }
 new ResizeObserver(resize).observe(stage);
 
 // ---------------------------------------------------------------- boot
 (async () => {
   resize();
-  const robotJob = PHONE ? gunzipParts(LITE.parts) : gunzipParts(FULL.parts);
-  const addJob = gunzipParts([ADDONS]);
-  const guardJob = fetchBytes(GUARDS).then((u) => u.buffer);
-  const [rb, ab, gb] = await Promise.all([robotJob, addJob, guardJob]);
+  const [rb, ab, gb] = await Promise.all([gunzipParts(PHONE ? LITE : FULL), gunzipParts([ADDONS]), fetchBytes(GUARDS).then((u) => u.buffer)]);
   loadTxt.textContent = 'Putting the robot together';
   const [rg, ag, gg] = await Promise.all([parse(rb), parse(ab), parse(gb)]);
-
-  // the hub's robot, placed exactly as the hub places it: bottom centre at the origin
   const robot = rg.scene; robot.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(robot), c = box.getCenter(new THREE.Vector3());
-  const off = new THREE.Vector3(-c.x, -box.min.y, -c.z);
-  robot.position.copy(off); world.add(robot);
-  cadM.position.set(-0.00015, 0.05504, -0.034); // CAD frame to hub frame, measured on the full model (its file is in the CAD frame; the hub centres it)
-  // the team's add-ons are already in the hub frame; leave out the old guards, cradles, posts and signs
+  robot.position.set(-c.x, -box.min.y, -c.z); world.add(robot);
+  cadM.position.set(-0.00015, 0.05504, -0.034);   // CAD frame to hub frame, measured on the full model
   const drop = new Set(['guard', 'cradle', 'plate', 'digits']);
   const addons = ag.scene; const kill = [];
   addons.traverse((o) => {
     if (!o.isMesh) return;
     const name = o.material && o.material.name;
     if (drop.has(name)) { kill.push(o); return; }
-    if (name === 'c(0.01, 0.01, 0.01)') {        // black: the old posts and sockets sit outside the side channel, the hubs and wires inside it
+    if (name === 'c(0.01, 0.01, 0.01)') {        // black: the old posts and sockets sit outside the side channel; hubs and wires inside it
       const g = o.geometry, pos = g.attributes.position; if (!g.index) g.setIndex([...Array(pos.count).keys()]); const idx = g.index; o.updateMatrixWorld(true);
       const keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
       for (let i = 0; i < idx.count; i += 3) {
@@ -457,7 +571,6 @@ new ResizeObserver(resize).observe(stage);
   });
   kill.forEach((o) => o.parent.remove(o));
   world.add(addons);
-  robotMeshes = [];
   const copies = new Map();
   for (const root of [robot, addons]) root.traverse((o) => {
     if (!o.isMesh) return;
@@ -465,8 +578,6 @@ new ResizeObserver(resize).observe(stage);
     if (!m) { m = o.material.clone(); cappable(m, (m.color ? m.color.clone() : new THREE.Color(0x777777)).multiplyScalar(0.8).getHex()); copies.set(o.material, m); }
     o.material = m; o.userData.real = m; robotMeshes.push(o);
   });
-
-  // Eric's V27 parts, in the CAD frame (metres)
   for (const o of gg.scene.children.slice()) {
     const n = o.name; P[n] = o; cadM.add(o);
     const mat = n.startsWith('body') ? MAT.body : n.startsWith('plate') ? MAT.plate : n.startsWith('dmgwear') ? MAT.wear : n.startsWith('dmg') ? MAT.worn : n.startsWith('post') ? MAT.post
@@ -474,21 +585,23 @@ new ResizeObserver(resize).observe(stage);
     o.traverse((m) => { if (m.isMesh) m.material = mat; });
     const bb = new THREE.Box3().setFromObject(o); const s = bb.min.x + bb.max.x > 0 ? 1 : -1;
     const mm = (x, y = 0) => new THREE.Vector3(s * x / 1000, y / 1000, 0);
-    let away = mm(90), apart = mm(APART.body);
-    if (n.startsWith('body_rear')) { away = mm(90); apart = mm(APART.body); }
-    if (/^(plate|lt|dmg)/.test(n)) { away = mm(75); apart = mm(APART.plate); }
-    if (n.startsWith('post')) { away = mm(0, 70); apart = mm(APART.post[0], APART.post[1]); }
-    if (n.startsWith('sign')) { away = mm(0, 90); apart = mm(APART.sign[0], APART.sign[1]); }
+    let away = mm(110), apart = mm(APART.body);
+    if (/^(plate|lt|dmg)/.test(n)) { away = mm(95); apart = mm(APART.plate); }
+    if (n.startsWith('post')) { away = mm(0, 80); apart = mm(APART.post[0], APART.post[1]); }
+    if (n.startsWith('sign')) { away = mm(0, 110); apart = mm(APART.sign[0], APART.sign[1]); }
     item(o, away, apart, { side: s > 0 ? 'R' : 'L' });
   }
   buildScrews();
+  // which step each part belongs to, and its place in that step's stagger
+  const groups = {};
+  for (const x of items) { x.step = stepOf(x); x.obj.userData.item = x; const key = x.step + (x.kind || 'part'); (groups[key] = groups[key] || []).push(x); }
+  for (const list of Object.values(groups)) if (list[0].kind) list.forEach((x, i) => { x.order = i; x.count = list.length; });
+  for (const x of items) if (/^body_rear|plate_rear|lt_rear/.test(x.obj.name || '')) x.lag = 0.15;
+  for (const x of items) x.obj.traverse((m) => { if (m.isMesh) { m.userData.base = m.material; pickables.push(m); } });
 
   $('#load').hidden = true; stage.classList.add('ready');
-  view.theta = goal.theta = VIEWS.hero[0]; view.phi = goal.phi = VIEWS.hero[1]; view.radius = goal.radius = VIEWS.hero[2] * fitK(); view.target.set(...VIEWS.hero[3]); goal.target.copy(view.target);
-  spinHold = performance.now() + 1500;
-  setMode('build');
-  // open on the finished guard, number plate on; Play or Back walks through how it goes on
-  setSteps(BUILD, BUILD.length - 1); built(BUILD.length - 1, true);
-  say('Side guards, version 27', 'Bolt-on guards that wrap the mecanum wheels, with the number plate on its posts. Press Play to watch them go on, or pull them apart to see every part.', '');
-  viewTo('hero');
+  const h = viewParams('hero'); view.theta = goal.theta = h.theta - 0.5; view.phi = goal.phi = h.phi; view.radius = h.radius * 1.15; goal.radius = h.radius; view.target.copy(h.target); goal.target.copy(h.target);
+  spinHold = performance.now() + 2500;
+  applyScrub(7); applied = 7; showStep(7); range.value = 7;
+  wake();
 })().catch((e) => { loadTxt.textContent = 'The robot could not load here: ' + e.message; console.error(e); });
