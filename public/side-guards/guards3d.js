@@ -699,8 +699,9 @@ new ResizeObserver(resize).observe(stage);
     o.traverse((m) => { if (m.isMesh) m.material = mat; });
     const bb = new THREE.Box3().setFromObject(o); const s = bb.min.x + bb.max.x > 0 ? 1 : -1;
     const mm = (x, y = 0) => new THREE.Vector3(s * x / 1000, y / 1000, 0);
-    let away = mm(110), apart = mm(APART.body);
-    if (/^(plate|lt|dmg)/.test(n)) { away = mm(95); apart = mm(APART.plate); }
+    // guards drop in from above (and a little outside), not sideways through the wheels
+    let away = mm(50, 190), apart = mm(APART.body);
+    if (/^(plate|lt|dmg)/.test(n)) { away = mm(40, 170); apart = mm(APART.plate); }
     if (n.startsWith('post')) { away = mm(0, 80); apart = mm(APART.post[0], APART.post[1]); }
     if (n.startsWith('sign')) { away = mm(0, 110); apart = mm(APART.sign[0], APART.sign[1]); }
     item(o, away, apart, { side: s > 0 ? 'R' : 'L' });
