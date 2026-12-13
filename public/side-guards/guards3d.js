@@ -1,7 +1,7 @@
-// Side guards, version 27, on the hub's own robot.
+// Side guards on the hub's own robot.
 // The robot is the hub's full StarterBot model (every part from goBILDA's STEP, nothing decimated) plus the team's add-ons
 // from its Fusion assembly, loaded from the same files the hub uses. Only the old guards, sign cradles, posts and signs are
-// taken out; Eric's V27 guards go in their place. Phones get the hub's own light copy, as the hub does.
+// taken out; Eric's new guards go in their place. Phones get the hub's own light copy, as the hub does.
 //
 // How it works for the viewer:
 //   one scrubber at the foot builds the guard; dragging it moves every part and glides the camera with it, both ways
@@ -22,7 +22,7 @@ const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, 
 const FULL = [0, 1, 2, 3].map((i) => `/hub/model/starterbot-full.glb.gz.part${i}.bin`);
 const LITE = ['/hub/play/model/lite.glb.gz.bin'];
 const ADDONS = PHONE ? '/hub/play/model/addons.glb.gz.bin' : '/hub/play/model/addons-full.glb.gz.bin';
-const GUARDS = new URL('./assets/v27.glb', import.meta.url).href;
+const GUARDS = new URL('./assets/guards.glb', import.meta.url).href;
 
 // ---------------------------------------------------------------- download
 const bar = $('#load i b'), loadTxt = $('#load span');
@@ -286,14 +286,14 @@ function plateSet(h, s) { return style === 'lt' ? lts(h, s) : [it(`plate_${h}_${
 
 // ---------------------------------------------------------------- the build scrubber: one number from 0 (bare robot) to 7 (finished)
 const STEPS = [
-  { name: 'Bare robot', line: 'The hub’s robot with the team’s add-ons. The mecanum wheels sit right at the edge of the frame, so a wheel is the first thing another robot hits.', view: 'hero' },
-  { name: 'Front body', line: 'Slides onto the side channel and wraps both wheel bays, 3.2 mm clear of the tyre. Two M4 screws come in from inside the channel.', view: 'rightLow', tag: () => ['Front body half', '241 mm, 4 walls of PETG', boxPoint(P.body_front_R, 1, 0.8, 0.7), 1] },
-  { name: 'Rear body', line: 'Locks to the front half with a dovetail, so each half fits a 256 mm print bed but they act as one part.', view: 'right', tag: () => ['Rear body half', 'Dovetails into the front half', boxPoint(P.body_rear_R, 1, 0.8, 0.35), 1] },
-  { name: 'Frame bolts', line: 'Four M4 × 16 bolts into the side channel’s own holes. The heads end up under the plates, so nothing sticks out to snag.', view: 'right', tag: () => ['Frame bolts', '4 × M4 × 16 per side', wpos(G.frame[0].obj), 1] },
-  { name: 'Outer plates', line: 'The part that takes the hits. They seat on the body with a 0.3 mm gap and cover the wheels from outside.', view: 'right', tag: () => ['Outer plates', 'Replaceable, 12 screws a side', boxPoint(P[style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'], 1, 0.7, 0.4), 1] },
-  { name: 'Plate screws', line: 'Twelve flush cap screws per side into lock nuts trapped in the body. These are the only screws you touch to change a plate.', view: 'right', tag: () => ['Plate screws', '12 × M4 × 16, flush', wpos(G.screws[0].obj), 1] },
-  { name: 'Posts', line: 'Two posts per side drop into sockets on top of the body, one screw each. A bent post is a small reprint.', view: 'top', tag: () => ['Number plate posts', '16 mm square, 16.4 mm sockets', boxPoint(P.post2_R, 0.5, 1, 0.5), 1] },
-  { name: 'Number plate', line: 'The team number goes back on, 6 mm higher than before. Both sides: 4 bodies, 4 plates, 4 posts, 44 screws.', view: 'hero', tag: () => ['Number plate', 'Same spot, 6 mm higher', boxPoint(P.sign_plate_R, 0.6, 0.9, 0.5), 0] },
+  { name: 'Bare robot', line: 'Our robot without guards. The wheels sit right at the edge, so they get hit first.', view: 'hero' },
+  { name: 'Front body', line: 'Goes on the side of the frame and wraps around the wheels without touching them.', view: 'rightLow', tag: () => ['Front body half', '241 mm, 4 walls of PETG', boxPoint(P.body_front_R, 1, 0.8, 0.7), 1] },
+  { name: 'Rear body', line: 'Slides into the front half. Two halves so each one fits on the printer.', view: 'right', tag: () => ['Rear body half', 'Dovetails into the front half', boxPoint(P.body_rear_R, 1, 0.8, 0.35), 1] },
+  { name: 'Frame bolts', line: 'Four bolts hold the body to the frame. The plates cover them.', view: 'right', tag: () => ['Frame bolts', '4 × M4 × 16 per side', wpos(G.frame[0].obj), 1] },
+  { name: 'Outer plates', line: 'The plates take the hits. If one breaks, just print a new one.', view: 'right', tag: () => ['Outer plates', 'Replaceable, 12 screws a side', boxPoint(P[style === 'lt' ? 'lt_rear_R_black' : 'plate_rear_R'], 1, 0.7, 0.4), 1] },
+  { name: 'Plate screws', line: 'Twelve screws per side hold the plates. These are the only screws you undo to swap a plate.', view: 'right', tag: () => ['Plate screws', '12 × M4 × 16, flush', wpos(G.screws[0].obj), 1] },
+  { name: 'Posts', line: 'Two posts per side drop into the top of the body, one screw each.', view: 'top', tag: () => ['Number plate posts', '16 mm square, 16.4 mm sockets', boxPoint(P.post2_R, 0.5, 1, 0.5), 1] },
+  { name: 'Number plate', line: 'The number plate and its holder go on top. Same spot as before, a little higher.', view: 'hero', tag: () => ['Number plate', 'Same spot, 6 mm higher', boxPoint(P.sign_plate_R, 0.6, 0.9, 0.5), 0] },
 ];
 function stepOf(x) {
   const n = x.obj.name, k = x.kind;
@@ -337,7 +337,7 @@ function showStep(s) {
   ticks.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('done', k <= s + 0.001); b.setAttribute('aria-current', String(k === i)); });
   if (i !== lastStep) {
     lastStep = i; const fin = i === 7 && !playing;
-    stepName.textContent = fin ? 'Side guards, version 27' : STEPS[i].name;
+    stepName.textContent = fin ? 'Side guards' : STEPS[i].name;
     stepLine.textContent = fin ? 'Bolt-on guards that wrap the wheels, with the number plate on top. Drag the bar to build them, or tap a red dot to fly to a detail.' : STEPS[i].line;
     if (!cardOpen) setTags(!fin && STEPS[i].tag && Math.abs(s - i) < 0.5 ? [STEPS[i].tag()] : []);
   }
@@ -372,17 +372,17 @@ function placePins(W, H) {
 }
 // what each hotspot says, and what you can do there
 const CARDS = {
-  plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Each one is held by six cap screws into lock nuts trapped in the body, and the plate seam sits 32 mm away from the body joint so no crack can run straight through.', view: 'plate',
+  plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Six screws hold each one.', view: 'plate',
     acts: [['Swap a cracked plate', () => runSwap()], ['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
-  section: { title: 'Section', text: 'Slide the cut along the robot to see the guard in section: the plate, the body and the side channel, and the gaps around each wheel.', view: 'right',
+  section: { title: 'Section', text: 'Slide the cut along the robot to see inside the guard and the space around each wheel.', view: 'right',
     acts: [['Front wheel', () => cutAt(-144)], ['Middle', () => cutAt(-12)], ['Rear wheel', () => cutAt(120)]], open: () => cutAt(-144) },
-  wheel: { title: 'Wheel cover', text: 'Over each wheel the plate thins to a 1.2 mm cover so the guard stays inside the 18 inch limit. Cut through it to see the clearances around a spinning wheel.', view: 'wheel',
+  wheel: { title: 'Wheel cover', text: 'Over each wheel the plate gets thin so the robot stays inside the 18 inch size limit.', view: 'wheel',
     acts: [['Cut through the wheel', () => toggleCut()]] },
-  joint: { title: 'Dovetail joint', text: 'The front and rear body halves lock together with a dovetail 20 mm behind the robot’s centre. Each half fits a 256 mm print bed, and together they act as one long part. Pull the whole guard apart to see every piece.', view: 'joint',
+  joint: { title: 'Dovetail joint', text: 'The two body halves slide together like puzzle pieces. Pull the guard apart to see every piece.', view: 'joint',
     acts: [['Pull the guard apart', () => toggleApart()]] },
-  sign: { title: 'Number plate', text: 'The team number rides on two posts per side that drop into 16.4 mm sockets on top of the body, one M4 screw each. It sits 6 mm higher than before, in the same spot the judges expect.', view: 'sign',
+  sign: { title: 'Number plate', text: 'The number plate sits in its holder on two posts per side. Same spot as before, a little higher.', view: 'sign',
     acts: [['Lift it off', () => toggleLift()]] },
-  hidden: { title: 'Hidden screws', text: 'Behind each wheel, M4 × 12 screws go in from inside the side channel into nuts dropped into slots in the body wall. Four frame bolts sit under the plates. From outside you never see any of them.', view: 'hidden',
+  hidden: { title: 'Hidden screws', text: 'Some screws go in from inside the frame, behind the wheels. From outside you never see them.', view: 'hidden',
     acts: [['See through the robot', () => toggleSee()]] },
 };
 const PART_INFO = {
@@ -678,7 +678,7 @@ new ResizeObserver(resize).observe(stage);
     if (n.startsWith('sign')) { away = mm(0, 110); apart = mm(APART.sign[0], APART.sign[1]); }
     item(o, away, apart, { side: s > 0 ? 'R' : 'L' });
   }
-  // The number plate holder: the real cradle from the robot's Fusion add-ons, moved up with the V27 number plate.
+  // The number plate holder: the real cradle from the robot's Fusion add-ons, moved up with the new number plate.
   world.updateMatrixWorld(true);
   const lift = new THREE.Box3().setFromObject(P.sign_plate_R).min.y - (oldPlate.isEmpty() ? 0 : oldPlate.min.y);
   for (const o of cradles) {
