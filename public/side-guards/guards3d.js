@@ -91,6 +91,7 @@ const MAT = {
   lt_yellow: cappable(phys(0xe6ef2c, { roughness: 0.38 }), 0xe6ef2c),
   lt_blue: cappable(phys(0x1f7be8, { roughness: 0.36 }), 0x1f7be8),
   post: cappable(phys(0x2a2d31, { roughness: 0.58 }), 0x8b9197),
+  holder: cappable(phys(0x1b1c1e, { roughness: 0.6 }), 0x5a5e63),
   sign: cappable(phys(0xa3191a, { roughness: 0.5 }), 0xd06a5a),
   digits: cappable(phys(0xf2f2ee, { roughness: 0.5 }), 0xf2f2ee),
   steel: cappable(new THREE.MeshStandardMaterial({ color: 0xb9bcc1, roughness: 0.28, metalness: 1 }), 0x777b80),
@@ -373,7 +374,7 @@ function placePins(W, H) {
 const CARDS = {
   plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Each one is held by six cap screws into lock nuts trapped in the body, and the plate seam sits 32 mm away from the body joint so no crack can run straight through.', view: 'plate',
     acts: [['Swap a cracked plate', () => runSwap()], ['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
-  section: { title: 'Cut it open', text: 'Slide the cut along the robot to see the guard in section: the plate, the body and the side channel, and the gaps around each wheel.', view: 'right',
+  section: { title: 'Section', text: 'Slide the cut along the robot to see the guard in section: the plate, the body and the side channel, and the gaps around each wheel.', view: 'right',
     acts: [['Front wheel', () => cutAt(-144)], ['Middle', () => cutAt(-12)], ['Rear wheel', () => cutAt(120)]], open: () => cutAt(-144) },
   wheel: { title: 'Wheel cover', text: 'Over each wheel the plate thins to a 1.2 mm cover so the guard stays inside the 18 inch limit. Cut through it to see the clearances around a spinning wheel.', view: 'wheel',
     acts: [['Cut through the wheel', () => toggleCut()]] },
@@ -393,6 +394,7 @@ const PART_INFO = {
   lt_rear: ['Rear lightning plate', 'Black plate with white, yellow and blue art set 0.6 mm into the face.'],
   post: ['Number plate post', '16 × 16 × 34 mm, drops into a 16.4 mm socket, one M4 screw from the top.'],
   sign: ['Number plate', 'The team’s 37690 plate, 6 mm higher than before.'],
+  holder: ['Number plate holder', 'The robot’s own printed holder that the number plate sits in, from the team’s CAD, raised with the plate.'],
   screw: ['Plate screw', 'M4 × 16 cap screw, flush in a 7.9 mm counterbore. Twelve per side.'],
   frame: ['Frame bolt', 'M4 × 16 into the side channel’s own holes. Four per side.'],
   hidden: ['Hidden screw', 'M4 × 12 from inside the channel, behind the wheel. Four per side.'],
@@ -408,7 +410,7 @@ function openCard(id, extra) {
 }
 function openPart(x) {
   const n = x.obj.name || '';
-  const key = !n ? x.kind : /^post/.test(n) ? 'post' : /^sign/.test(n) ? 'sign' : n.replace(/^dmg(wear)?_/, 'plate_').split('_').slice(0, 2).join('_');
+  const key = !n ? x.kind : /^post/.test(n) ? 'post' : /^sign_holder/.test(n) ? 'holder' : /^sign/.test(n) ? 'sign' : n.replace(/^dmg(wear)?_/, 'plate_').split('_').slice(0, 2).join('_');
   const info = PART_INFO[key] || ['Guard part', ''];
   stopPlay(); scrubGoal = scrub; resetSub(); cardOpen = 'part';
   cardTitle.textContent = info[0]; cardText.textContent = info[1]; cardExtra.hidden = true; cardActs.innerHTML = '';
@@ -537,6 +539,7 @@ const SHELF = [
   { key: 'lt_rear', nodes: ['lt_rear_R_black', 'lt_rear_R_white', 'lt_rear_R_yellow', 'lt_rear_R_blue'], count: 'Bonus, 4 colours', size: 'Swaps for the orange plate', lt: true },
   { key: 'post', nodes: ['post1_R'], count: '4 per robot', size: '16 × 16 × 34 mm' },
   { key: 'sign', nodes: ['sign_plate_R', 'sign_digits_R'], count: '2 per robot', size: '6 mm higher than before' },
+  { key: 'holder', nodes: ['sign_holder_R'], count: '2 per robot', size: 'Holds the number plate' },
   { key: 'cracked', nodes: ['dmg_front_R', 'dmgwear_front_R'], count: 'After a hard match', size: 'Tap to swap it', title: 'Cracked plate', text: 'What a plate looks like after other robots have run into it.' },
   { key: 'screw', kind: 'screw', count: '24 per robot', size: 'M4 × 16' },
   { key: 'frame', kind: 'frame', count: '8 per robot', size: 'M4 × 16' },
@@ -636,10 +639,12 @@ new ResizeObserver(resize).observe(stage);
   robot.position.set(-c.x, -box.min.y, -c.z); world.add(robot);
   cadM.position.set(-0.00015, 0.05504, -0.034);   // CAD frame to hub frame, measured on the full model
   const drop = new Set(['guard', 'cradle', 'plate', 'digits']);
-  const addons = ag.scene; const kill = [];
+  const addons = ag.scene; const kill = [], cradles = [], oldPlate = new THREE.Box3();
   addons.traverse((o) => {
     if (!o.isMesh) return;
     const name = o.material && o.material.name;
+    if (name === 'cradle') { cradles.push(o); kill.push(o); return; }
+    if (name === 'plate') { o.updateMatrixWorld(true); oldPlate.expandByObject(o); }
     if (drop.has(name)) { kill.push(o); return; }
     if (name === 'c(0.01, 0.01, 0.01)') {        // black: the old posts and sockets sit outside the side channel; hubs and wires inside it
       const g = o.geometry, pos = g.attributes.position; if (!g.index) g.setIndex([...Array(pos.count).keys()]); const idx = g.index; o.updateMatrixWorld(true);
@@ -672,6 +677,22 @@ new ResizeObserver(resize).observe(stage);
     if (n.startsWith('post')) { away = mm(0, 80); apart = mm(APART.post[0], APART.post[1]); }
     if (n.startsWith('sign')) { away = mm(0, 110); apart = mm(APART.sign[0], APART.sign[1]); }
     item(o, away, apart, { side: s > 0 ? 'R' : 'L' });
+  }
+  // The number plate holder: the real cradle from the robot's Fusion add-ons, moved up with the V27 number plate.
+  world.updateMatrixWorld(true);
+  const lift = new THREE.Box3().setFromObject(P.sign_plate_R).min.y - (oldPlate.isEmpty() ? 0 : oldPlate.min.y);
+  for (const o of cradles) {
+    const src = o.geometry.clone().applyMatrix4(o.matrixWorld); src.translate(-cadM.position.x, lift - cadM.position.y, -cadM.position.z);
+    const g = src.index ? src.toNonIndexed() : src; const pos = g.attributes.position;
+    for (const s of [1, -1]) {
+      const keep = [];
+      for (let i = 0; i < pos.count; i += 3) if (s * (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) > 0) keep.push(i, i + 1, i + 2);
+      if (!keep.length) continue;
+      const part = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(g.attributes)) { const arr = new a.array.constructor(keep.length * a.itemSize); keep.forEach((v, j) => { for (let c = 0; c < a.itemSize; c++) arr[j * a.itemSize + c] = a.array[v * a.itemSize + c]; }); part.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize, a.normalized)); }
+      const mesh = new THREE.Mesh(part, MAT.holder); mesh.name = `sign_holder_${s > 0 ? 'R' : 'L'}`; P[mesh.name] = mesh; cadM.add(mesh);
+      item(mesh, new THREE.Vector3(0, 0.11, 0), new THREE.Vector3(s * APART.sign[0] / 1000, (APART.sign[1] - 30) / 1000, 0), { side: s > 0 ? 'R' : 'L' });
+    }
   }
   buildScrews();
   // which step each part belongs to, and its place in that step's stagger
