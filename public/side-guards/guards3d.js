@@ -95,7 +95,9 @@ const MAT = {
   sign: cappable(phys(0xa3191a, { roughness: 0.5 }), 0xd06a5a),
   digits: cappable(phys(0xf2f2ee, { roughness: 0.5 }), 0xf2f2ee),
   steel: cappable(new THREE.MeshStandardMaterial({ color: 0xb9bcc1, roughness: 0.28, metalness: 1 }), 0x777b80),
-  nut: cappable(new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 1 }), 0x8a6d2c),
+  nut: cappable(new THREE.MeshStandardMaterial({ color: 0xc4c7cc, roughness: 0.32, metalness: 1 }), 0x7a7e84),
+  nylon: cappable(new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.55, metalness: 0 }), 0xd8d4c8),
+  sock: new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6, metalness: 0.6, side: THREE.BackSide, clippingPlanes: [clip] }),
   dark: new THREE.MeshBasicMaterial({ color: 0x141516, clippingPlanes: [clip] }),
   hot: cappable(new THREE.MeshStandardMaterial({ color: 0xe2231a, emissive: 0xe2231a, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.3 }), 0xe2231a),
 };
@@ -130,15 +132,34 @@ function stepItems() {
 }
 
 // ---------------------------------------------------------------- screws (CAD mm)
+// M4 hardware to size: ISO 4762 socket head cap screw (7 mm head, 4 mm tall, 3 mm hex key, 0.7 mm pitch)
+// and ISO 10511 nylon-insert lock nut (7 mm across flats, 5 mm tall, white nylon ring).
+// Lathe profiles run along +y; rotateZ(-90 deg) turns them onto the local +x axis the screws are aimed by.
+const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).rotateZ(-Math.PI / 2);
 const SG = {
-  head: new THREE.CylinderGeometry(3.5, 3.5, 4, 32).rotateZ(-Math.PI / 2).translate(-2, 0, 0),
-  sock: new THREE.CylinderGeometry(1.6, 1.6, 0.4, 6).rotateZ(-Math.PI / 2).translate(-4.05, 0, 0),
-  nut: new THREE.CylinderGeometry(4.04, 4.04, 5, 6).rotateZ(-Math.PI / 2),
+  // head from the underside (x = 0) back to the top face (x = -4), with the rounded top edge and the 3 mm hex socket wall
+  head: lathe([[2.0, 0], [3.5, 0], [3.5, -3.4], [3.42, -3.7], [3.2, -3.92], [2.9, -4], [1.85, -4], [1.73, -3.95]], 48),
+  // the socket: a dark 3 mm hex recess 2 mm deep with a cone at the bottom
+  sock: new THREE.CylinderGeometry(1.73, 1.73, 2, 6, 1, true).rotateZ(-Math.PI / 2).translate(-3, 0, 0),
+  sockEnd: new THREE.ConeGeometry(1.73, 0.9, 6).rotateZ(-Math.PI / 2).translate(-1.55, 0, 0),
+  // 7 mm hex with chamfered corners and the 4 mm threaded bore, 3.2 mm of steel along local +x
+  nutHex: (() => {
+    const sh = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, r = 3.75; i ? sh.lineTo(r * Math.cos(a), r * Math.sin(a)) : sh.moveTo(r * Math.cos(a), r * Math.sin(a)); }
+    const hole = new THREE.Path(); hole.absarc(0, 0, 1.7, 0, Math.PI * 2, true); sh.holes.push(hole);
+    return new THREE.ExtrudeGeometry(sh, { depth: 2.6, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.29, bevelSegments: 1, curveSegments: 24 }).translate(0, 0, 0.3).rotateY(Math.PI / 2);
+  })(),
+  nutCollar: lathe([[2.1, 3.2], [3.5, 3.2], [3.5, 4.4], [3.1, 5.0], [2.1, 5.0], [2.1, 3.2]], 32),
 };
-const shafts = {}; const shaft = (L) => shafts[L] || (shafts[L] = new THREE.CylinderGeometry(1.95, 1.95, L, 16).rotateZ(-Math.PI / 2).translate(L / 2, 0, 0));
+// threaded shank: 0.7 mm pitch, 4.0 major / 3.24 minor diameter, chamfered tip
+const shafts = {}; const shaft = (L) => shafts[L] || (shafts[L] = (() => {
+  const pts = [[1.0, 0], [2.0, 0.01]];
+  for (let y = 0.3; y < L - 0.6; y += 0.7) pts.push([1.99, y], [1.62, y + 0.35]);
+  pts.push([1.7, L - 0.2], [1.3, L], [0, L]);
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 20).rotateZ(-Math.PI / 2);
+})());
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function screw(pos, dir, L) {
-  const g = new THREE.Group(); g.add(new THREE.Mesh(SG.head, MAT.steel), new THREE.Mesh(shaft(L), MAT.steel), new THREE.Mesh(SG.sock, MAT.dark));
+  const g = new THREE.Group(); g.add(new THREE.Mesh(SG.head, MAT.steel), new THREE.Mesh(shaft(L), MAT.steel), new THREE.Mesh(SG.sock, MAT.sock), new THREE.Mesh(SG.sockEnd, MAT.dark));
   g.quaternion.setFromUnitVectors(V(1, 0, 0), dir); g.position.copy(pos); cadMM.add(g); return g;
 }
 const HIDDEN = [[-168, 13.7], [-168, -13.7], [144, 13.7], [144, -13.7]];
@@ -156,7 +177,9 @@ function buildScrews() {
     for (const [y, z] of FRAME) G.frame.push(item(screw(V(s * 188.2, y, z), V(-s, 0, 0), 16), V(s * 45, 0, 0), V(s * APART.frame, 0, 0), { side: S, spin: V(1, 0, 0), kind: 'frame' }));
     for (const half of ['front', 'rear']) for (const y of COLS[half]) for (const z of ROWS) {
       G.screws.push(item(screw(V(s * (XO - 4.6), y, z), V(-s, 0, 0), 16), V(s * 55, 0, 0), V(s * APART.screw, 0, 0), { side: S, half, spin: V(1, 0, 0), kind: 'screw' }));
-      const n = new THREE.Mesh(SG.nut, MAT.nut); n.position.set(s * 212.2, y, z); cadMM.add(n);
+      // nylon ring faces the screw tip (inward, towards the robot)
+      const n = new THREE.Group(); n.add(new THREE.Mesh(SG.nutHex, MAT.nut), new THREE.Mesh(SG.nutCollar, MAT.nylon));
+      n.children[0].position.x = -2.5; n.children[1].position.x = -2.5; n.rotation.z = s > 0 ? Math.PI : 0; n.position.set(s * 212.2, y, z); cadMM.add(n);
       G.nuts.push(item(n, V(0, 0, z > 0 ? 40 : -40), V(s * APART.nut, 0, 0), { side: S, half, kind: 'nut' }));
     }
     for (const [kx, ky] of POSTS) G.postScrews.push(item(screw(V(s * kx, ky, 57), V(0, 0, -1), 16), V(0, 0, 80), V(s * APART.post[0], 0, APART.post[1] + 40), { side: S, spin: V(1, 0, 0), kind: 'postScrew' }));
@@ -278,7 +301,7 @@ function setGhost(on) { for (const m of robotMeshes) m.material = on ? ghostMat 
 const it = (n) => items.find((x) => x.obj.name === n);
 const S2 = ['R', 'L'];
 const lts = (h, s) => ['black', 'white', 'yellow', 'blue'].map((c) => it(`lt_${h}_${s}_${c}`)).filter(Boolean);
-const dmg = () => ['dmg_front_R', 'dmg_rear_R', 'dmgwear_front_R', 'dmgwear_rear_R'].map(it).filter(Boolean);
+const dmg = () => [];   // the cracked plate is not shown
 const posts = () => items.filter((x) => /^post\d/.test(x.obj.name));
 const signs = () => items.filter((x) => /^sign_/.test(x.obj.name));
 let style = 'plate';
@@ -373,7 +396,7 @@ function placePins(W, H) {
 // what each hotspot says, and what you can do there
 const CARDS = {
   plate: { title: 'Outer plates', text: 'Thin plates that take the hits so the body does not have to. Six screws hold each one.', view: 'plate',
-    acts: [['Swap a cracked plate', () => runSwap()], ['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
+    acts: [['Lightning version', () => setStyle(style === 'lt' ? 'plate' : 'lt')]] },
   section: { title: 'Section', text: 'Slide the cut along the robot to see inside the guard and the space around each wheel.', view: 'right',
     acts: [['Front wheel', () => cutAt(-144)], ['Middle', () => cutAt(-12)], ['Rear wheel', () => cutAt(120)]], open: () => cutAt(-144) },
   wheel: { title: 'Wheel cover', text: 'Over each wheel the plate gets thin so the robot stays inside the 18 inch size limit.', view: 'wheel',
@@ -540,7 +563,6 @@ const SHELF = [
   { key: 'post', nodes: ['post1_R'], count: '4 per robot', size: '16 × 16 × 34 mm' },
   { key: 'sign', nodes: ['sign_plate_R', 'sign_digits_R'], count: '2 per robot', size: '6 mm higher than before' },
   { key: 'holder', nodes: ['sign_holder_R'], count: '2 per robot', size: 'Holds the number plate' },
-  { key: 'cracked', nodes: ['dmg_front_R', 'dmgwear_front_R'], count: 'After a hard match', size: 'Tap to swap it', title: 'Cracked plate', text: 'What a plate looks like after other robots have run into it.' },
   { key: 'screw', kind: 'screw', count: '24 per robot', size: 'M4 × 16' },
   { key: 'frame', kind: 'frame', count: '8 per robot', size: 'M4 × 16' },
   { key: 'hidden', kind: 'hidden', count: '8 per robot', size: 'M4 × 12' },
@@ -583,7 +605,6 @@ function buildShelf() {
 function shelfItem(e) { return e.kind ? items.find((x) => x.kind === e.kind && x.side === 'R' && (x.kind !== 'screw' || x.half === 'front')) : it(e.nodes[0]); }
 function shelfPick(e) {
   stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-  if (e.key === 'cracked') { openCard('plate'); runSwap(); markActs(); return; }
   if (e.lt && style !== 'lt') setStyle('lt'); else if (/^plate/.test(e.key) && style !== 'plate') setStyle('plate');
   settle(); const x = shelfItem(e); if (!x) return;
   openPart(x);
@@ -631,6 +652,7 @@ new ResizeObserver(resize).observe(stage);
 // ---------------------------------------------------------------- boot
 (async () => {
   resize();
+  const partsInfo = fetch('/hub/data/parts.json').then((r) => r.json()).then((d) => d.parts).catch(() => ({}));
   const [rb, ab, gb] = await Promise.all([gunzipParts(PHONE ? LITE : FULL), gunzipParts([ADDONS]), fetchBytes(GUARDS).then((u) => u.buffer)]);
   loadTxt.textContent = 'Putting the robot together';
   const [rg, ag, gg] = await Promise.all([parse(rb), parse(ab), parse(gb)]);
@@ -658,14 +680,19 @@ new ResizeObserver(resize).observe(stage);
   });
   kill.forEach((o) => o.parent.remove(o));
   world.add(addons);
+  const info = await partsInfo, RUBBER = new Set(['Intake Roller', '48mm Gecko Wheel', '72mm Gecko Wheel', 'Flywheel']);
+  const rubber = cappable(phys(0x0b0b0c, { roughness: 0.92 }), 0x3a3b3d);
+  for (const n of robot.children) { const i = info[n.name]; if (i && RUBBER.has(i[2])) n.traverse((o) => { if (o.isMesh) o.userData.rubber = true; }); }
   const copies = new Map();
   for (const root of [robot, addons]) root.traverse((o) => {
     if (!o.isMesh) return;
+    if (o.userData.rubber) { o.material = rubber; o.userData.real = rubber; robotMeshes.push(o); return; }
     let m = copies.get(o.material);
     if (!m) { m = o.material.clone(); cappable(m, (m.color ? m.color.clone() : new THREE.Color(0x777777)).multiplyScalar(0.8).getHex()); copies.set(o.material, m); }
     o.material = m; o.userData.real = m; robotMeshes.push(o);
   });
   for (const o of gg.scene.children.slice()) {
+    if (o.name.startsWith('dmg')) continue;
     const n = o.name; P[n] = o; cadM.add(o);
     const mat = n.startsWith('body') ? MAT.body : n.startsWith('plate') ? MAT.plate : n.startsWith('dmgwear') ? MAT.wear : n.startsWith('dmg') ? MAT.worn : n.startsWith('post') ? MAT.post
       : n.startsWith('sign_digits') ? MAT.digits : n.startsWith('sign_plate') ? MAT.sign : n.startsWith('lt_') ? MAT['lt_' + n.split('_')[3]] : MAT.body;
