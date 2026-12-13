@@ -104,6 +104,11 @@ h2{font:720 clamp(24px,3vw,34px)/1.08 var(--display);font-stretch:110%;letter-sp
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px}
 .cols h3{font:700 17px var(--display);margin:0 0 6px}.cols p{margin:0;color:var(--ink-2)}
 .sw{display:inline-flex;gap:8px;align-items:center;margin-right:18px;font-size:14px}.sw i{width:18px;height:18px;border:1px solid var(--rule)}
+#get{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:6px 18px}
+#get a.dl{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 26px;background:var(--red);color:#fff;font:700 clamp(18px,2vw,22px)/1 var(--display);font-stretch:108%;text-decoration:none;border:1px solid var(--red);transition:background .15s,color .15s}
+#get a.dl:hover{background:var(--ink);border-color:var(--ink)}
+#get a.dl svg{width:22px;height:22px;flex:none}
+#get p{margin:0;max-width:560px;font-size:14px;line-height:1.45;color:var(--ink-2)}
 footer{padding-block:40px;color:var(--mute);font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -111,6 +116,10 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header class="band"><span>Kilowatt Chaos</span><a href="/">Back to the hub</a></header>
+<div id="get" class="band">
+  <a class="dl" href="./downloads/kilowatt-chaos-side-guards-v27.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Download 3D files</a>
+  <p>Zip, 6.6 MB. STL files already in place on the goBILDA StarterBot origin (mm, Z up), so they drop straight into your Onshape robot assembly. Print-ready files and how-to inside.</p>
+</div>
 <div id="stage">
   <canvas id="c" tabindex="0" aria-label="3D model of the robot with its V27 side guards. Drag to turn it, scroll or pinch to zoom, click a guard part to name it."></canvas>
   <div id="labels" aria-hidden="true"><svg></svg></div>
