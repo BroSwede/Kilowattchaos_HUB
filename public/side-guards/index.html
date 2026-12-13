@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Side guards, version 27</title>
+<title>Kilowatt Chaos side guards</title>
 <meta name="description" content="Kilowatt Chaos side guards in 3D on the full robot: how they go on, pulled apart, a cracked plate swapped, a live section, and a four-colour lightning version.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -111,6 +111,7 @@ h2{font:720 clamp(24px,3vw,34px)/1.08 var(--display);font-stretch:110%;letter-sp
 .sw{display:inline-flex;gap:8px;align-items:center;margin-right:18px;font-size:14px}.sw i{width:18px;height:18px;border:1px solid var(--rule)}
 #get{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:6px 18px}
 #get a.dl{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 26px;background:var(--red);color:#fff;font:700 clamp(18px,2vw,22px)/1 var(--display);font-stretch:108%;text-decoration:none;border:1px solid var(--red);transition:background .15s,color .15s}
+#get a.dl.alt{background:#fff;color:var(--ink);border-color:var(--ink)}
 #get a.dl:hover{background:var(--ink);border-color:var(--ink)}
 #get a.dl svg{width:22px;height:22px;flex:none}
 #get p{margin:0;max-width:560px;font-size:14px;line-height:1.45;color:var(--ink-2)}
@@ -122,14 +123,15 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
 <body>
 <header class="band"><span>Kilowatt Chaos</span><a href="/">Back to the hub</a></header>
 <div id="get" class="band">
-  <a class="dl" href="./downloads/kilowatt-chaos-side-guards-v27.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Download 3D files</a>
-  <p>Zip, 6.6 MB. STL files already in place on the goBILDA StarterBot origin (mm, Z up), so they drop straight into your Onshape robot assembly. Print-ready files and how-to inside.</p>
+  <a class="dl" href="./downloads/kilowatt-chaos-side-guards.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Download side guard files</a>
+  <a class="dl alt" href="./downloads/kilowatt-chaos-boards-and-wiring.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Download boards and wiring</a>
+  <p>3D files that drop into Onshape already in the right spot on the robot. Print files and simple steps inside.</p>
 </div>
 <div id="stage">
-  <canvas id="c" tabindex="0" aria-label="3D model of the robot with its V27 side guards. Drag to turn it, scroll or pinch to zoom, click a guard part to name it."></canvas>
+  <canvas id="c" tabindex="0" aria-label="3D model of the robot with its side guards. Drag to turn it, scroll or pinch to zoom, click a guard part to name it."></canvas>
   <div id="labels" aria-hidden="true"><svg></svg></div>
   <div id="pins" aria-label="Places to look at"></div>
-  <div id="spec" aria-live="polite"><b id="stepname">Side guards, version 27</b><p id="stepline">Loading the robot.</p></div>
+  <div id="spec" aria-live="polite"><b id="stepname">Side guards</b><p id="stepline">Loading the robot.</p></div>
   <div id="card" hidden role="dialog" aria-labelledby="cardtitle">
     <button id="cardclose" aria-label="Close">×</button>
     <h3 id="cardtitle"></h3><p id="cardtext"></p>
@@ -155,7 +157,7 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
     <div id="shelf" aria-label="Guard parts. Tap one to find it on the robot."></div>
   </section>
 </main>
-<footer class="band">FTC team 37690. Robot from the hub’s StarterBot model with the team’s own add-ons. The V27 guards are designed and fit-checked in CAD; they are not on the robot for this competition.</footer>
+<footer class="band">FTC team 37690. Robot from the hub’s StarterBot model with the team’s own add-ons. The guards are designed and checked in CAD.</footer>
 <script type="module" src="./guards3d.js"></script>
 </body>
 </html>
