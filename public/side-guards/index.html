@@ -35,7 +35,9 @@ button.run{background:var(--red);border-color:var(--red);color:#fff}
 .tr{position:absolute;right:16px;top:18px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .seg{display:flex}.seg button+button{border-left:0}
 .seg button[data-s=lt][aria-pressed=true]{background:var(--ink)}
-.zoom{display:flex;flex-direction:column;gap:6px;margin-top:6px}.zoom button{width:40px;padding:0;font-size:18px}
+.tr{gap:12px}.grp{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.cat{font:600 11px/1 var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-shadow:0 0 4px #fff,0 0 4px #fff}
+.zoom{display:flex;gap:6px}.zoom button{width:40px;padding:0;font-size:18px}
 /* hotspots */
 #pins{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
 #pins.on{opacity:1}#pins.on button{pointer-events:auto}
@@ -73,7 +75,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 #ticks button.done i{border-color:var(--red)}
 #ticks button[aria-current=true] i{background:var(--red);border-color:var(--red);transform:scale(1.25)}
 #ticks span{font-size:12px;white-space:nowrap}
-#ticks button[aria-current=true] span{color:var(--ink);font-weight:600}
+#ticks button[aria-current=true] span{color:var(--red);font-weight:700}
 .dock .hint{font-size:12px;color:var(--mute);white-space:nowrap;align-self:flex-end;padding-bottom:2px}
 #labels{position:absolute;inset:0;pointer-events:none}
 #labels svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -82,11 +84,14 @@ input[type=range]{width:100%;accent-color:var(--red)}
 #labels p b{display:block;color:var(--ink);font-weight:650}#labels p.mine b{color:var(--red)}
 #stage.narrow #labels p{font-size:11.5px;max-width:120px}#stage.narrow #labels p span{display:none}
 #stage.narrow .dock .hint{display:none}
-#stage.narrow #ticks span{display:none}
-#stage.narrow #ticks button[aria-current=true] span{display:block;position:absolute;top:22px;transform:translateX(-30%)}
-#stage.narrow #card{left:12px;right:12px;width:auto;top:auto;bottom:84px;max-height:52%;overflow:auto}
+#stage.narrow #ticks button{position:relative;width:14px}
+#stage.narrow #ticks span{position:absolute;left:50%;transform:translateX(-50%);top:18px;width:52px;font-size:10.5px;line-height:1.1;white-space:normal;text-align:center}
+#stage.narrow #ticks button:nth-child(even) span{top:auto;bottom:18px}
+#stage.narrow #ticks button:first-child span{left:0;transform:none;text-align:left}#stage.narrow #ticks button:last-child span{left:auto;right:0;transform:none;text-align:right}
+#stage.narrow .dock{bottom:40px}
+#stage.narrow #card{left:12px;right:12px;width:auto;top:auto;bottom:108px;max-height:52%;overflow:auto}
 #stage.narrow #stepline{font-size:14px}
-#stage.narrow #spec{max-width:calc(100% - 150px);left:14px;top:14px}#stage.narrow #stepname{font-size:22px}#stage.narrow .tr{right:12px;top:14px}#stage.narrow .seg button{padding:0 9px;font-size:13px}
+#stage.narrow #spec{max-width:calc(100% - 172px);left:14px;top:14px}#stage.narrow #stepname{font-size:22px}#stage.narrow .tr{right:12px;top:14px}#stage.narrow .seg button{padding:0 9px;font-size:13px}
 #stage.narrow #pins span{display:none}#stage.narrow .dock{left:12px;right:12px;gap:10px}#stage.narrow #play{width:64px}
 #shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
 #shelf:empty::before{content:"Loading the parts";color:var(--mute);font-size:14px}
@@ -133,9 +138,9 @@ footer{padding-block:40px;color:var(--mute);font-size:14px}
     <div id="cardacts"></div>
   </div>
   <div class="tr">
-    <div class="seg" role="group" aria-label="Outer plates"><button data-s="plate" aria-pressed="true">Orange</button><button data-s="lt" aria-pressed="false">Lightning</button></div>
-    <button id="cutbtn">Cut it open</button><button id="leftbtn">Left side</button>
-    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <div class="grp" role="group" aria-labelledby="g-plates"><span class="cat" id="g-plates">Outer plates</span><div class="seg"><button data-s="plate" aria-pressed="true">Orange</button><button data-s="lt" aria-pressed="false">Lightning</button></div></div>
+    <div class="grp" role="group" aria-labelledby="g-look"><span class="cat" id="g-look">Look inside</span><div class="seg"><button id="cutbtn">Section</button><button id="leftbtn">Left side</button></div></div>
+    <div class="grp"><span class="cat">Zoom</span><div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div>
   </div>
   <div class="dock">
     <button id="play" class="run" aria-label="Play the build">Play</button>
