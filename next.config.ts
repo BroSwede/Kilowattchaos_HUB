@@ -17,6 +17,8 @@ const config: NextConfig = {
       // Flower scoop options for the team: a static page in public/flower-scoop, open without sign-in.
       // A redirect, not a rewrite, so the page's own files resolve next to it.
       { source: '/flower-scoop', destination: '/flower-scoop/index.html', permanent: false },
+      // V27 side guards in 3D with a download of the CAD files, open without sign-in.
+      { source: '/side-guards', destination: '/side-guards/index.html', permanent: false },
     ];
   },
   async headers() {
