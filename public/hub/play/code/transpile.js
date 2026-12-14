@@ -34,7 +34,7 @@ const MATH_SAME = new Set(["abs", "max", "min"]);
 /** library return types by method name */
 const RET = {
     getCurrentPosition: "int", getTargetPosition: "int", size: "int", intValue: "int",
-    getPower: "double", getVelocity: "double", getPosition: "double", getCurrent: "double", getYaw: "double", getPitch: "double", getRoll: "double", seconds: "double", milliseconds: "double", time: "double", clip: "double", doubleValue: "double", parseDouble: "double",
+    getPower: "double", getVelocity: "double", getPosition: "double", getCurrent: "double", getYaw: "double", getPitch: "double", getRoll: "double", seconds: "double", milliseconds: "double", time: "double", clip: "double", doubleValue: "double", parseDouble: "double", toMm: "double", toCm: "double", toInches: "double", toMeters: "double", fromMm: "double", fromInches: "double", fromUnit: "double", toUnit: "double", toRadians: "double", toDegrees: "double", normalize: "double", getVoltage: "double",
     isBusy: "boolean", isEmpty: "boolean", equals: "boolean", contains: "boolean", isMotorEnabled: "boolean",
     getRobotYawPitchRollAngles: "YawPitchRollAngles", getDetections: "List<AprilTagDetection>", format: "String", valueOf: "String", toString: "String", getDeviceName: "String",
     parseInt: "int",
@@ -197,6 +197,7 @@ class Compiler {
     loopDepth = 0;
     enums = {};
     imported = new Set();
+    statics = {};          // import static a.b.Class.NAME; -> NAME: ["Class", "NAME"]
     constructor(src) {
         this.toks = tokenize(src);
         for (let i = 0; i + 1 < this.toks.length; i++) if (this.toks[i].t === "id" && this.toks[i].v === "enum" && this.toks[i + 1].t === "id") this.enums[this.toks[i + 1].v] = [];
@@ -366,8 +367,18 @@ class Compiler {
         for (;;) {
             if (this.is("package") || this.is("import")) {
                 const imp = this.is("import");
-                while (!this.is(";") && this.tok.t !== "eof")
+                const isStatic = imp && this.is("static", 1), path = [];
+                while (!this.is(";") && this.tok.t !== "eof") {
+                    if (this.tok.t === "id") path.push(this.tok.v); else if (this.is("*")) path.push("*");
                     this.p++;
+                }
+                if (isStatic) {
+                    // keep the path from the first class the game knows: DcMotor.ZeroPowerBehavior.BRAKE
+                    const from = path.findIndex((n) => STATICS.has(n));
+                    if (from >= 0 && path[path.length - 1] !== "*") this.statics[path[path.length - 1]] = path.slice(from);
+                    this.expect(";");
+                    continue;
+                }
                 if (imp && this.prev().t === "id") this.imported.add(this.prev().v);
                 this.expect(";");
                 continue;
@@ -381,6 +392,10 @@ class Compiler {
                 continue;
             }
             break;
+        }
+        for (const t of this.toks.slice(this.p)) {
+            if (t.t === "op" && t.v === "->") throw new JavaCompileError(t.line, t.col, "Lambdas ( -> ) are not in the tester yet.", "Write the same steps in a normal method and call it.");
+            if (t.t === "op" && t.v === "::") throw new JavaCompileError(t.line, t.col, "Method references ( :: ) are not in the tester yet.", "Call the method directly instead.");
         }
         if (!this.is("class"))
             this.err("Your program needs a class, like: public class MyOpMode extends LinearOpMode { ... }");
@@ -1066,6 +1081,12 @@ return { *main() { ${main} } };`;
         if (RESERVED.has(name))
             this.err(`"${name}" can't go here.`);
         this.p++;
+        const st = this.statics[name];
+        if (st && !this.local(name) && !this.fields.some((f) => f.name === name) && !this.methods.some((m) => m.name === name)) {
+            let e = { c: `$.c.${st[0]}`, t: "static", cls: st[0] };
+            for (let i = 1; i < st.length - 1; i++) e = { c: `${e.c}.${st[i]}`, t: "static", cls: `${e.cls}.${st[i]}` };
+            return this.staticMember(e, st[st.length - 1], t);
+        }
         if (this.is("("))
             return this.callOwn(name, t);
         const lt = this.local(name);

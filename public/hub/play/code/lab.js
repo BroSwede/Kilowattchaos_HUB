@@ -44,6 +44,7 @@ export function mountLab(host, api) {
         <button class="btn ghost pill sm" type="button" data-pc="load">Load</button>
       </div>
       <p class="cap pc-about" data-o="about"></p>
+      <p class="cap pc-about">Testing an autonomous from the real robot? The <a href="/auto">Auto tester</a> gives it a clean field, a start spot and a timeline of what happened.</p>
       <div class="pc-edit">
         <div class="pc-gutter" data-o="gutter" aria-hidden="true"></div>
         <div class="pc-scroll">

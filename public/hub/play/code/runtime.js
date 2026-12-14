@@ -9,10 +9,18 @@ import { installLibs } from './libs.js';
 export class JavaRuntimeError extends Error {
   constructor(line, message, hint) { super(message); this.line = line; this.hint = hint; }
 }
-export const DRIVE_TICKS_PER_REV = 537.7;   // goBILDA 5203, 312 rpm
+export const DRIVE_TICKS_PER_REV = 537.7;   // goBILDA 5203, 312 rpm (19.2:1)
 export const LAUNCHER_TICKS_PER_REV = 28;   // bare 5203 on the flywheel
 export const LAUNCHER_MAX_RPM = 6000;
-const MAX_TICKS_S = (312 / 60) * DRIVE_TICKS_PER_REV;
+// The drive, measured on the robot's CAD: 104 mm mecanum wheels (103.8 mm), and a top speed of 1.6 m/s at full
+// power on a charged battery, which is 94% of the motor's 312 rpm free speed.
+export const WHEEL_D = 0.1038;
+export const TICKS_PER_M = DRIVE_TICKS_PER_REV / (Math.PI * WHEEL_D);       // 1649 ticks per metre of wheel travel
+const FREE_TPS = (312 / 60) * DRIVE_TICKS_PER_REV;                          // 2796 ticks/s, no load
+const VEL_MAX_TPS = 0.85 * FREE_TPS;  // the SDK's velocity modes: setPower(1) asks for 85% of free speed (MotorType default)
+const POS_P = 10;                     // RUN_TO_POSITION: ticks/s of speed asked for each tick of error (REV default)
+const POS_TOL = 5;                    // isBusy() goes false within 5 ticks (SDK default tolerance)
+// Motors on a REV hub start in BRAKE until the code says FLOAT.
 const WHEELS = ['fl', 'fr', 'bl', 'br'];
 const IN = 0.0254;
 
@@ -52,7 +60,14 @@ const Direction = enumOf('Direction', ['FORWARD', 'REVERSE']);
 const RunMode = enumOf('RunMode', ['RUN_WITHOUT_ENCODER', 'RUN_USING_ENCODER', 'RUN_TO_POSITION', 'STOP_AND_RESET_ENCODER']);
 const ZeroPower = enumOf('ZeroPowerBehavior', ['BRAKE', 'FLOAT', 'UNKNOWN']);
 const DcStatic = { Direction, RunMode, ZeroPowerBehavior: ZeroPower };
-export const AngleUnit = enumOf('AngleUnit', ['DEGREES', 'RADIANS']);
+export const AngleUnit = Object.fromEntries(['DEGREES', 'RADIANS'].map((n) => [n, { toString: () => n, name: n, of: 'AngleUnit' }]));
+{
+  // the SDK's AngleUnit methods: DEGREES.toRadians(45), RADIANS.toDegrees(x), normalize, fromUnit
+  const D = AngleUnit.DEGREES, R = AngleUnit.RADIANS, nd = (a) => { let x = a % 360; if (x >= 180) x -= 360; if (x < -180) x += 360; return x; }, nr = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  Object.assign(D, { toRadians: (v) => (v * Math.PI) / 180, toDegrees: (v) => v, normalize: nd, fromRadians: (v) => (v * 180) / Math.PI, fromDegrees: (v) => v, fromUnit: (u, v) => (u === R ? (v * 180) / Math.PI : v), getUnnormalized: () => D });
+  Object.assign(R, { toRadians: (v) => v, toDegrees: (v) => (v * 180) / Math.PI, normalize: nr, fromRadians: (v) => v, fromDegrees: (v) => (v * Math.PI) / 180, fromUnit: (u, v) => (u === D ? (v * Math.PI) / 180 : v), getUnnormalized: () => R });
+  Object.freeze(D); Object.freeze(R);
+}
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Every hardware name in a "My robot" setup, for error messages. */
@@ -72,47 +87,92 @@ export function createRuntime(program, bot, pads, cfg) {
   // ---- drive motors: each has a power, a direction, an encoder and a run mode, like the real ones.
   // The left motors are mounted mirrored, so +1 on a left motor rolls its wheel backward until the code
   // calls setDirection(REVERSE), exactly like the real chassis.
-  const wheels = Object.fromEntries(WHEELS.map((w) => [w, { power: 0, dir: 1, ticks: 0, mode: 'RUN_WITHOUT_ENCODER', target: 0, brake: false, mirror: (cfg.mirror ? cfg.mirror[w] : w[1] === 'l') ? -1 : 1 }]));
+  const wheels = Object.fromEntries(WHEELS.map((w) => [w, { power: 0, vel: null, dir: 1, ticks: 0, mode: 'RUN_WITHOUT_ENCODER', target: null, tol: POS_TOL, brake: true, mirror: (cfg.mirror ? cfg.mirror[w] : w[1] === 'l') ? -1 : 1 }]));
+  const TOP_TPS = (bot.vmax || 1.6) * TICKS_PER_M;   // ticks/s of a wheel at the robot's top speed
+  const events = [];
+  const note = (kind, text, once) => { if (once && events.some((e) => e.kind === kind)) return; events.push({ t: started ? t - startAt : -1, kind, text }); };
+  let startAt = 0;
   let libDrive = null;   // a library (Pedro, Road Runner, FTCLib) that has taken the drive motors: [fl, fr, bl, br] roll
-  function wheelDevice(k) {
-    const w = wheels[k];
+  // A drive motor device. keys: the wheels it turns. One wheel normally; with the kit StarterBot's two-motor
+  // code ("left_drive", "right_drive") one name turns both wheels on its side, and reads the front encoder.
+  function wheelDevice(keys) {
+    const all = keys.map((k) => wheels[k]), w = all[0], each = (f) => all.forEach(f);
+    let warnedMode = false;
     return {
       kind: 'motor',
-      setPower(p) { w.power = clampPower(p); libDrive = null; },
+      setPower(p) { const v = clampPower(p); each((q) => { q.power = v; q.vel = null; }); libDrive = null; },
       getPower() { return w.power; },
-      setDirection(d) { w.dir = d && d.name === 'REVERSE' ? -1 : 1; },
+      setDirection(d) { each((q) => { q.dir = d && d.name === 'REVERSE' ? -1 : 1; }); },
       getDirection() { return w.dir === -1 ? Direction.REVERSE : Direction.FORWARD; },
-      setMode(mode) { w.mode = mode.name; if (mode.name === 'STOP_AND_RESET_ENCODER') { w.ticks = 0; w.power = 0; } },
+      setMode(mode) {
+        if (!mode || !RunMode[mode.name]) return;
+        if (mode.name === 'RUN_TO_POSITION' && !warnedMode && all.some((q) => q.target === null)) { warnedMode = true; fail('setMode(RUN_TO_POSITION) came before setTargetPosition(...).', 'The real SDK stops the OpMode here too. Call setTargetPosition first, then setMode(RUN_TO_POSITION).'); }
+        each((q) => { q.mode = mode.name; if (mode.name === 'STOP_AND_RESET_ENCODER') { q.ticks = 0; q.power = 0; q.vel = null; } });
+      },
       getMode() { return RunMode[w.mode]; },
-      setZeroPowerBehavior(z) { w.brake = !!z && z.name === 'BRAKE'; },
+      setZeroPowerBehavior(z) { each((q) => { q.brake = !!z && z.name === 'BRAKE'; }); },
       getZeroPowerBehavior() { return w.brake ? ZeroPower.BRAKE : ZeroPower.FLOAT; },
       getCurrentPosition() { return Math.round(w.ticks); },
-      setTargetPosition(v) { w.target = v; },
-      getTargetPosition() { return w.target; },
-      setTargetPositionTolerance() {}, setPIDFCoefficients() {}, setVelocityPIDFCoefficients() {}, setPositionPIDFCoefficients() {}, setMotorEnable() {}, setMotorDisable() {},
-      isBusy() { return w.mode === 'RUN_TO_POSITION' && Math.abs(w.target - w.ticks) > 10; },
-      setVelocity(tps) { w.power = clampPower(tps / MAX_TICKS_S); libDrive = null; },
-      getVelocity() { const i = WHEELS.indexOf(k); return bot.wheelV()[i] * w.mirror * w.dir * MAX_TICKS_S; },
-      getCurrent() { return Math.abs(bot.wheelV()[WHEELS.indexOf(k)]) * 4; },
+      setTargetPosition(v) { each((q) => { q.target = Math.trunc(v); }); },
+      getTargetPosition() { return w.target || 0; },
+      setTargetPositionTolerance(v) { each((q) => { q.tol = Math.max(0, v); }); }, getTargetPositionTolerance: () => w.tol,
+      setPIDFCoefficients() {}, setVelocityPIDFCoefficients() {}, setPositionPIDFCoefficients() {}, setMotorEnable() {}, setMotorDisable() {},
+      isBusy() { return w.mode === 'RUN_TO_POSITION' && Math.abs((w.target || 0) - w.ticks) > w.tol; },
+      setVelocity(tps, unit) { const v = unit && unit.name ? (unit.name === 'DEGREES' ? (tps / 360) * DRIVE_TICKS_PER_REV : (tps / (2 * Math.PI)) * DRIVE_TICKS_PER_REV) : tps; each((q) => { q.vel = v; q.power = clampPower(v / VEL_MAX_TPS); }); libDrive = null; },
+      getVelocity() { const i = WHEELS.indexOf(keys[0]); return bot.wheelV()[i] * w.mirror * w.dir * TOP_TPS; },
+      getCurrent() { return Math.abs(bot.wheelV()[WHEELS.indexOf(keys[0])]) * 4; },
       getDeviceName: () => 'goBILDA 5203 312 rpm',
+      getPortNumber: () => WHEELS.indexOf(keys[0]),
     };
   }
-  const fly = { power: 0, tps: null, dir: 1 };
+  // The launcher: a bare 6000 rpm 5203 (28 ticks per turn). +power spins it the way that throws, unless the
+  // code reverses it. In RUN_USING_ENCODER, setPower(1) asks for 85% of free speed, like the SDK.
+  const fly = { power: 0, tps: null, dir: 1, mode: 'RUN_WITHOUT_ENCODER', ticks: 0, sign: 1 };
+  const flySpin = () => {
+    let rpm;
+    if (fly.tps !== null) rpm = (fly.tps / LAUNCHER_TICKS_PER_REV) * 60;
+    else rpm = fly.power * LAUNCHER_MAX_RPM * (fly.mode === 'RUN_WITHOUT_ENCODER' ? 0.95 : 0.85);
+    rpm *= fly.dir;
+    fly.sign = rpm < 0 ? -1 : 1;
+    if (rpm < -1) note('backward', 'The launcher spins backward, so the feeders push balls into a wheel turning the wrong way. Nothing is launched.', true);
+    bot.setFlywheel(Math.min(LAUNCHER_MAX_RPM, Math.abs(rpm)));
+  };
   const launcher = {
     kind: 'motor',
-    setPower(p) { fly.power = clampPower(p); fly.tps = null; bot.setFlywheel(Math.abs(fly.power) * LAUNCHER_MAX_RPM); },
+    setPower(p) { fly.power = clampPower(p); fly.tps = null; flySpin(); },
     getPower: () => fly.power,
-    setVelocity(tps) { fly.tps = Math.abs(tps); bot.setFlywheel(Math.min(LAUNCHER_MAX_RPM, (fly.tps / LAUNCHER_TICKS_PER_REV) * 60)); },
-    getVelocity: () => (bot.rpm() / 60) * LAUNCHER_TICKS_PER_REV,
-    getCurrentPosition: () => 0, isBusy: () => false,
-    setDirection() {}, setMode() {}, setZeroPowerBehavior() {}, setPIDFCoefficients() {}, setVelocityPIDFCoefficients() {}, setTargetPosition() {},
+    setVelocity(tps, unit) { const v = unit && unit.name ? (unit.name === 'DEGREES' ? (tps / 360) * LAUNCHER_TICKS_PER_REV : (tps / (2 * Math.PI)) * LAUNCHER_TICKS_PER_REV) : tps; fly.tps = v; fly.power = clampPower(v / ((LAUNCHER_MAX_RPM / 60) * LAUNCHER_TICKS_PER_REV)); flySpin(); },
+    getVelocity: () => fly.sign * fly.dir * (bot.rpm() / 60) * LAUNCHER_TICKS_PER_REV,
+    getCurrentPosition: () => Math.round(fly.ticks), isBusy: () => false,
+    setDirection(d) { fly.dir = d && d.name === 'REVERSE' ? -1 : 1; flySpin(); }, getDirection: () => (fly.dir < 0 ? Direction.REVERSE : Direction.FORWARD),
+    setMode(m) { if (m && m.name) { fly.mode = m.name; if (m.name === 'STOP_AND_RESET_ENCODER') { fly.ticks = 0; fly.power = 0; fly.tps = null; flySpin(); } } },
+    getMode: () => RunMode[fly.mode],
+    setZeroPowerBehavior() {}, setPIDFCoefficients() {}, setVelocityPIDFCoefficients() {}, setTargetPosition() {}, getTargetPosition: () => 0, setTargetPositionTolerance() {},
     getCurrent: () => 1 + bot.rpm() / 2000, getDeviceName: () => 'goBILDA 5203 launcher',
   };
   const intakeM = { kind: 'motor', power: 0, setPower(p) { this.power = clampPower(p); bot.setIntake(Math.abs(this.power) > 0.1); }, getPower() { return this.power; }, setDirection() {}, setMode() {}, setZeroPowerBehavior() {}, getCurrentPosition: () => 0, setVelocity(v) { this.setPower(v ? 1 : 0); }, getVelocity: () => 0, isBusy: () => false };
   // Feeders push a ball into the spinning launcher. Two continuous servos (the StarterBot way) feed while they
   // run; one position servo feeds once each time it swings past the middle.
-  const feed = { on: [0, 0], next: -1, pos: 0, pending: -1 };
-  const crFeeder = (i) => ({ kind: 'crservo', setPower(p) { feed.on[i] = clampPower(p); if (!feed.on.some((v) => Math.abs(v) > 0.5)) feed.next = -1; else if (feed.next < 0) feed.next = t + 0.12; }, getPower: () => feed.on[i], setDirection() {} });
+  // On the StarterBot the two feeder wheels face each other, so one is mounted mirrored ("left_feeder" by
+  // default) and the code has to reverse it. Both turning inward push a ball into the launcher after about
+  // 0.12 s, then one more every 0.5 s while they keep turning. One alone pushes slower; two that fight jam.
+  const feed = { on: [0, 0], dir: [1, 1], next: -1, since: -1, shots: 0, gap: 0.5, pos: 0, pending: -1 };
+  const fMirror = cfg.feederMirror || [true, false];
+  const inward = (i) => feed.on[i] * feed.dir[i] * (fMirror[i] ? -1 : 1);
+  const feedCheck = () => {
+    const a = inward(0), b = inward(1);
+    const push = a > 0.5 && b > 0.5 ? 0.12 : (a > 0.5 && b > -0.1) || (b > 0.5 && a > -0.1) ? 0.3 : -1;
+    if ((a > 0.5 && b < -0.5) || (b > 0.5 && a < -0.5)) note('jam', 'The two feeder wheels turn against each other, so the ball is squeezed and never reaches the launcher. One feeder needs setDirection(REVERSE).', true);
+    if (a < -0.5 && b < -0.5) note('feedback', 'Both feeder wheels turn outward, pushing the ball away from the launcher.', true);
+    if (push < 0) { feed.next = -1; feed.since = -1; feed.shots = 0; }
+    else {
+      if (feed.since < 0 || feed.since === undefined) { feed.since = t; feed.shots = 0; }
+      // the first ball goes when both wheels have had their 0.12 s (one alone takes 0.3 s); the rest follow
+      if (!feed.shots) feed.next = feed.since + push;
+      feed.gap = push > 0.2 ? 0.8 : 0.5;
+    }
+  };
+  const crFeeder = (i) => ({ kind: 'crservo', setPower(p) { feed.on[i] = clampPower(p); feedCheck(); }, getPower: () => feed.on[i], setDirection(d) { feed.dir[i] = d && d.name === 'REVERSE' ? -1 : 1; feedCheck(); }, getDirection: () => (feed.dir[i] < 0 ? Direction.REVERSE : Direction.FORWARD) });
   const servoFeeder = { kind: 'servo', setPosition(p) { const rising = feed.pos < 0.5 && p >= 0.5; feed.pos = Math.max(0, Math.min(1, p)); if (rising && feed.pending < 0) feed.pending = t + 0.18; }, getPosition: () => feed.pos, setDirection() {}, scaleRange() {} };
   let yawZero = bot.pose().th;
   const imu = {
@@ -129,7 +189,12 @@ export function createRuntime(program, bot, pads, cfg) {
   const camera = { kind: 'webcam', deviceName: cfg.webcam };
   function make(name) {
     const k = WHEELS.find((w) => cfg.drive[w] === name);
-    if (k) return wheelDevice(k);
+    if (k) return wheelDevice([k]);
+    const tank = cfg.tank || { left: 'left_drive', right: 'right_drive' };
+    if (name === tank.left || name === tank.right) {
+      note('tank', `"${name}" turns both ${name === tank.left ? 'left' : 'right'} wheels, like the kit StarterBot's two-motor drive.`, false);
+      return wheelDevice(name === tank.left ? ['fl', 'bl'] : ['fr', 'br']);
+    }
     if (name === cfg.launcher) return launcher;
     if (name === cfg.intake) return intakeM;
     const fi = (cfg.feeder.names || []).indexOf(name);
@@ -146,7 +211,7 @@ export function createRuntime(program, bot, pads, cfg) {
       d = make(name);
       if (!d) {
         const all = hardwareNames(cfg), lower = all.find((n) => n.toLowerCase() === String(name).toLowerCase());
-        fail(`Your robot has no device named "${name}".`, lower ? `Names are case sensitive: use "${lower}".` : `My robot has: ${all.join(', ')}. Change the names under My robot, or in your code.`);
+        fail(`Your robot has no device named "${name}".`, lower ? `Names are case sensitive: use "${lower}".` : cfg.namesHint || `My robot has: ${all.join(', ')}. Change the names under My robot, or in your code.`);
       }
       devices.set(name, d);
     }
@@ -269,23 +334,37 @@ export function createRuntime(program, bot, pads, cfg) {
   const gen = new Function('$', program.js)($).main();
   function drive(dt) {
     // encoders count what the wheels really did; then this step's commands go to the wheels
-    const actual = bot.wheelV(), out = [0, 0, 0, 0];
+    // Commands become wheel speeds as a share of top speed, the way the Control Hub runs each mode.
+    const actual = bot.wheelV(), out = [0, 0, 0, 0], brake = [false, false, false, false];
     WHEELS.forEach((k, i) => {
       const w = wheels[k];
+      brake[i] = w.brake;
       if (w.mode === 'STOP_AND_RESET_ENCODER') { w.ticks = 0; return; }
-      w.ticks += actual[i] * w.mirror * w.dir * MAX_TICKS_S * dt;
-      let cmd = w.power;
-      if (w.mode === 'RUN_TO_POSITION') { const err = w.target - w.ticks; cmd = Math.abs(err) < 5 ? 0 : Math.max(-1, Math.min(1, err * 0.004)) * Math.abs(w.power); }
-      out[i] = cmd * w.dir * w.mirror;
+      w.ticks += actual[i] * w.mirror * w.dir * TOP_TPS * dt;
+      let tps;
+      if (w.mode === 'RUN_TO_POSITION') {
+        const err = (w.target || 0) - w.ticks, cap = Math.abs(w.power) * VEL_MAX_TPS;
+        tps = Math.max(-cap, Math.min(cap, err * POS_P));
+      } else if (w.mode === 'RUN_USING_ENCODER') tps = w.vel !== null ? w.vel : w.power * VEL_MAX_TPS;
+      else tps = w.vel !== null ? w.vel : w.power * TOP_TPS;   // straight battery power
+      out[i] = Math.max(-1, Math.min(1, tps / TOP_TPS)) * w.dir * w.mirror;
     });
-    bot.setWheels(libDrive || out);
-    if (feed.next >= 0 && t >= feed.next) { bot.feed(); feed.next = t + 0.5; }
-    if (feed.pending >= 0 && t >= feed.pending) { bot.feed(); feed.pending = -1; }
+    bot.setWheels(libDrive || out, brake);
+    fly.ticks += fly.sign * fly.dir * (bot.rpm() / 60) * LAUNCHER_TICKS_PER_REV * dt;
+    const shoot = () => {
+      if (fly.sign < 0) return;
+      const tps = Math.round((bot.rpm() / 60) * LAUNCHER_TICKS_PER_REV);
+      if (bot.held && bot.held() <= 0) { note('empty', 'The feeders ran, but the robot has no balls left.', true); return; }
+      if (bot.feed()) note('shot', `Ball launched, flywheel at ${tps} ticks/s`);
+    };
+    if (feed.next >= 0 && t >= feed.next) { shoot(); feed.shots = (feed.shots || 0) + 1; feed.next = t + (feed.gap || 0.5); }
+    if (feed.pending >= 0 && t >= feed.pending) { shoot(); feed.pending = -1; }
   }
   const rt = {
     $, done: false, line: 0, error: null, kind: program.kind, name: program.opModeName || program.className,
     get started() { return started; },
-    start() { started = true; },
+    events, get time() { return started ? t - startAt : 0; },
+    start() { started = true; startAt = t; },
     step(dt) {
       if (rt.done) return;
       t += dt; budget = 0; yieldNext = false; wallStart = performance.now();

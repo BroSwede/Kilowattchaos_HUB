@@ -44,7 +44,7 @@ const BODY = `<div class="tour" id="tour">
     <div class="eyebrow">Kilowatt Chaos · FTC team 37690</div>
     <h1>Open up a robot</h1>
     <p class="lead">This is our robot: a goBILDA StarterBot with our guards, number signs, hubs and wires, every part from the real CAD. Scroll, use the arrow keys or a gamepad, and the camera flies to each part. Open any of them up to see how it works, in 3D.</p>
-    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour<svg class="i sm" aria-hidden="true"><use href="#i-arrow"/></svg></button><a class="btn soft pill" href="/play"><svg class="i sm" aria-hidden="true"><use href="#i-gamepad"/></svg>Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a></div>
+    <div class="tour-acts"><button class="btn primary pill" type="button" data-go="1">Start the tour<svg class="i sm" aria-hidden="true"><use href="#i-arrow"/></svg></button><a class="btn soft pill" href="/play"><svg class="i sm" aria-hidden="true"><use href="#i-gamepad"/></svg>Skip to driving it</a><a class="btn soft pill" href="/shot-lab">Pollen shot lab</a><a class="btn soft pill" href="/auto">Test your auto code</a></div>
   </section></main>
 </div>`;
 
