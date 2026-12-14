@@ -63,7 +63,7 @@ const stepHtml = (s, i) => {
     <div class="eyebrow">The last stop</div>
     <h2>Now drive it</h2>
     <p class="lead">Take the same robot onto the BIOBUZZ field. Scoop POLLEN, back up to the HIVE and launch. Play a full match with an autonomous start, a partner and robots to beat.</p>
-    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a><a class="btn soft pill" href="/shot-lab">Try the pollen shot lab</a></div>
+    <div class="tour-acts"><a class="btn primary pill" href="/play">${icon('gamepad')}Play</a><a class="btn soft pill" href="/shot-lab">Try the pollen shot lab</a><a class="btn soft pill" href="/auto">Test your auto code</a></div>
     <p class="cap">Keyboard, gamepad or touch.</p>
   </section>`;
   if (s.key === 'next') return `<section class="tour-step tour-next" data-i="${i}" id="stop-next">

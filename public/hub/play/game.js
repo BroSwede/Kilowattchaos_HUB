@@ -41,6 +41,10 @@ const FLOWER_AT = 0.5945, FLOWER_HALF_W = 0.076, FLOWER_DEEP = 0.105;
 const HOLD = 3;              // balls the robot can carry
 const VMAX = 1.6;            // top speed: 312 rpm drive motors on 104 mm wheels
 const WMAX = 2.6;            // top turn rate, rad/s
+// Code runs use the drive's real geometry, measured on the CAD wheels: centres 414 mm apart side to side and
+// 264 mm front to back, so a mecanum turn is wheel speed / (0.207 + 0.132 m). The wheels' centre sits 12 mm
+// ahead of the middle of the footprint. Strafing loses about 15% to roller slip, as real mecanum wheels do.
+const DRIVE_LX = 0.207, DRIVE_LY = 0.132, DRIVE_OFF = 0.012, STRAFE_EFF = 0.85;
 const FLY_D = 0.096;         // flywheel diameter
 const LAUNCH_ANG = THREE.MathUtils.degToRad(58);
 const LAUNCH_AT = new THREE.Vector3(0, 0.3, -0.11); // where a ball leaves, robot frame (+z is the intake side)
@@ -549,6 +553,25 @@ export function mountGame(host, opts = {}) {
   ballMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   ballMesh.frustumCulled = false;
   scene.add(ballMesh);
+  // The path a program drove, drawn on the floor: a thin line, nothing over the robot.
+  const trace = (() => {
+    const MAX = 4000, pos = new Float32Array(MAX * 3), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setDrawRange(0, 0);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xd8e45a, transparent: true, opacity: 0.85, depthWrite: false }));
+    line.frustumCulled = false; line.renderOrder = 2;
+    scene.add(line);
+    let n = 0;
+    return {
+      clear() { n = 0; geo.setDrawRange(0, 0); },
+      add(x, z) {
+        if (n >= MAX) return;
+        if (n && Math.hypot(pos[(n - 1) * 3] - x, pos[(n - 1) * 3 + 2] - z) < 0.01) return;
+        pos.set([x, 0.012, z], n * 3); n++;
+        geo.attributes.position.needsUpdate = true; geo.setDrawRange(0, n);
+      },
+    };
+  })();
   const COL = { pollen: new THREE.Color(BALLS_SPEC.pollen.color), red: new THREE.Color(BALLS_SPEC.nectarRed.color), blue: new THREE.Color(BALLS_SPEC.nectarBlue.color) };
   // st: floor (loose, on the ground or rolling), air, flower (stacked in a FLOWER), cell (in a HIVE cell), held, off (unused)
   const balls = Array.from({ length: MAX_BALLS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: POLLEN_R, m: POLLEN_M, kind: 'pollen', st: 'off', fl: -1, slot: 0, cell: null, moved: false, by: null }));
@@ -706,7 +729,7 @@ export function mountGame(host, opts = {}) {
     resetHives();
     FLOWERS.forEach((_, i) => stockFlower(i));
     // POLLEN scattered over the floor, so there is always something to chase.
-    for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
+    for (let i = 0, tries = 0; i < 16 && tries < 400 && !opts.tester; tries++) {
       const x = (Math.random() * 2 - 1) * (WALL - 0.2), z = (Math.random() * 2 - 1) * (WALL - 0.2);
       if (Math.abs(x) < RAIL_X + 0.25 && Math.abs(z) < RAIL_Z + 0.25) continue;          // not under the HIVE
       if (Math.hypot(Math.abs(x) - START.x, Math.abs(z) - START.z) < 0.5) continue;                 // not on a robot's start square
@@ -729,7 +752,7 @@ export function mountGame(host, opts = {}) {
   // ---- Your code: while an OpMode from the code panel runs, it owns the robot. `coder.step(dt)` runs one slice of
   // the program each physics step and leaves four wheel speeds in coderWheels; the keyboard, the touch sticks and
   // real controllers become gamepad1 and gamepad2 for the program instead of driving the robot directly.
-  let coder = null, coderWheels = null, autoHold = false, lab = null, labLoading = null, codePads = { g1: {}, g2: {} }, padOverride = null, touchA = false;
+  let coder = null, coderWheels = null, coderBrake = null, autoHold = false, lab = null, labLoading = null, codePads = { g1: {}, g2: {} }, padOverride = null, touchA = false;
   function onKeyDown(e) {
     if (typing() || !stageActive || !visible) return;
     if (coder) { if (PAD_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); } return; }
@@ -873,6 +896,7 @@ export function mountGame(host, opts = {}) {
     }
     const k = (inp.k !== undefined ? inp.k : o.speed) * (inp.slow ? 0.45 : 1);
     o.wheels = inp.wheels ? inp.wheels.map((v) => clamp(v || 0, -1, 1)) : mecanum(y * k, x * k, r * k);
+    if (inp.exact && o === S) { stepExact(dt, inp, o); return; }
     const [fl, fr, bl, br] = o.wheels;
     const tvy = ((fl + fr + bl + br) / 4) * VMAX, tvx = ((fl - fr - bl + br) / 4) * VMAX * 0.85, tw = ((fl - fr + bl - br) / 4) * WMAX * (inp.boost || 1);
     const a = 1 - Math.exp(-dt / 0.12);
@@ -894,6 +918,40 @@ export function mountGame(host, opts = {}) {
     // The HIVE frame's two foot rails are solid: slide along them instead of driving through.
     pushOffRails(o, HALF * 1.12);
   }
+  // A program drives the robot: each wheel follows its command with the motor's lag (BRAKE stops it in about
+  // 0.1 s, FLOAT lets it coast), and the body moves by the mecanum equations from those four wheel speeds, so
+  // encoder ticks, distance and heading agree the way they do on the real robot.
+  function stepExact(dt, inp, o) {
+    codeHitWait -= dt;
+    for (let i = 0; i < 4; i++) {
+      const coast = o.wheels[i] === 0 && !(inp.brake && inp.brake[i]);
+      o.wheelV[i] += (o.wheels[i] - o.wheelV[i]) * (1 - Math.exp(-dt / (coast ? 0.35 : 0.1)));
+    }
+    const [fl, fr, bl, br] = o.wheelV;
+    o.vy = ((fl + fr + bl + br) / 4) * VMAX;
+    o.vx = ((fl - fr - bl + br) / 4) * VMAX * STRAFE_EFF;
+    o.w = (((fl - fr + bl - br) / 4) * VMAX) / (DRIVE_LX + DRIVE_LY);
+    // the wheels' centre moves with (vx, vy); the footprint's middle swings around it when turning
+    const [fx0, fz0] = fwd(o);
+    const px = o.x + fx0 * DRIVE_OFF, pz = o.z + fz0 * DRIVE_OFF, [rx, rz] = right(o);
+    const nx = px + (fx0 * o.vy + rx * o.vx) * dt, nz = pz + (fz0 * o.vy + rz * o.vx) * dt;
+    o.th -= o.w * dt;
+    const [fx1, fz1] = fwd(o);
+    o.x = nx - fx1 * DRIVE_OFF; o.z = nz - fz1 * DRIVE_OFF;
+    let ox = 0, oz = 0;
+    for (const [cx, cz] of corners(o)) {
+      if (cx > WALL) ox = Math.min(ox, WALL - cx); if (cx < -WALL) ox = Math.max(ox, -WALL - cx);
+      if (cz > WALL) oz = Math.min(oz, WALL - cz); if (cz < -WALL) oz = Math.max(oz, -WALL - cz);
+    }
+    o.x += ox; o.z += oz;
+    if (ox || oz) { o.bonk = Math.max(o.bonk || 0, Math.hypot(o.vx, o.vy)); o.vx *= 0.7; o.vy *= 0.7; codeHit('wall'); }
+    const bx = o.x, bz = o.z;
+    pushOffFlowers(o);
+    pushOffRails(o, HALF * 1.12);
+    if (Math.hypot(o.x - bx, o.z - bz) > 1e-4) codeHit('field');
+  }
+  let codeHitWait = 0;
+  function codeHit(what) { if (coder && coder.hit && codeHitWait <= 0) { codeHitWait = 1; coder.hit(what); } }
   // Robots are solid to each other: two that overlap are pushed apart and lose speed, so shoving is slow work.
   function collideRobots() {
     const min = HALF * 2.1;
@@ -954,6 +1012,7 @@ export function mountGame(host, opts = {}) {
     S.rpm *= 0.86; // the ball takes energy out of the wheel
     S.cooldown = 0.3;
     hud();
+    return true;
   }
 
   function take(b, o = S) {
@@ -1093,7 +1152,13 @@ export function mountGame(host, opts = {}) {
 
   function stepFly(dt) {
     const target = S.flyOn ? S.rpmTarget : 0;
-    S.rpm += (target - S.rpm) * (1 - Math.exp(-dt / 0.4)); // about 0.4 s to get back to speed
+    if (coder) {
+      // A program's launcher: the motor's velocity control asks for full power until it is close, so the wheel
+      // climbs as fast as the bare 6000 rpm motor can push it (about 0.8 s from rest to 1,100 ticks/s, an
+      // estimate for the StarterBot flywheel), then holds speed.
+      const up = ((5700 - S.rpm) / 1.5) * dt, down = ((S.rpm + 5700) / 1.5) * dt, want = (target - S.rpm) * (1 - Math.exp(-dt / 0.06));
+      S.rpm += clamp(want, -down, up);
+    } else S.rpm += (target - S.rpm) * (1 - Math.exp(-dt / 0.4)); // about 0.4 s to get back to speed
     S.cooldown = Math.max(0, S.cooldown - dt);
   }
 
@@ -1773,11 +1838,12 @@ export function mountGame(host, opts = {}) {
   let codeSaved = null;
   const codeBot = {
     pose: () => S, vel: () => S, wheelV: () => S.wheelV,
-    setWheels(a) { coderWheels = a; },
+    vmax: VMAX,
+    setWheels(a, brake) { coderWheels = a; coderBrake = brake || null; },
     setFlywheel(rpm) { S.rpmTarget = rpm; S.flyOn = rpm > 1; },
     rpm: () => S.rpm,
     setIntake(on) { if (on !== S.intake) setIntake(on); },
-    feed() { if (S.running && !S.parts) launch(false, true); },
+    feed() { return S.running && !S.parts ? !!launch(false, true) : false; },
     held: () => S.held,
     tags() {
       const out = [];
@@ -1796,15 +1862,29 @@ export function mountGame(host, opts = {}) {
     mode: () => S.mode, phase: () => S.phase,
     say,
     /** A program takes the robot. step(dt) is called every physics step until end(). */
-    begin(step, toStart) {
+    begin(step, toStart, hit) {
       if (!codeSaved) codeSaved = { rpmTarget: S.rpmTarget, flyOn: S.flyOn, intake: S.intake };
       if (toStart && S.mode !== 'match') { S.x = START.x; S.z = START.z; S.th = START.th; S.vx = S.vy = S.w = 0; camInit = false; }
       S.auto = null; S.emote = null; hideGoto(); keys.clear();
       if (S.parts) setParts(false);
-      S.rpmTarget = 0; S.flyOn = false;
-      coderWheels = null; coder = { step };
+      S.rpmTarget = 0; S.flyOn = false; S.rpm = 0;
+      coderWheels = null; coderBrake = null; coder = { step, hit };
       stage.classList.add('is-coding');
     },
+    /** The auto tester: a clean field (staged FLOWERS, no loose balls), the robot standing still at a start pose
+     * (x, z in metres, th in radians, game frame) holding `preload` balls, rollers off, and a fresh path line. */
+    prepare({ x, z, th, preload = HOLD }) {
+      resetGame();
+      for (const b of balls) if (b.st === 'floor') b.st = 'off';
+      colorDirty = true;
+      S.x = x; S.z = z; S.th = th; S.vx = S.vy = S.w = 0; S.wheels = [0, 0, 0, 0]; S.wheelV = [0, 0, 0, 0];
+      S.rpm = 0; S.rpmTarget = 0; S.flyOn = false; S.cooldown = 0;
+      S.load = Array(Math.max(0, Math.min(HOLD, preload))).fill('pollen'); S.held = S.load.length;
+      setIntake(false); camInit = false;
+      trace.clear(); hud();
+    },
+    trace: { clear: () => trace.clear(), add: () => trace.add(S.x, S.z) },
+    get held() { return S.held; },
     /** hold: the player's own autonomous ran in this match, so the robot waits where it stopped until TeleOp. */
     end(hold) {
       coder = null; coderWheels = null; keys.clear();
@@ -1818,7 +1898,8 @@ export function mountGame(host, opts = {}) {
     if (lab) { lab.toggle(); return; }
     if (labLoading) return;
     $a('code').classList.add('is-busy');
-    labLoading = import('./code/lab.js').then((m) => { lab = m.mountLab(host, codeApi); lab.toggle(true); })
+    labLoading = (opts.tester ? import('./code/tester.js').then((m) => { lab = m.mountTester(host, codeApi); lab.toggle(true); })
+      : import('./code/lab.js').then((m) => { lab = m.mountLab(host, codeApi); lab.toggle(true); }))
       .catch((err) => { console.error(err); say('The code panel could not load. Check your connection and try again.'); labLoading = null; })
       .finally(() => $a('code').classList.remove('is-busy'));
   }
@@ -1864,6 +1945,7 @@ export function mountGame(host, opts = {}) {
   let raf = 0, last = 0, acc = 0, visible = true, onScreen = true, covered = false, slowFrames = 0, frames = 0, dprStep = 0;
   let gardenTick = 0, speedT = 0, bonkT = 0;
   const ZERO = { x: 0, y: 0, r: 0, slow: false, robot: true };
+  const EXACT_STOP = { x: 0, y: 0, r: 0, robot: true, exact: true, wheels: [0, 0, 0, 0], brake: [true, true, true, true] };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), hidePos = new THREE.Vector3(0, -5, 0);
   // Emotes: 1 spin, 2 wiggle, 3 hop (d-pad left, right, down on a gamepad; the Emote button on a phone).
   const EMOTES = ['spin', 'wiggle', 'hop', 'flip'];
@@ -1914,8 +1996,9 @@ export function mountGame(host, opts = {}) {
       if (coder) {
         // The program runs even while the robot may not move (the Driver Station's Init), but its wheels only turn when it may.
         coder.step(1 / 120);
-        stepDrive(1 / 120, go && !S.parts && coder ? { x: 0, y: 0, r: 0, robot: true, wheels: coderWheels || [0, 0, 0, 0] } : ZERO);
+        stepDrive(1 / 120, go && !S.parts && coder ? { x: 0, y: 0, r: 0, robot: true, exact: true, brake: coderBrake, wheels: coderWheels || [0, 0, 0, 0] } : EXACT_STOP);
       } else if (S.phase === 'auto' && S.mode === 'match') stepDrive(1 / 120, go && !S.parts && !autoHold ? brain(S, 1 / 120) : ZERO);
+      else if (opts.tester) stepDrive(1 / 120, EXACT_STOP);   // the auto tester: only a program moves the robot
       else {
         const ei = emoteInput(1 / 120), ai = ei ? null : autoInput(1 / 120);
         if (ai) ai.robot = true;
@@ -1939,7 +2022,7 @@ export function mountGame(host, opts = {}) {
     let inp = S.parts || !S.running || !mine || coder ? ZERO : input(pad);
     // Touching the controls takes over from a click-to-drive move.
     if (S.auto && !S.parts && Math.abs(inp.x) + Math.abs(inp.y) + Math.abs(inp.r) > 0.1) { S.auto = null; hideGoto(); }
-    if (wantShot && !S.parts && S.running && mine && !coder) launch();
+    if (wantShot && !S.parts && S.running && mine && !coder && !opts.tester) launch();
     wantShot = false;
     advance(dt, inp);
     // Driving effects, kept quiet: a few speed lines trailing behind the robot when it is really moving, and a
@@ -2024,6 +2107,7 @@ export function mountGame(host, opts = {}) {
   setIntake(true);
   setInfo(!!opts.info);
   if (opts.standalone) stage.classList.add('is-standalone');
+  if (opts.tester) { host.classList.add('is-tester'); setCam(opts.cam || 'driver'); openLab(); }
   // The team intro, once per visit (and a quick one before each timed match).
   let introSeen = false;
   try { introSeen = sessionStorage.getItem('kwc-play-intro') === '1'; sessionStorage.setItem('kwc-play-intro', '1'); } catch (e) { /* fine */ }

@@ -12,7 +12,7 @@ const driveSetup = (c, pad = '        ') => [
 const feedFields = (c) => (c.feeder.kind === 'servo' ? '    Servo feeder;' : '    CRServo leftFeeder, rightFeeder;');
 const feedSetup = (c, pad = '        ') => (c.feeder.kind === 'servo'
   ? `${pad}feeder = hardwareMap.get(Servo.class, ${q(c.feeder.names[0])});`
-  : `${pad}leftFeeder = hardwareMap.get(CRServo.class, ${q(c.feeder.names[0])});\n${pad}rightFeeder = hardwareMap.get(CRServo.class, ${q(c.feeder.names[1])});`);
+  : `${pad}leftFeeder = hardwareMap.get(CRServo.class, ${q(c.feeder.names[0])});\n${pad}rightFeeder = hardwareMap.get(CRServo.class, ${q(c.feeder.names[1])});\n${pad}// The feeder wheels face each other, so the left one runs reversed (as in goBILDA's StarterBot code).\n${pad}leftFeeder.setDirection(DcMotorSimple.Direction.REVERSE);`);
 const feedMethod = (c) => (c.feeder.kind === 'servo'
   ? `    // Flick the feeder servo out and back: one ball goes into the launcher.
     void feedOne() {
@@ -36,7 +36,8 @@ const feedHeld = (c, on, pad) => (c.feeder.kind === 'servo'
 const feedImport = (c) => (c.feeder.kind === 'servo' ? 'import com.qualcomm.robotcore.hardware.Servo;' : 'import com.qualcomm.robotcore.hardware.CRServo;');
 const SDK = `import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;`;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;`;
 
 export const SAMPLES = [
   {

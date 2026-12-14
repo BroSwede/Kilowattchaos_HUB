@@ -333,7 +333,13 @@ export function installLibs($, ctx) {
   // =============================================================== Dashboard and odometry computers
   const packet = () => ({ data: [], put(k, v) { this.data.push([k, v]); }, putAll() {}, addLine(s) { this.data.push([s, null]); }, fieldOverlay() { const c = new Proxy({}, { get: () => () => c }); return c; } });
   const dashboard = { getTelemetry: () => ctx.telemetry, sendTelemetryPacket(p) { for (const [k, v] of p.data || []) (v === null ? ctx.telemetry.addLine(k) : ctx.telemetry.addData(k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)); ctx.telemetry.update(); }, setTelemetryTransmissionInterval() {}, startCameraStream() {}, stopCameraStream() {}, isEnabled: () => true, updateConfig() {}, clearTelemetry() {} };
-  const DistanceUnit = Object.fromEntries([['INCH', 1], ['MM', 25.4], ['CM', 2.54], ['METER', 0.0254]].map(([n, k]) => [n, Object.freeze({ name: n, k, toString: () => n })]));
+  // k = how many of this unit make an inch. Methods as in the SDK's DistanceUnit: INCH.toMm(4) = 101.6
+  const DistanceUnit = Object.fromEntries([['INCH', 1], ['MM', 25.4], ['CM', 2.54], ['METER', 0.0254]].map(([n, k]) => [n, Object.freeze({
+    name: n, k, toString: () => n,
+    toMm: (v) => (v / k) * 25.4, toCm: (v) => (v / k) * 2.54, toInches: (v) => v / k, toMeters: (v) => (v / k) * 0.0254,
+    fromMm: (v) => (v / 25.4) * k, fromCm: (v) => (v / 2.54) * k, fromInches: (v) => v * k, fromMeters: (v) => (v / 0.0254) * k,
+    fromUnit: (u, v) => (v / u.k) * k, toUnit: (v, u) => (v / k) * u.k,
+  })]));
   const ang = (rad, u) => (u && u.name === 'DEGREES' ? (rad * 180) / Math.PI : rad);
   class Pose2D {
     constructor(du, x, y, au, h) { this.xin = x / du.k; this.yin = y / du.k; this.rad = au && au.name === 'DEGREES' ? (h * Math.PI) / 180 : h; }
